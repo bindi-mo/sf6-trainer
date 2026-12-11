@@ -1353,8 +1353,6 @@ extern "C"
             sa_cfg.min_confidence = 0.3;
             impl->sa_gauge_detector->set_config(sa_cfg);
             bool sa_ok = impl->sa_gauge_detector->initialize(impl->template_pack_path);
-            if (!sa_ok)
-                cerr << "[Scanner] Warning: SA number templates not loaded" << endl;
 
             // HP Gauge Detector
             impl->hp_gauge_detector = make_unique<HpGaugeDetector>();
@@ -1387,20 +1385,21 @@ extern "C"
             impl->drive_gauge_detector->set_config(dg_cfg);
             bool drive_ok = impl->drive_gauge_detector->initialize(impl->template_pack_path);
 
-            if (hp_ok && drive_ok)
+            if (sa_ok && hp_ok && drive_ok)
             {
                 impl->gauge_detectors_initialized = true;
                 // キャリブレーション完了時（ラウンド開始フレーム）にHP/ドライブゲージ検出器をリセット
                 // これにより最初のフレームから正しく全回復(1.0/6.0)を検出できる
-                if (impl->hp_gauge_detector)
-                    impl->hp_gauge_detector->reset();
-                if (impl->drive_gauge_detector)
-                    impl->drive_gauge_detector->reset();
+                impl->hp_gauge_detector->reset();
+                impl->drive_gauge_detector->reset();
                 cout << "[Scanner] Gauge detectors (SA/HP/Drive) initialized" << endl;
             }
             else
             {
-                cout << "[Scanner] Gauge detector initialization failed" << endl;
+                cout << "[Scanner] Gauge detector initialization failed: "
+                     << "SA=" << sa_ok << ", "
+                     << "HP=" << hp_ok << ", "
+                     << "Drive=" << drive_ok << endl;
             }
         }
 
