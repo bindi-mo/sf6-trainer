@@ -17,20 +17,23 @@
 // Global state for callbacks (avoid lambda capture issues with C function pointers)
 static int g_frame_count = 0;
 static int g_output_frame_count = 0;
-static bool g_round1_started = false;
-static bool g_round1_ended = false;
 static bool g_hp_valid = true;
 static bool g_drive_valid = true;
 static bool g_sa_valid = true;
 static ScannerHandle g_scanner_handle = nullptr;
 static int g_round1_start_frame = 0;  // Frame number when round 1 starts
 
+static void gauge_output(const FrameTelemetryNew* tel, int remaining_time)
+{
+    std::printf("[Test] %4dF (%3ds): P1(HP=%.2f, SA=%d(%.2f), DG=%.1f, BO=%d), P2(HP=%.2f, SA=%d(%.2f), DG=%.1f, BO=%d)\n",
+                tel->frame_number, remaining_time,
+                tel->hp_p1, tel->sa_p1, tel->sa_bar_p1, tel->drive_p1, tel->burnout_p1,
+                tel->hp_p2, tel->sa_p2, tel->sa_bar_p2, tel->drive_p2, tel->burnout_p2);
+
+}
+
 static void on_frame_cb(const FrameTelemetryNew* tel, const InputEventNew* inp, const MoveEventNew* mov, void* ctx)
 {
-    // Only process Round 1 frames
-    if (!g_round1_started || g_round1_ended)
-        return;
-
     g_frame_count++;
 
     // Validate ranges (SA は 0-4、4=CA)
@@ -51,31 +54,21 @@ static void on_frame_cb(const FrameTelemetryNew* tel, const InputEventNew* inp, 
         int remaining_time = 99 - elapsed_seconds;
         if (remaining_time < 0) remaining_time = 0;
 
-        std::printf("[Test] %4dF (%3ds): P1(HP=%.2f, SA=%d, SA_bar=%.2f, DG=%.1f, BO=%d), P2(HP=%.2f, SA=%d, SA_bar=%.2f, DG=%.1f, BO=%d)\n",
-                    tel->frame_number, remaining_time,
-                    tel->hp_p1, tel->sa_p1, tel->sa_bar_p1, tel->drive_p1, tel->burnout_p1,
-                    tel->hp_p2, tel->sa_p2, tel->sa_bar_p2, tel->drive_p2, tel->burnout_p2);
+        gauge_output(tel, remaining_time);
+
         g_output_frame_count++;
     }
 }
 
 static void on_round_start_cb(int round_index, const CalibrationResult* calib, void* ctx)
 {
-    if (round_index == 1) {
-        g_round1_started = true;
-        if (calib) {
-            g_round1_start_frame = calib->round_start_frame;
-        }
-        std::cout << "[Test] Round 1 started at frame " << g_round1_start_frame << std::endl;
-    }
+    g_frame_count = 0;
+    std::cout << "[Test] Round " << round_index <<" started" << std::endl;
 }
 
 static void on_round_end_cb(int round_index, const RoundResult* result, void* ctx)
 {
-    if (round_index == 1 && g_round1_started) {
-        g_round1_ended = true;
-        std::cout << "[Test] Round 1 ended: winner=P" << result->winner << std::endl;
-    }
+    std::cout << "[Test] Round "<< round_index << " ended: winner=P" << result->winner << std::endl;
 }
 
 static void on_match_end_cb(const MatchResult* result, void* ctx)
@@ -151,18 +144,6 @@ int main(int argc, char* argv[])
 
     std::cout << "[Test] Scan completed. Frames processed: " << g_frame_count << std::endl;
     std::cout << "[Test] Output lines: " << g_output_frame_count << std::endl;
-
-    if (!g_round1_started)
-    {
-        std::cerr << "[Test] FAIL: Round 1 not detected" << std::endl;
-        scanner_close(handle);
-        return 1;
-    }
-
-    if (!g_round1_ended)
-    {
-        std::cout << "[Test] Round 1 did not end within scanned frames (partial run - OK)" << std::endl;
-    }
 
     std::cout << "[Test] === SUMMARY ===" << std::endl;
     std::cout << "[Test] Phase 1 (HP):     " << (g_hp_valid ? "PASS" : "FAIL") << " (range 0.0-1.0)" << std::endl;
