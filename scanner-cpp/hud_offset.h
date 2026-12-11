@@ -22,6 +22,7 @@ namespace hud_offset
     constexpr int CHAR_NAME_Y = -18;        // キャラ名 Yオフセット
     constexpr int SA_NUMBER_Y = 963;        // SA数字「0」の初期Y座標 (絶対座標、1080基準)
     constexpr int SA_GAUGE_Y = 22;          // SAゲージ Yオフセット（数字「0」から +24 が SA ゲージ左上）
+    constexpr int SA_GAUGE_FULL_Y = 17;     // SAゲージ FULL Yオフセット（数字「0」から +24 が SA ゲージ左上）
     constexpr int FRAME_METER_Y = 799;      // フレームメーター Y座標 (絶対座標)
 }
 

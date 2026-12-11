@@ -11,49 +11,84 @@ namespace st6
 
     // SA gauge ROIs in canonical 1920x1080 coordinates.
     constexpr int SA_GAUGE_P1_X = 148;
-    constexpr int SA_GAUGE_P2_X = 1518;
+    constexpr int SA_GAUGE_P2_X = 1516;
     constexpr int SA_GAUGE_WIDTH = 255;
     constexpr int SA_GAUGE_HEIGHT = 37;
-    constexpr int SA_NUMBER_P1_X = 80;
-    constexpr int SA_NUMBER_P2_X = 1762;
+    constexpr int SA_GAUGE_FULL_P1_X = 146;
+    constexpr int SA_GAUGE_FULL_P2_X = 1514;
+    constexpr int SA_GAUGE_FULL_WIDTH = 255;
+    constexpr int SA_GAUGE_FULL_HEIGHT = 37;
+    constexpr int SA_NUMBER_P1_X = 82;
+    constexpr int SA_NUMBER_P2_X = 1760;
     constexpr int SA_NUMBER_WIDTH = 76;
     constexpr int SA_NUMBER_HEIGHT = 67;
 
-    // SAゲージ検出結果
+    // SAゲージ検出結果（簡素化: value と level のみ必須）
     struct SaGaugeReading
     {
-        double value;      // 0.0-1.0 (正規化済みゲージ残量 = バー充填率)
-        double confidence; // 検出信頼度 (0.0-1.0)
-        bool occluded;     // ゲージが遮蔽/不明瞭か
-        int fill_px;       // ゲージ充填ピクセル数
-        int total_px;      // ゲージ全体ピクセル数
-
-        // 数値段階 (0/1/2/3、CA は 4)
-        int level;
-        bool is_ca;        // level==4 のとき true
+        double value;       // 0.0-1.0 (正規化済みゲージ残量 = 三角形充填率)
+        double confidence;  // 検出信頼度 (0.0-1.0)
+        bool occluded;      // ゲージが遮蔽/不明瞭か
+        int level;          // 数値段階 (0/1/2/3、CA は 4)
+        bool is_ca;         // level==4 のとき true
         double number_conf; // 数値テンプレートマッチングの信頼度
     };
 
-    // SAゲージ設定
+    // SAゲージ設定（輝度ベースなので HSV 範囲は不要）
     struct SaGaugeConfig
     {
-        // HSV 範囲 (OpenCV: H 0-179, S 0-255, V 0-255)
-        cv::Scalar sa_hsv_min_p1; // SA ゲージ P1 (赤)
-        cv::Scalar sa_hsv_max_p1;
-        cv::Scalar sa_hsv_min_p2; // SA ゲージ P2 (青)
-        cv::Scalar sa_hsv_max_p2;
-        int occluded_threshold; // ゲージ遮蔽判定閾値 (ピクセル数)
-        double min_confidence;  // 最小信頼度
+        int occluded_threshold;      // ゲージ遮蔽判定閾値 (ピクセル数)
+        double min_confidence;       // 最小信頼度
 
         // 数値テンプレートマッチング設定
         std::string template_pack_path; // テンプレートパックルート
-        double number_threshold;        // 数値マッチ閾値 (既定 0.85)
+        double number_threshold;        // 数値マッチ閾値 (既定 0.75)
         int number_latch_frames;        // 数値確定に必要な連続フレーム数 (既定 3)
         int ca_level;                   // CA を表す数値 (既定 4)
         int number_roi_pad_x;           // 数値 ROI の左右拡張ピクセル (既定 8)
     };
 
-    // SAゲージ検出器 (HSVベース + 数値テンプレートマッチング)
+    // 三角形ゲージの幾何パラメータ（内部用）
+    struct TriangleGaugeGeometry
+    {
+        int width = SA_GAUGE_WIDTH;      // 255
+        int height = SA_GAUGE_HEIGHT;    // 37
+        double center_y = 0.0;           // 三角形の中心Y（ROI内相対座標）
+        double half_height = 0.0;        // 中心から上下への半分の高さ
+
+        TriangleGaugeGeometry()
+        {
+            center_y = height * 0.5;     // 18.5
+            half_height = height * 0.5;  // 18.5
+        }
+
+        // 指定した x 座標での三角形の垂直範囲を取得 [y_top, y_bottom)
+        // is_p1=true: 左が頂点（x=0 で高さ0）、右が底辺（x=width で最大高さ）→ 左から右へ充填
+        // is_p1=false: 右が頂点（x=width で高さ0）、左が底辺（x=0 で最大高さ）→ 右から左へ充填
+        void get_vertical_range(int x, bool is_p1, int &y_top, int &y_bottom) const
+        {
+            double t = static_cast<double>(x) / static_cast<double>(width); // 0.0 - 1.0
+            double h_at_x;
+            if (is_p1)
+            {
+                // P1: 左から右へ充填。x=0 で高さ0、x=width で最大高さ
+                h_at_x = half_height * 2.0 * t;  // 0.0 から height まで線形
+            }
+            else
+            {
+                // P2: 右から左へ充填。x=0 で最大高さ、x=width で高さ0
+                h_at_x = half_height * 2.0 * (1.0 - t);  // height から 0.0 まで線形
+            }
+
+            double y_c = center_y;
+            y_top = static_cast<int>(std::floor(y_c - h_at_x * 0.5));
+            y_bottom = static_cast<int>(std::ceil(y_c + h_at_x * 0.5));
+            y_top = std::max(0, y_top);
+            y_bottom = std::min(height, y_bottom);
+        }
+    };
+
+    // SAゲージ検出器（輝度ベース + 数値テンプレートマッチング）
     class SaGaugeDetector
     {
     public:
@@ -92,12 +127,17 @@ namespace st6
         int latch_level_[2];
         int latch_count_[2];
 
-        // 単一ゲージバーの充填率を検出
-        SaGaugeReading detect_gauge_bar(const cv::Mat &hsv_roi,
-                                        const cv::Scalar &hsv_min,
-                                        const cv::Scalar &hsv_max,
-                                        int bar_height_px,
-                                        bool fill_from_right);
+        // 前回のゲージ値（変化検知用）
+        double prev_value_[2];
+
+        // 数値テンプレートマッチングが必要か（変化検知時に true）
+        bool need_number_match_[2];
+
+        // 数値マッチング継続フレーム数
+        int number_match_frames_[2];
+
+        // 単一三角形ゲージの充填率を輝度ベースで検出
+        double detect_triangle_gauge_fill(const cv::Mat &gray_roi, bool is_p1);
 
         // 数値 ROI からテンプレートマッチングで level を読み取る
         // 戻り値: 確定 level (0-4)、-1 は未検出

@@ -1349,10 +1349,6 @@ extern "C"
             // SA Gauge Detector
             impl->sa_gauge_detector = make_unique<SaGaugeDetector>();
             SaGaugeConfig sa_cfg;
-            sa_cfg.sa_hsv_min_p1 = Scalar(100, 50, 50);
-            sa_cfg.sa_hsv_max_p1 = Scalar(130, 255, 255);
-            sa_cfg.sa_hsv_min_p2 = Scalar(35, 80, 80);
-            sa_cfg.sa_hsv_max_p2 = Scalar(70, 255, 255);
             sa_cfg.occluded_threshold = impl->config.gauge_occluded_threshold;
             sa_cfg.min_confidence = 0.3;
             impl->sa_gauge_detector->set_config(sa_cfg);

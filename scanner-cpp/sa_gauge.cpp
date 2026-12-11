@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <numeric>
 #include <iostream>
+#include <cmath>
 
 using namespace cv;
 using namespace std;
@@ -15,8 +16,22 @@ namespace st6
 
     namespace
     {
-        // 数値テンプレートのファイル名 (level -> ファイル名)
-        // CA は level 4 に対応する
+        constexpr int SA_MASTER_Y_OFFSET = 17;
+        constexpr int SA_DEFAULT_WIDTH = 259;
+        constexpr int SA_DEFAULT_HEIGHT = 50;
+
+        struct SaGaugeCalib
+        {
+            bool calibrated = false;
+            float skew_slope = 0.50f;
+            double full_start_x = 0.0;
+            double full_end_x = 0.0;
+            double calib_scale = 1.0;
+            cv::Size size = cv::Size(SA_DEFAULT_WIDTH, SA_DEFAULT_HEIGHT);
+        };
+
+        SaGaugeCalib g_sa_calib[2];
+
         const char *number_template_file(int level)
         {
             switch (level)
@@ -33,15 +48,254 @@ namespace st6
                 return "lower_sa_number_CA.png";
             }
         }
+
+        // Compute sheared vertical average luminance profile for calibration.
+        std::vector<float> compute_sa_gray_profile(const cv::Mat &gray, float slope)
+        {
+            int h = gray.rows;
+            int w = gray.cols;
+            int max_shift = static_cast<int>(std::ceil(h * std::abs(slope))) + 2;
+            int prof_w = w - max_shift;
+            if (prof_w <= 16)
+                return {};
+
+            std::vector<float> lum(prof_w, 0.0f);
+            for (int x = 0; x < prof_w; ++x)
+            {
+                float sum = 0.0f;
+                for (int y = 0; y < h; ++y)
+                {
+                    int sx = std::clamp(x + static_cast<int>(std::lround(y * slope)), 0, w - 1);
+                    sum += static_cast<float>(gray.at<uchar>(y, sx));
+                }
+                lum[x] = sum / static_cast<float>(h);
+            }
+            return lum;
+        }
+
+        // Compute sheared gauge fill score profile (P1: magenta/pink, P2: blue after flip).
+        std::vector<float> compute_sa_color_profile(const cv::Mat &bgr, float slope, bool is_p1)
+        {
+            int h = bgr.rows;
+            int w = bgr.cols;
+            int max_shift = static_cast<int>(std::ceil(h * std::abs(slope))) + 2;
+            int prof_w = w - max_shift;
+            if (prof_w <= 16)
+                return {};
+
+            std::vector<float> score_prof(prof_w, 0.0f);
+            for (int x = 0; x < prof_w; ++x)
+            {
+                float sum = 0.0f;
+                for (int y = 0; y < h; ++y)
+                {
+                    int sx = std::clamp(x + static_cast<int>(std::lround(y * slope)), 0, w - 1);
+                    const cv::Vec3b &px = bgr.at<cv::Vec3b>(y, sx);
+                    float b = static_cast<float>(px[0]);
+                    float g = static_cast<float>(px[1]);
+                    float r = static_cast<float>(px[2]);
+
+                    float fill_score = 0.0f;
+                    if (is_p1)
+                    {
+                        // Pink/magenta fill has high R relative to G.
+                        fill_score = r - g;
+                        if (r < 80.0f || fill_score < 25.0f)
+                            fill_score = 0.0f;
+                    }
+                    else
+                    {
+                        // Blue fill has high B relative to R.
+                        fill_score = b - r;
+                        if (b < 90.0f || fill_score < 20.0f)
+                            fill_score = 0.0f;
+                    }
+                    sum += fill_score;
+                }
+                score_prof[x] = sum / static_cast<float>(h);
+            }
+            return score_prof;
+        }
+
+        double refine_peak_x(const std::vector<float> &lum, int peak_x)
+        {
+            if (peak_x <= 1 || peak_x >= static_cast<int>(lum.size()) - 2)
+                return static_cast<double>(peak_x);
+
+            double num = 0.0;
+            double den = 0.0;
+            float base = std::min(lum[peak_x - 2], lum[peak_x + 2]);
+            for (int dx = -2; dx <= 2; ++dx)
+            {
+                double w = std::max(0.0f, lum[peak_x + dx] - base);
+                num += (peak_x + dx) * w;
+                den += w;
+            }
+            return (den > 1e-5) ? (num / den) : static_cast<double>(peak_x);
+        }
+
+        SaGaugeCalib calibrate_sa_master(const cv::Mat &master_bgr, bool flip_horizontal)
+        {
+            SaGaugeCalib calib;
+            if (master_bgr.empty())
+                return calib;
+
+            cv::Mat work = master_bgr;
+            if (flip_horizontal)
+            {
+                cv::flip(master_bgr, work, 1);
+            }
+
+            calib.size = work.size();
+            int pad_y = std::max(6, work.rows / 5);
+            int inner_h = std::max(1, work.rows - 2 * pad_y);
+            cv::Mat roi = work(cv::Rect(0, pad_y, work.cols, inner_h));
+
+            cv::Mat gray;
+            cv::cvtColor(roi, gray, cv::COLOR_BGR2GRAY);
+
+            float best_slope = 0.50f;
+            float best_score = -1.0f;
+
+            for (float s = 0.25f; s <= 0.85f; s += 0.005f)
+            {
+                auto lum = compute_sa_gray_profile(gray, s);
+                if (lum.empty())
+                    continue;
+
+                int pw = static_cast<int>(lum.size());
+                float left_peak = 0.0f;
+                for (int x = 0; x < pw / 5; ++x)
+                    left_peak = std::max(left_peak, lum[x]);
+
+                float right_peak = 0.0f;
+                for (int x = (pw * 4) / 5; x < pw; ++x)
+                    right_peak = std::max(right_peak, lum[x]);
+
+                float score = left_peak + right_peak;
+                if (score > best_score)
+                {
+                    best_score = score;
+                    best_slope = s;
+                }
+            }
+
+            calib.skew_slope = best_slope;
+            auto lum = compute_sa_gray_profile(gray, best_slope);
+            if (lum.empty())
+                return calib;
+
+            int pw = static_cast<int>(lum.size());
+            int left_idx = 0;
+            for (int x = 1; x < pw / 5; ++x)
+            {
+                if (lum[x] > lum[left_idx])
+                    left_idx = x;
+            }
+            int right_idx = pw - 1;
+            for (int x = (pw * 4) / 5; x < pw; ++x)
+            {
+                if (lum[x] > lum[right_idx])
+                    right_idx = x;
+            }
+
+            calib.full_start_x = refine_peak_x(lum, left_idx);
+            calib.full_end_x = refine_peak_x(lum, right_idx);
+
+            double span = calib.full_end_x - calib.full_start_x;
+            if (span > 20.0)
+            {
+                calib.calib_scale = 1.0;
+                for (int iter = 0; iter < 50; ++iter)
+                {
+                    double measured = ((calib.full_end_x - calib.full_start_x) / span) * calib.calib_scale;
+                    double err = 1.0 - measured;
+                    if (std::abs(err) < 1e-7)
+                        break;
+                    calib.calib_scale += err * 0.5;
+                }
+                calib.calibrated = true;
+            }
+
+            return calib;
+        }
+
+        double detect_sa_fill_bgr(const cv::Mat &bgr_roi, bool is_p1)
+        {
+            if (bgr_roi.empty() || bgr_roi.cols < 20 || bgr_roi.rows < 5)
+                return 0.0;
+
+            const SaGaugeCalib &calib = g_sa_calib[is_p1 ? 0 : 1];
+
+            cv::Mat work = bgr_roi;
+            if (!is_p1)
+            {
+                cv::flip(bgr_roi, work, 1);
+            }
+
+            int pad_y = std::max(6, work.rows / 5);
+            int inner_h = std::max(1, work.rows - 2 * pad_y);
+            cv::Mat inner = work(cv::Rect(0, pad_y, work.cols, inner_h));
+
+            std::vector<float> scores = compute_sa_color_profile(inner, calib.skew_slope, is_p1);
+            int prof_w = static_cast<int>(scores.size());
+            if (prof_w <= 16)
+                return 0.0;
+
+            double start_x = 4.0;
+            double end_x = static_cast<double>(prof_w - 4);
+            if (calib.calibrated && calib.full_end_x < prof_w)
+            {
+                start_x = calib.full_start_x + 4.0;
+                end_x = calib.full_end_x - 4.0;
+            }
+
+            int s_idx = std::clamp(static_cast<int>(std::lround(start_x)), 0, prof_w - 2);
+            int e_idx = std::clamp(static_cast<int>(std::lround(end_x)), s_idx + 1, prof_w - 1);
+            double span = static_cast<double>(e_idx - s_idx);
+            if (span <= 8.0)
+                return 0.0;
+
+            // Scan left-to-right from the gauge origin to avoid right-side background spikes.
+            const float active_thresh = 25.0f;
+            const int max_gap = 3;
+            int last_active_x = -1;
+            int gap_count = 0;
+
+            for (int x = s_idx; x <= e_idx; ++x)
+            {
+                if (scores[x] >= active_thresh)
+                {
+                    last_active_x = x;
+                    gap_count = 0;
+                }
+                else if (last_active_x >= 0)
+                {
+                    gap_count++;
+                    if (gap_count > max_gap)
+                        break;
+                }
+            }
+
+            if (last_active_x < s_idx)
+                return 0.0;
+
+            double ratio = (static_cast<double>(last_active_x - s_idx + 1) / span) * calib.calib_scale;
+            return std::clamp(ratio, 0.0, 1.0);
+        }
     } // namespace
+
+    double SaGaugeDetector::detect_triangle_gauge_fill(const cv::Mat &gray_roi, bool is_p1)
+    {
+        if (gray_roi.empty())
+            return 0.0;
+        cv::Mat bgr;
+        cv::cvtColor(gray_roi, bgr, cv::COLOR_GRAY2BGR);
+        return detect_sa_fill_bgr(bgr, is_p1);
+    }
 
     SaGaugeDetector::SaGaugeDetector()
     {
-        // デフォルト設定 (OpenCV HSV: H 0-179, S 0-255, V 0-255)
-        config_.sa_hsv_min_p1 = cv::Scalar(150, 100, 100); // マゼンタ/ピンク SA ゲージ (P1)
-        config_.sa_hsv_max_p1 = cv::Scalar(179, 255, 255);
-        config_.sa_hsv_min_p2 = cv::Scalar(80, 100, 100); // シアン SA ゲージ (P2)
-        config_.sa_hsv_max_p2 = cv::Scalar(100, 255, 255);
         config_.occluded_threshold = 10;
         config_.min_confidence = 0.3;
         config_.number_threshold = 0.75;
@@ -49,7 +303,15 @@ namespace st6
         config_.ca_level = 4;
         config_.number_roi_pad_x = 8;
         templates_initialized_ = false;
-        reset();
+
+        for (int i = 0; i < 2; i++)
+        {
+            latch_level_[i] = 0;
+            latch_count_[i] = 0;
+            prev_value_[i] = 0.0;
+            need_number_match_[i] = false;
+            number_match_frames_[i] = 0;
+        }
     }
 
     SaGaugeDetector::~SaGaugeDetector() {}
@@ -73,7 +335,17 @@ namespace st6
             return false;
         }
 
-        // level 0..3 と CA
+        cv::Mat p1_master = imread((anchor_dir / "lower_p1_full_sa.png").string(), IMREAD_COLOR);
+        cv::Mat p2_master = imread((anchor_dir / "lower_p2_full_sa.png").string(), IMREAD_COLOR);
+        if (!p1_master.empty())
+        {
+            g_sa_calib[0] = calibrate_sa_master(p1_master, false);
+        }
+        if (!p2_master.empty())
+        {
+            g_sa_calib[1] = calibrate_sa_master(p2_master, true);
+        }
+
         for (int level = 0; level <= 3; level++)
         {
             fs::path p = anchor_dir / number_template_file(level);
@@ -88,7 +360,6 @@ namespace st6
             number_templates_[level] = img;
         }
 
-        // CA テンプレート
         {
             fs::path p = anchor_dir / number_template_file(config_.ca_level);
             Mat img = imread(p.string(), IMREAD_GRAYSCALE);
@@ -105,7 +376,10 @@ namespace st6
         }
 
         templates_initialized_ = true;
-        cout << "[SaGauge] Initialized: " << number_templates_.size() << " number templates" << endl;
+        cout << "[SaGauge] Initialized: " << number_templates_.size() << " number templates"
+             << ", P1 calib=" << g_sa_calib[0].calibrated << " (slope=" << g_sa_calib[0].skew_slope << ")"
+             << ", P2 calib=" << g_sa_calib[1].calibrated << " (slope=" << g_sa_calib[1].skew_slope << ")"
+             << endl;
         return !number_templates_.empty();
     }
 
@@ -115,25 +389,28 @@ namespace st6
         {
             latch_level_[i] = 0;
             latch_count_[i] = 0;
+            prev_value_[i] = 0.0;
+            need_number_match_[i] = false;
+            number_match_frames_[i] = 0;
         }
     }
 
     int SaGaugeDetector::read_number(const Mat &roi_gray, double &out_conf)
     {
         out_conf = 0.0;
-        if (!templates_initialized_)
+        if (!templates_initialized_ || roi_gray.empty() || number_templates_.empty())
             return -1;
 
         int best_level = -1;
         double best_conf = 0.0;
 
-        for (const auto &kv : number_templates_)
+        for (int level = 3; level >= 0; --level)
         {
-            int level = kv.first;
-            const Mat &tmpl = kv.second;
-            if (tmpl.empty())
+            auto it = number_templates_.find(level);
+            if (it == number_templates_.end())
                 continue;
-            if (tmpl.cols > roi_gray.cols || tmpl.rows > roi_gray.rows)
+            const Mat &tmpl = it->second;
+            if (tmpl.empty() || tmpl.cols > roi_gray.cols || tmpl.rows > roi_gray.rows)
                 continue;
 
             Mat result;
@@ -149,20 +426,37 @@ namespace st6
             }
         }
 
-        if (best_level < 0 || best_conf < config_.number_threshold)
+        auto it_ca = number_templates_.find(config_.ca_level);
+        if (it_ca != number_templates_.end())
         {
-            out_conf = best_conf;
-            return -1;
+            const Mat &tmpl = it_ca->second;
+            if (!tmpl.empty() && tmpl.cols <= roi_gray.cols && tmpl.rows <= roi_gray.rows)
+            {
+                Mat result;
+                matchTemplate(roi_gray, tmpl, result, TM_CCOEFF_NORMED);
+                double min_val, max_val;
+                Point min_loc, max_loc;
+                minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+
+                if (max_val > best_conf)
+                {
+                    best_conf = max_val;
+                    best_level = config_.ca_level;
+                }
+            }
         }
 
         out_conf = best_conf;
+        if (best_level < 0 || best_conf < config_.number_threshold)
+            return -1;
+
         return best_level;
     }
 
     int SaGaugeDetector::apply_latch(int player_index, int raw_level)
     {
         if (raw_level < 0)
-            return latch_level_[player_index]; // 未検出時は前回値を維持
+            return latch_level_[player_index];
 
         if (raw_level == latch_level_[player_index])
         {
@@ -170,7 +464,6 @@ namespace st6
             return latch_level_[player_index];
         }
 
-        // 数値は 0 から 1 ずつ増えるため、1 段階を超えるジャンプは誤検出とみなす
         int diff = raw_level - latch_level_[player_index];
         if (std::abs(diff) > 1)
         {
@@ -187,124 +480,25 @@ namespace st6
         return latch_level_[player_index];
     }
 
-    SaGaugeReading SaGaugeDetector::detect_gauge_bar(const Mat &hsv_roi,
-                                                     const Scalar &hsv_min,
-                                                     const Scalar &hsv_max,
-                                                     int bar_height_px,
-                                                     bool fill_from_right)
-    {
-        SaGaugeReading reading;
-        reading.value = 0.0;
-        reading.confidence = 0.0;
-        reading.occluded = false;
-        reading.fill_px = 0;
-        reading.total_px = 0;
-
-        // HSV マスク生成
-        Mat mask;
-        inRange(hsv_roi, hsv_min, hsv_max, mask);
-
-        // ノイズ除去 (モルフォロジカルオープニング)
-        Mat kernel = getStructuringElement(MORPH_RECT, Size(3, 3));
-        morphologyEx(mask, mask, MORPH_OPEN, kernel);
-
-        // ゲージバーの高さ (ROI の下部に配置されていると仮定)
-        int bar_y_start = max(0, hsv_roi.rows - bar_height_px);
-        Mat bar_region = mask.rowRange(bar_y_start, hsv_roi.rows);
-
-        // 充填率計算
-        int total_width = bar_region.cols;
-        reading.total_px = total_width * bar_region.rows;
-
-        // 白ピクセル数
-        int white_px = countNonZero(bar_region);
-        reading.fill_px = white_px;
-
-        // 充填率 (左から、または右からの連続充填を優先)
-        double fill_ratio;
-        if (fill_from_right)
-        {
-            // 右端から左へ測定 (P2 用)
-            int leftmost_white = -1;
-            for (int x = total_width - 1; x >= 0; x--)
-            {
-                bool column_has_white = false;
-                for (int y = 0; y < bar_region.rows; y++)
-                {
-                    if (bar_region.at<uchar>(y, x) > 0)
-                    {
-                        column_has_white = true;
-                        break;
-                    }
-                }
-                if (column_has_white)
-                    leftmost_white = x;
-            }
-            if (leftmost_white < 0)
-                fill_ratio = 0.0;
-            else
-                fill_ratio = static_cast<double>(total_width - leftmost_white) / static_cast<double>(total_width);
-        }
-        else
-        {
-            // 左端から右へ測定 (P1 用)
-            int rightmost_white = -1;
-            for (int x = 0; x < total_width; x++)
-            {
-                bool column_has_white = false;
-                for (int y = 0; y < bar_region.rows; y++)
-                {
-                    if (bar_region.at<uchar>(y, x) > 0)
-                    {
-                        column_has_white = true;
-                        break;
-                    }
-                }
-                if (column_has_white)
-                    rightmost_white = x;
-            }
-            if (rightmost_white < 0)
-                fill_ratio = 0.0;
-            else
-                fill_ratio = static_cast<double>(rightmost_white + 1) / static_cast<double>(total_width);
-        }
-        reading.value = std::min(std::max(fill_ratio, 0.0), 1.0);
-
-        // 信頼度: ゲージ領域に十分な色が検出できたか
-        double color_ratio = static_cast<double>(white_px) /
-                             static_cast<double>(total_width * bar_region.rows);
-        reading.confidence = std::min(color_ratio * 5.0, 1.0); // スケーリング
-
-        // 遮蔽判定: 白ピクセルが閾値未満なら遮蔽とみなす
-        reading.occluded = (white_px < config_.occluded_threshold);
-
-        return reading;
-    }
-
     void SaGaugeDetector::detect(const Mat &frame,
                                  int bottom_y,
                                  SaGaugeReading &out_p1,
                                  SaGaugeReading &out_p2)
     {
-        // 結果を初期化
         out_p1 = SaGaugeReading{};
         out_p2 = SaGaugeReading{};
 
-        // HSV 変換 (ゲージバー検出用)
-        Mat hsv;
+        Mat bgr;
         if (frame.channels() == 3)
-            cvtColor(frame, hsv, COLOR_BGR2HSV);
+            bgr = frame;
+        else if (frame.channels() == 4)
+            cvtColor(frame, bgr, COLOR_BGRA2BGR);
         else
-            hsv = frame.clone();
+            cvtColor(frame, bgr, COLOR_GRAY2BGR);
 
-        // 数値テンプレートマッチング用のグレースケール (BGR から直接変換)
         Mat gray;
-        if (frame.channels() == 3)
-            cvtColor(frame, gray, COLOR_BGR2GRAY);
-        else
-            gray = frame.clone();
+        cvtColor(bgr, gray, COLOR_BGR2GRAY);
 
-        // ヘルパー: ROI の Y 範囲をフレーム境界内にクランプ
         auto clamp_roi_y = [&](int y_start, int y_end)
         {
             y_start = std::max(0, std::min(y_start, frame.rows - 1));
@@ -312,36 +506,58 @@ namespace st6
             return std::make_pair(y_start, y_end);
         };
 
-        // ===== SA ゲージ =====
-        // Y 位置: bottom_y (キャリブレーションで検出された SA ブラケット位置)
-        int sa_y = bottom_y;
-        auto [sa_ys, sa_ye] = clamp_roi_y(sa_y, sa_y + SA_GAUGE_HEIGHT);
+        int sa_y = bottom_y + SA_MASTER_Y_OFFSET;
+        int p1_w = (g_sa_calib[0].size.width > 0) ? g_sa_calib[0].size.width : SA_DEFAULT_WIDTH;
+        int p1_h = (g_sa_calib[0].size.height > 0) ? g_sa_calib[0].size.height : SA_DEFAULT_HEIGHT;
+        int p2_w = (g_sa_calib[1].size.width > 0) ? g_sa_calib[1].size.width : SA_DEFAULT_WIDTH;
+        int p2_h = (g_sa_calib[1].size.height > 0) ? g_sa_calib[1].size.height : SA_DEFAULT_HEIGHT;
 
-        // SA ゲージ実位置 (canonical 1920x1080)
+        auto [p1_ys, p1_ye] = clamp_roi_y(sa_y, sa_y + p1_h);
+        auto [p2_ys, p2_ye] = clamp_roi_y(sa_y, sa_y + p2_h);
+
         int p1_sa_x_start = SA_GAUGE_P1_X;
-        int p1_sa_x_end = std::min(p1_sa_x_start + SA_GAUGE_WIDTH, frame.cols);
+        int p1_sa_x_end = std::min(p1_sa_x_start + p1_w, frame.cols);
         int p2_sa_x_start = SA_GAUGE_P2_X;
-        int p2_sa_x_end = std::min(p2_sa_x_start + SA_GAUGE_WIDTH, frame.cols);
+        int p2_sa_x_end = std::min(p2_sa_x_start + p2_w, frame.cols);
 
-        Mat p1_sa_roi = hsv.rowRange(sa_ys, sa_ye).colRange(p1_sa_x_start, p1_sa_x_end);
-        Mat p2_sa_roi = hsv.rowRange(sa_ys, sa_ye).colRange(p2_sa_x_start, p2_sa_x_end);
+        Mat p1_sa_bgr = bgr.rowRange(p1_ys, p1_ye).colRange(p1_sa_x_start, p1_sa_x_end);
+        Mat p2_sa_bgr = bgr.rowRange(p2_ys, p2_ye).colRange(p2_sa_x_start, p2_sa_x_end);
 
-        // SA ゲージは 0% から 100% へ充填される
-        // P1 は左→右、P2 は右→左へ伸びる
-        out_p1 = detect_gauge_bar(p1_sa_roi, config_.sa_hsv_min_p1, config_.sa_hsv_max_p1, SA_GAUGE_HEIGHT, false);
-        out_p2 = detect_gauge_bar(p2_sa_roi, config_.sa_hsv_min_p2, config_.sa_hsv_max_p2, SA_GAUGE_HEIGHT, true);
+        out_p1.value = detect_sa_fill_bgr(p1_sa_bgr, true);
+        out_p2.value = detect_sa_fill_bgr(p2_sa_bgr, false);
 
-        // ゲージ値が閾値未満なら 0 にクランプ (ノイズ除去)
-        if (out_p1.confidence < config_.min_confidence)
-            out_p1.value = 0.0;
-        if (out_p2.confidence < config_.min_confidence)
-            out_p2.value = 0.0;
+        auto estimate_confidence = [&](const Mat &roi) -> double
+        {
+            if (roi.empty())
+                return 0.0;
+            Scalar mean_s, std_s;
+            meanStdDev(roi, mean_s, std_s);
+            if (mean_s[0] < 12.0)
+                return 0.0;
+            if (std_s[0] > 20.0)
+                return 1.0;
+            if (std_s[0] > 10.0)
+                return 0.7;
+            if (std_s[0] > 4.0)
+                return 0.4;
+            return 0.1;
+        };
 
-        // ===== 数値テンプレートマッチング =====
-        // 数値 ROI (canonical 1920x1080): P1 x=80, P2 x=1762, y=SA_NUMBER_Y
-        // SA ゲージと同じく bottom_y で Y を調整する
-        // (SA_NUMBER_Y は SA_GAUGE_Y からの相対オフセット)
-        // テンプレート (76x67) と ROI が同寸だと 1px ずれで失敗するため左右にパディングする
+        Mat p1_sa_gray = gray.rowRange(p1_ys, p1_ye).colRange(p1_sa_x_start, p1_sa_x_end);
+        Mat p2_sa_gray = gray.rowRange(p2_ys, p2_ye).colRange(p2_sa_x_start, p2_sa_x_end);
+        out_p1.confidence = estimate_confidence(p1_sa_gray);
+        out_p2.confidence = estimate_confidence(p2_sa_gray);
+        out_p1.occluded = (out_p1.confidence < config_.min_confidence);
+        out_p2.occluded = (out_p2.confidence < config_.min_confidence);
+
+        if (out_p1.occluded)
+            out_p1.value = prev_value_[0];
+        if (out_p2.occluded)
+            out_p2.value = prev_value_[1];
+
+        prev_value_[0] = out_p1.value;
+        prev_value_[1] = out_p2.value;
+
         int num_y = bottom_y + hud_offset::SA_NUMBER_Y;
         auto [num_ys, num_ye] = clamp_roi_y(num_y, num_y + SA_NUMBER_HEIGHT);
 
@@ -351,27 +567,26 @@ namespace st6
         int p2_num_x_start = max(0, SA_NUMBER_P2_X - pad);
         int p2_num_x_end = min(frame.cols, SA_NUMBER_P2_X + SA_NUMBER_WIDTH + pad);
 
-        int raw_p1 = -1, raw_p2 = -1;
+        int raw_num_p1 = -1, raw_num_p2 = -1;
         double num_conf_p1 = 0.0, num_conf_p2 = 0.0;
-        Mat p1_num_gray, p2_num_gray;
+
         if (p1_num_x_end > p1_num_x_start && num_ye > num_ys)
         {
             Mat p1_num_roi = gray.rowRange(num_ys, num_ye).colRange(p1_num_x_start, p1_num_x_end);
-            p1_num_gray = p1_num_roi.clone();
-            raw_p1 = read_number(p1_num_gray, num_conf_p1);
+            raw_num_p1 = read_number(p1_num_roi, num_conf_p1);
         }
+
         if (p2_num_x_end > p2_num_x_start && num_ye > num_ys)
         {
             Mat p2_num_roi = gray.rowRange(num_ys, num_ye).colRange(p2_num_x_start, p2_num_x_end);
-            p2_num_gray = p2_num_roi.clone();
-            raw_p2 = read_number(p2_num_gray, num_conf_p2);
+            raw_num_p2 = read_number(p2_num_roi, num_conf_p2);
         }
 
         out_p1.number_conf = num_conf_p1;
         out_p2.number_conf = num_conf_p2;
 
-        int level_p1 = apply_latch(0, raw_p1);
-        int level_p2 = apply_latch(1, raw_p2);
+        int level_p1 = apply_latch(0, raw_num_p1);
+        int level_p2 = apply_latch(1, raw_num_p2);
 
         out_p1.level = level_p1;
         out_p2.level = level_p2;
