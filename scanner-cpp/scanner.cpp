@@ -1548,51 +1548,42 @@ extern "C"
         // Every 60 frames only (to avoid saving every frame)
         if (impl->debug_save_roi && impl->current_frame % 60 == 0)
         {
-            const char *temp_env = getenv("TEMP");
-            string temp_dir = temp_env ? temp_env : "C:\\Temp";
-            string out_dir = temp_dir + "\\st6-trainer";
-            namespace fs = std::filesystem;
-            fs::create_directories(out_dir);
-
             int top_y = impl->top_y;
             int bottom_y = impl->bottom_y;
             int frame_number = impl->current_frame;
 
-            int hp_y = top_y + hud_offset::HP_GAUGE_Y;
+            int gauge_y = top_y + hud_offset::HP_GAUGE_Y;
             int p1_x = hud_offset::TIMER_TOP_X + hud_offset::HP_GAUGE_P1;
             int p2_x = hud_offset::TIMER_TOP_X + hud_offset::HP_GAUGE_P2;
-            if (impl->gauge_detectors_initialized && impl->hp_gauge_detector)
-            {
-                cv::Size p1_hp_size = impl->hp_gauge_detector->get_p1_gauge_size();
-                cv::Size p2_hp_size = impl->hp_gauge_detector->get_p2_gauge_size();
-                save_roi_image(norm_result.normalized_frame, out_dir, "hp", "p1", frame_number,
-                               p1_x, hp_y, p1_hp_size.width, p1_hp_size.height);
-                save_roi_image(norm_result.normalized_frame, out_dir, "hp", "p2", frame_number,
-                               p2_x, hp_y, p2_hp_size.width, p2_hp_size.height);
-            }
+            cv::Size p1_hp_size = impl->hp_gauge_detector->get_p1_gauge_size();
+            cv::Size p2_hp_size = impl->hp_gauge_detector->get_p2_gauge_size();
+            save_roi_image(norm_result.normalized_frame, out_dir, "hp", "p1", frame_number,
+                           p1_x, gauge_y, p1_hp_size.width, p1_hp_size.height);
+            save_roi_image(norm_result.normalized_frame, out_dir, "hp", "p2", frame_number,
+                           p2_x, gauge_y, p2_hp_size.width, p2_hp_size.height);
 
             // Drive gauge ROI (same as DriveGaugeDetector::detect)
-            int drive_y = top_y + hud_offset::DRIVE_GAUGE_Y;
+            gauge_y = top_y + hud_offset::DRIVE_GAUGE_Y;
             int p1_drive_x = hud_offset::TIMER_TOP_X + hud_offset::DRIVE_GAUGE_P1;
             int p2_drive_x = hud_offset::TIMER_TOP_X + hud_offset::DRIVE_GAUGE_P2;
             int drive_w = impl->gauge_detectors_initialized ? impl->drive_gauge_detector->get_gauge_width() : 337;
             int drive_h = impl->gauge_detectors_initialized ? impl->drive_gauge_detector->get_gauge_height() : 22;
-            save_roi_image(norm_result.normalized_frame, out_dir, "dg", "p1", frame_number, p1_drive_x, drive_y, drive_w, drive_h);
-            save_roi_image(norm_result.normalized_frame, out_dir, "dg", "p2", frame_number, p2_drive_x, drive_y, drive_w, drive_h);
+            save_roi_image(norm_result.normalized_frame, out_dir, "dg", "p1", frame_number, p1_drive_x, gauge_y, drive_w, drive_h);
+            save_roi_image(norm_result.normalized_frame, out_dir, "dg", "p2", frame_number, p2_drive_x, gauge_y, drive_w, drive_h);
 
             // SA gauge ROI (same coordinates and size as GaugeDetector::detect)
-            int sa_y = bottom_y;
+            gauge_y = bottom_y;
             save_roi_image(norm_result.normalized_frame, out_dir, "sa", "p1", frame_number,
-                           SA_GAUGE_P1_X, sa_y, SA_GAUGE_WIDTH, SA_GAUGE_HEIGHT);
+                           SA_GAUGE_P1_X, gauge_y, SA_GAUGE_WIDTH, SA_GAUGE_HEIGHT);
             save_roi_image(norm_result.normalized_frame, out_dir, "sa", "p2", frame_number,
-                           SA_GAUGE_P2_X, sa_y, SA_GAUGE_WIDTH, SA_GAUGE_HEIGHT);
+                           SA_GAUGE_P2_X, gauge_y, SA_GAUGE_WIDTH, SA_GAUGE_HEIGHT);
 
             // SA number ROI (same coordinates as SaGaugeDetector::detect)
-            int sanum_y = bottom_y + hud_offset::SA_NUMBER_Y;
+            gauge_y = bottom_y + hud_offset::SA_NUMBER_Y;
             save_roi_image(norm_result.normalized_frame, out_dir, "sa_num", "p1", frame_number,
-                           SA_NUMBER_P1_X, sanum_y, SA_NUMBER_WIDTH, SA_NUMBER_HEIGHT);
+                           SA_NUMBER_P1_X, gauge_y, SA_NUMBER_WIDTH, SA_NUMBER_HEIGHT);
             save_roi_image(norm_result.normalized_frame, out_dir, "sa_num", "p2", frame_number,
-                           SA_NUMBER_P2_X, sanum_y, SA_NUMBER_WIDTH, SA_NUMBER_HEIGHT);
+                           SA_NUMBER_P2_X, gauge_y, SA_NUMBER_WIDTH, SA_NUMBER_HEIGHT);
 
             cout << "[Debug] Saved gauge ROI images to " << out_dir << " for frame " << frame_number << endl;
         }
