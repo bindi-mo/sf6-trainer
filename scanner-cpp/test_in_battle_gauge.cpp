@@ -21,38 +21,47 @@ static bool g_hp_valid = true;
 static bool g_drive_valid = true;
 static bool g_sa_valid = true;
 static ScannerHandle g_scanner_handle = nullptr;
-static int g_round1_start_frame = 0;  // Frame number when round 1 starts
+static int g_round1_start_frame = 0; // Frame number when round 1 starts
 
-static void gauge_output(const FrameTelemetryNew* tel, int remaining_time)
+static void gauge_output(const FrameTelemetryNew *tel, int remaining_time)
 {
     std::printf("[Test] %4dF (%3ds): P1(HP=%.2f, SA=%d(%.2f), DG=%.1f, BO=%d), P2(HP=%.2f, SA=%d(%.2f), DG=%.1f, BO=%d)\n",
                 tel->frame_number, remaining_time,
                 tel->hp_p1, tel->sa_p1, tel->sa_bar_p1, tel->drive_p1, tel->burnout_p1,
                 tel->hp_p2, tel->sa_p2, tel->sa_bar_p2, tel->drive_p2, tel->burnout_p2);
-
 }
 
-static void on_frame_cb(const FrameTelemetryNew* tel, const InputEventNew* inp, const MoveEventNew* mov, void* ctx)
+static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, const MoveEventNew *mov, void *ctx)
 {
     g_frame_count++;
 
     // Validate ranges (SA は 0-4、4=CA)
-    if (tel->hp_p1 < 0.0 || tel->hp_p1 > 1.0) g_hp_valid = false;
-    if (tel->hp_p2 < 0.0 || tel->hp_p2 > 1.0) g_hp_valid = false;
-    if (tel->drive_p1 < 0.0 || tel->drive_p1 > 6.0) g_drive_valid = false;
-    if (tel->drive_p2 < 0.0 || tel->drive_p2 > 6.0) g_drive_valid = false;
-    if (tel->sa_p1 < 0 || tel->sa_p1 > 4) g_sa_valid = false;
-    if (tel->sa_p2 < 0 || tel->sa_p2 > 4) g_sa_valid = false;
-    if (tel->burnout_p1 < 0 || tel->burnout_p1 > 1) g_drive_valid = false;
-    if (tel->burnout_p2 < 0 || tel->burnout_p2 > 1) g_drive_valid = false;
+    if (tel->hp_p1 < 0.0 || tel->hp_p1 > 1.0)
+        g_hp_valid = false;
+    if (tel->hp_p2 < 0.0 || tel->hp_p2 > 1.0)
+        g_hp_valid = false;
+    if (tel->drive_p1 < 0.0 || tel->drive_p1 > 6.0)
+        g_drive_valid = false;
+    if (tel->drive_p2 < 0.0 || tel->drive_p2 > 6.0)
+        g_drive_valid = false;
+    if (tel->sa_p1 < 0 || tel->sa_p1 > 4)
+        g_sa_valid = false;
+    if (tel->sa_p2 < 0 || tel->sa_p2 > 4)
+        g_sa_valid = false;
+    if (tel->burnout_p1 < 0 || tel->burnout_p1 > 1)
+        g_drive_valid = false;
+    if (tel->burnout_p2 < 0 || tel->burnout_p2 > 1)
+        g_drive_valid = false;
 
     // Output every 60 frames (1 second @ 60fps) for per-frame verification
     // Calculate remaining time based on round start frame (timer starts at 99)
-    if (g_frame_count % 60 == 0) {
+    if (g_frame_count % 60 == 0)
+    {
         int elapsed_frames = tel->frame_number - g_round1_start_frame;
         int elapsed_seconds = elapsed_frames / 60;
         int remaining_time = 99 - elapsed_seconds;
-        if (remaining_time < 0) remaining_time = 0;
+        if (remaining_time < 0)
+            remaining_time = 0;
 
         gauge_output(tel, remaining_time);
 
@@ -60,28 +69,28 @@ static void on_frame_cb(const FrameTelemetryNew* tel, const InputEventNew* inp, 
     }
 }
 
-static void on_round_start_cb(int round_index, const CalibrationResult* calib, void* ctx)
+static void on_round_start_cb(int round_index, const CalibrationResult *calib, void *ctx)
 {
     g_frame_count = 0;
     std::cout << "[Test] Round " << round_index <<" started" << std::endl;
 }
 
-static void on_round_end_cb(int round_index, const RoundResult* result, void* ctx)
+static void on_round_end_cb(int round_index, const RoundResult *result, void *ctx)
 {
-    std::cout << "[Test] Round "<< round_index << " ended: winner=P" << result->winner << std::endl;
+    std::cout << "[Test] Round " << round_index << " ended: winner=P" << result->winner << std::endl;
 }
 
-static void on_match_end_cb(const MatchResult* result, void* ctx)
+static void on_match_end_cb(const MatchResult *result, void *ctx)
 {
     std::cout << "[Test] Match ended" << std::endl;
 }
 
-static void on_error_cb(const char* msg, void* ctx)
+static void on_error_cb(const char *msg, void *ctx)
 {
     std::cerr << "[Test] Error: " << msg << std::endl;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     if (argc < 3)
     {
