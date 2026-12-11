@@ -993,8 +993,8 @@ extern "C"
         }
 
         // fight.png 検出後、演出があり実際の開始ではない。
-        // 75フレーム進んで実際の開始フレームとする
-        int actual_start_frame = detected_round_start_frame + 75;
+        // 84フレーム進んで実際の開始フレームとする
+        int actual_start_frame = detected_round_start_frame + 84;
 
         // 実際の開始フレームでキャリブレーションを実行
         impl->cap.set(CAP_PROP_POS_FRAMES, actual_start_frame);
