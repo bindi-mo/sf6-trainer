@@ -16,21 +16,22 @@ namespace st6
 
     namespace
     {
-        constexpr int SA_MASTER_Y_OFFSET = 17;
         constexpr int SA_DEFAULT_WIDTH = 259;
         constexpr int SA_DEFAULT_HEIGHT = 50;
+        constexpr float SA_SKEW_SLOPE = 0.727f;
+        constexpr double SA_INNER_SPAN = 222.0;
 
         struct SaGaugeCalib
         {
             bool calibrated = false;
-            float skew_slope = 0.50f;
+            float skew_slope = SA_SKEW_SLOPE;
             double full_start_x = 0.0;
-            double full_end_x = 0.0;
-            double calib_scale = 1.0;
             cv::Size size = cv::Size(SA_DEFAULT_WIDTH, SA_DEFAULT_HEIGHT);
         };
 
         SaGaugeCalib g_sa_calib[2];
+        int pad_y_;
+        int inner_h_;
 
         const char *number_template_file(int level)
         {
@@ -49,31 +50,6 @@ namespace st6
             }
         }
 
-        // Compute sheared vertical average luminance profile for calibration.
-        std::vector<float> compute_sa_gray_profile(const cv::Mat &gray, float slope)
-        {
-            int h = gray.rows;
-            int w = gray.cols;
-            int max_shift = static_cast<int>(std::ceil(h * std::abs(slope))) + 2;
-            int prof_w = w - max_shift;
-            if (prof_w <= 16)
-                return {};
-
-            std::vector<float> lum(prof_w, 0.0f);
-            for (int x = 0; x < prof_w; ++x)
-            {
-                float sum = 0.0f;
-                for (int y = 0; y < h; ++y)
-                {
-                    int sx = std::clamp(x + static_cast<int>(std::lround(y * slope)), 0, w - 1);
-                    sum += static_cast<float>(gray.at<uchar>(y, sx));
-                }
-                lum[x] = sum / static_cast<float>(h);
-            }
-            return lum;
-        }
-
-        // Compute sheared gauge fill score profile (P1: magenta/pink, P2: blue after flip).
         std::vector<float> compute_sa_color_profile(const cv::Mat &bgr, float slope, bool is_p1)
         {
             int h = bgr.rows;
@@ -98,40 +74,116 @@ namespace st6
                     float fill_score = 0.0f;
                     if (is_p1)
                     {
-                        // Pink/magenta fill has high R relative to G.
-                        fill_score = r - g;
-                        if (r < 80.0f || fill_score < 25.0f)
-                            fill_score = 0.0f;
+                        float rg = r - g;
+                        bool washed_out = (b >= 150.0f && b >= r - 10.0f);
+                        if (r >= 85.0f && rg >= 25.0f && !washed_out)
+                        {
+                            fill_score = rg;
+                        }
                     }
                     else
                     {
-                        // Blue fill has high B relative to R.
-                        fill_score = b - r;
-                        if (b < 90.0f || fill_score < 20.0f)
-                            fill_score = 0.0f;
+                        float br = b - r;
+                        float bg = b - g;
+                        // Exclude bright/whitish edge glow where R and G are also high.
+                        bool washed_out = (r >= 145.0f && g >= 145.0f);
+                        if (b >= 90.0f && br >= 26.0f && bg >= 6.0f && !washed_out)
+                        {
+                            fill_score = br;
+                        }
                     }
                     sum += fill_score;
                 }
                 score_prof[x] = sum / static_cast<float>(h);
             }
-            return score_prof;
+
+            std::vector<float> smoothed(prof_w, 0.0f);
+            for (int x = 0; x < prof_w; ++x)
+            {
+                float s = 0.0f;
+                int cnt = 0;
+                for (int dx = -1; dx <= 1; ++dx)
+                {
+                    int nx = x + dx;
+                    if (nx >= 0 && nx < prof_w)
+                    {
+                        s += score_prof[nx];
+                        cnt++;
+                    }
+                }
+                smoothed[x] = (cnt > 0) ? (s / static_cast<float>(cnt)) : 0.0f;
+            }
+            return smoothed;
         }
 
-        double refine_peak_x(const std::vector<float> &lum, int peak_x)
+        // Debug helper to draw start/end indices, detected tip, ratio markers, and skew slope on inner.
+        void save_sa_debug_overlay(
+            const cv::Mat &inner,
+            int s_idx,
+            int e_idx,
+            int detected_x,
+            float skew_slope,
+            bool is_p1,
+            int frame_idx)
         {
-            if (peak_x <= 1 || peak_x >= static_cast<int>(lum.size()) - 2)
-                return static_cast<double>(peak_x);
+            if (inner.empty() || inner.cols <= 0 || inner.rows <= 0)
+                return;
 
-            double num = 0.0;
-            double den = 0.0;
-            float base = std::min(lum[peak_x - 2], lum[peak_x + 2]);
-            for (int dx = -2; dx <= 2; ++dx)
+            cv::Mat vis;
+            if (inner.channels() == 1)
             {
-                double w = std::max(0.0f, lum[peak_x + dx] - base);
-                num += (peak_x + dx) * w;
-                den += w;
+                cv::cvtColor(inner, vis, cv::COLOR_GRAY2BGR);
             }
-            return (den > 1e-5) ? (num / den) : static_cast<double>(peak_x);
+            else
+            {
+                vis = inner.clone();
+            }
+
+            const int scale = 4;
+            cv::Mat big;
+            cv::resize(vis, big, cv::Size(vis.cols * scale, vis.rows * scale), 0, 0, cv::INTER_NEAREST);
+
+            auto draw_skew_line = [&](double x_base, const cv::Scalar &color, int thickness)
+            {
+                int y0 = 0;
+                int y1 = inner.rows - 1;
+                int x0 = std::clamp(
+                    static_cast<int>(std::lround(x_base + y0 * skew_slope)),
+                    0,
+                    inner.cols - 1);
+                int x1 = std::clamp(
+                    static_cast<int>(std::lround(x_base + y1 * skew_slope)),
+                    0,
+                    inner.cols - 1);
+                cv::line(
+                    big,
+                    cv::Point(x0 * scale + scale / 2, y0 * scale),
+                    cv::Point(x1 * scale + scale / 2, (y1 + 1) * scale - 1),
+                    color,
+                    thickness);
+            };
+
+            // Start (green), end (red), ~0.80 / ~0.82 markers (yellow/cyan), detected tip (magenta).
+            draw_skew_line(static_cast<double>(s_idx), cv::Scalar(0, 255, 0), 2);
+            draw_skew_line(static_cast<double>(e_idx), cv::Scalar(0, 0, 255), 2);
+
+            double span = static_cast<double>(std::max(1, e_idx - s_idx));
+            draw_skew_line(static_cast<double>(s_idx) + span * 0.80, cv::Scalar(0, 255, 255), 1);
+            draw_skew_line(static_cast<double>(s_idx) + span * 0.82, cv::Scalar(255, 255, 0), 1);
+
+            if (detected_x >= s_idx)
+            {
+                draw_skew_line(static_cast<double>(detected_x), cv::Scalar(255, 0, 255), 2);
+            }
+
+            char filename[256];
+            std::snprintf(
+                filename,
+                sizeof(filename),
+                "sa_debug_%s_f%04d.png",
+                is_p1 ? "p1" : "p2",
+                frame_idx);
+            cv::imwrite(filename, big);
         }
 
         SaGaugeCalib calibrate_sa_master(const cv::Mat &master_bgr, bool flip_horizontal)
@@ -146,80 +198,13 @@ namespace st6
                 cv::flip(master_bgr, work, 1);
             }
 
-            calib.size = work.size();
-            int pad_y = std::max(6, work.rows / 5);
-            int inner_h = std::max(1, work.rows - 2 * pad_y);
-            cv::Mat roi = work(cv::Rect(0, pad_y, work.cols, inner_h));
-
-            cv::Mat gray;
-            cv::cvtColor(roi, gray, cv::COLOR_BGR2GRAY);
-
-            float best_slope = 0.50f;
-            float best_score = -1.0f;
-
-            for (float s = 0.25f; s <= 0.85f; s += 0.005f)
-            {
-                auto lum = compute_sa_gray_profile(gray, s);
-                if (lum.empty())
-                    continue;
-
-                int pw = static_cast<int>(lum.size());
-                float left_peak = 0.0f;
-                for (int x = 0; x < pw / 5; ++x)
-                    left_peak = std::max(left_peak, lum[x]);
-
-                float right_peak = 0.0f;
-                for (int x = (pw * 4) / 5; x < pw; ++x)
-                    right_peak = std::max(right_peak, lum[x]);
-
-                float score = left_peak + right_peak;
-                if (score > best_score)
-                {
-                    best_score = score;
-                    best_slope = s;
-                }
-            }
-
-            calib.skew_slope = best_slope;
-            auto lum = compute_sa_gray_profile(gray, best_slope);
-            if (lum.empty())
-                return calib;
-
-            int pw = static_cast<int>(lum.size());
-            int left_idx = 0;
-            for (int x = 1; x < pw / 5; ++x)
-            {
-                if (lum[x] > lum[left_idx])
-                    left_idx = x;
-            }
-            int right_idx = pw - 1;
-            for (int x = (pw * 4) / 5; x < pw; ++x)
-            {
-                if (lum[x] > lum[right_idx])
-                    right_idx = x;
-            }
-
-            calib.full_start_x = refine_peak_x(lum, left_idx);
-            calib.full_end_x = refine_peak_x(lum, right_idx);
-
-            double span = calib.full_end_x - calib.full_start_x;
-            if (span > 20.0)
-            {
-                calib.calib_scale = 1.0;
-                for (int iter = 0; iter < 50; ++iter)
-                {
-                    double measured = ((calib.full_end_x - calib.full_start_x) / span) * calib.calib_scale;
-                    double err = 1.0 - measured;
-                    if (std::abs(err) < 1e-7)
-                        break;
-                    calib.calib_scale += err * 0.5;
-                }
-                calib.calibrated = true;
-            }
-
+            calib.skew_slope = SA_SKEW_SLOPE;
+            calib.full_start_x = 8.0;
+            calib.calibrated = true;
             return calib;
         }
 
+        // Detect SA gauge fill ratio in [0.0, 1.0] from BGR ROI.
         double detect_sa_fill_bgr(const cv::Mat &bgr_roi, bool is_p1)
         {
             if (bgr_roi.empty() || bgr_roi.cols < 20 || bgr_roi.rows < 5)
@@ -233,32 +218,31 @@ namespace st6
                 cv::flip(bgr_roi, work, 1);
             }
 
-            int pad_y = std::max(6, work.rows / 5);
-            int inner_h = std::max(1, work.rows - 2 * pad_y);
-            cv::Mat inner = work(cv::Rect(0, pad_y, work.cols, inner_h));
-
+            cv::Mat inner = work(cv::Rect(0, pad_y_, work.cols, inner_h_));
             std::vector<float> scores = compute_sa_color_profile(inner, calib.skew_slope, is_p1);
+
+            // Guard against an empty profile before indexing start and end columns.
             int prof_w = static_cast<int>(scores.size());
-            if (prof_w <= 16)
+            if (prof_w < 16)
                 return 0.0;
 
-            double start_x = 4.0;
-            double end_x = static_cast<double>(prof_w - 4);
-            if (calib.calibrated && calib.full_end_x < prof_w)
+            double start_x = calib.calibrated ? calib.full_start_x : 4.0;
+            if (!is_p1)
             {
-                start_x = calib.full_start_x + 4.0;
-                end_x = calib.full_end_x - 4.0;
+                start_x += 2.0;
             }
 
             int s_idx = std::clamp(static_cast<int>(std::lround(start_x)), 0, prof_w - 2);
-            int e_idx = std::clamp(static_cast<int>(std::lround(end_x)), s_idx + 1, prof_w - 1);
-            double span = static_cast<double>(e_idx - s_idx);
-            if (span <= 8.0)
-                return 0.0;
+            int end_offset = is_p1 ? 0 : 2;
+            int e_idx = std::clamp(
+                s_idx + static_cast<int>(std::lround(SA_INNER_SPAN)) - 1 + end_offset,
+                s_idx + 1,
+                prof_w - 1);
 
-            // Scan left-to-right from the gauge origin to avoid right-side background spikes.
-            const float active_thresh = 25.0f;
-            const int max_gap = 3;
+            // Use a slightly higher threshold for P2 to cut faint blue tail pixels.
+            const float active_thresh = is_p1 ? 45.0f : 50.0f;
+            const int max_gap = 0;
+            const int end_edge_pad = is_p1 ? 0 : 3;
             int last_active_x = -1;
             int gap_count = 0;
 
@@ -275,27 +259,45 @@ namespace st6
                     if (gap_count > max_gap)
                         break;
                 }
+                else if (x - s_idx > 24)
+                {
+                    break;
+                }
             }
 
             if (last_active_x < s_idx)
                 return 0.0;
 
-            double ratio = (static_cast<double>(last_active_x - s_idx + 1) / span) * calib.calib_scale;
+            // Keep subtle growth into ~0.82 while cutting sharp streak spikes.
+            int guard_start = s_idx + static_cast<int>(std::lround(SA_INNER_SPAN * 0.818));
+            for (int x = std::max(s_idx + 1, guard_start); x <= last_active_x; ++x)
+            {
+                if (scores[x] - scores[x - 1] >= 3.5f && scores[x] >= 36.0f)
+                {
+                    last_active_x = x - 1;
+                    break;
+                }
+            }
+
+            while (last_active_x > s_idx && scores[last_active_x] < active_thresh)
+            {
+                --last_active_x;
+            }
+
+            int end_x = std::min(e_idx, last_active_x + end_edge_pad);
+
+            double filled_px = static_cast<double>(end_x - s_idx + 1);
+            double ratio = filled_px / SA_INNER_SPAN;
             return std::clamp(ratio, 0.0, 1.0);
         }
-    } // namespace
 
-    double SaGaugeDetector::detect_triangle_gauge_fill(const cv::Mat &gray_roi, bool is_p1)
-    {
-        if (gray_roi.empty())
-            return 0.0;
-        cv::Mat bgr;
-        cv::cvtColor(gray_roi, bgr, cv::COLOR_GRAY2BGR);
-        return detect_sa_fill_bgr(bgr, is_p1);
-    }
+    } // namespace
 
     SaGaugeDetector::SaGaugeDetector()
     {
+        pad_y_ = 7;
+        inner_h_ = 23;
+
         config_.occluded_threshold = 10;
         config_.min_confidence = 0.3;
         config_.number_threshold = 0.75;
@@ -506,14 +508,13 @@ namespace st6
             return std::make_pair(y_start, y_end);
         };
 
-        int sa_y = bottom_y + SA_MASTER_Y_OFFSET;
         int p1_w = (g_sa_calib[0].size.width > 0) ? g_sa_calib[0].size.width : SA_DEFAULT_WIDTH;
         int p1_h = (g_sa_calib[0].size.height > 0) ? g_sa_calib[0].size.height : SA_DEFAULT_HEIGHT;
         int p2_w = (g_sa_calib[1].size.width > 0) ? g_sa_calib[1].size.width : SA_DEFAULT_WIDTH;
         int p2_h = (g_sa_calib[1].size.height > 0) ? g_sa_calib[1].size.height : SA_DEFAULT_HEIGHT;
 
-        auto [p1_ys, p1_ye] = clamp_roi_y(sa_y, sa_y + p1_h);
-        auto [p2_ys, p2_ye] = clamp_roi_y(sa_y, sa_y + p2_h);
+        auto [p1_ys, p1_ye] = clamp_roi_y(bottom_y, bottom_y + p1_h);
+        auto [p2_ys, p2_ye] = clamp_roi_y(bottom_y, bottom_y + p2_h);
 
         int p1_sa_x_start = SA_GAUGE_P1_X;
         int p1_sa_x_end = std::min(p1_sa_x_start + p1_w, frame.cols);

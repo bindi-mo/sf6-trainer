@@ -136,9 +136,6 @@ namespace st6
         // 数値マッチング継続フレーム数
         int number_match_frames_[2];
 
-        // 単一三角形ゲージの充填率を輝度ベースで検出
-        double detect_triangle_gauge_fill(const cv::Mat &gray_roi, bool is_p1);
-
         // 数値 ROI からテンプレートマッチングで level を読み取る
         // 戻り値: 確定 level (0-4)、-1 は未検出
         int read_number(const cv::Mat &roi_gray, double &out_conf);
