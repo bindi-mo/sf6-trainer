@@ -30,7 +30,6 @@ namespace st6
         double confidence;  // 検出信頼度 (0.0-1.0)
         bool occluded;      // ゲージが遮蔽/不明瞭か
         int level;          // 数値段階 (0/1/2/3、CA は 4)
-        bool is_ca;         // level==4 のとき true
         double number_conf; // 数値テンプレートマッチングの信頼度
     };
 
@@ -135,6 +134,10 @@ namespace st6
 
         // 数値マッチング継続フレーム数
         int number_match_frames_[2];
+
+        // レベル遷移時に、信頼度の低い「ゼロ」の読み取り値が
+        // 影響しないようにするための、残りのフレーム数。
+        int transition_hold_[2];
 
         // 数値 ROI からテンプレートマッチングで level を読み取る
         // 戻り値: 確定 level (0-4)、-1 は未検出

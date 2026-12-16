@@ -4,7 +4,6 @@
 #include <opencv2/imgcodecs.hpp>
 #include <algorithm>
 #include <filesystem>
-#include <numeric>
 #include <iostream>
 #include <cmath>
 
@@ -20,6 +19,8 @@ namespace st6
         constexpr int SA_DEFAULT_HEIGHT = 50;
         constexpr float SA_SKEW_SLOPE = 0.727f;
         constexpr double SA_INNER_SPAN = 222.0;
+        constexpr int SA_PAD_Y = 7;
+        constexpr int SA_INNER_H = 23;
 
         struct SaGaugeCalib
         {
@@ -30,8 +31,6 @@ namespace st6
         };
 
         SaGaugeCalib g_sa_calib[2];
-        int pad_y_;
-        int inner_h_;
 
         const char *number_template_file(int level)
         {
@@ -116,76 +115,6 @@ namespace st6
             return smoothed;
         }
 
-        // Debug helper to draw start/end indices, detected tip, ratio markers, and skew slope on inner.
-        void save_sa_debug_overlay(
-            const cv::Mat &inner,
-            int s_idx,
-            int e_idx,
-            int detected_x,
-            float skew_slope,
-            bool is_p1,
-            int frame_idx)
-        {
-            if (inner.empty() || inner.cols <= 0 || inner.rows <= 0)
-                return;
-
-            cv::Mat vis;
-            if (inner.channels() == 1)
-            {
-                cv::cvtColor(inner, vis, cv::COLOR_GRAY2BGR);
-            }
-            else
-            {
-                vis = inner.clone();
-            }
-
-            const int scale = 4;
-            cv::Mat big;
-            cv::resize(vis, big, cv::Size(vis.cols * scale, vis.rows * scale), 0, 0, cv::INTER_NEAREST);
-
-            auto draw_skew_line = [&](double x_base, const cv::Scalar &color, int thickness)
-            {
-                int y0 = 0;
-                int y1 = inner.rows - 1;
-                int x0 = std::clamp(
-                    static_cast<int>(std::lround(x_base + y0 * skew_slope)),
-                    0,
-                    inner.cols - 1);
-                int x1 = std::clamp(
-                    static_cast<int>(std::lround(x_base + y1 * skew_slope)),
-                    0,
-                    inner.cols - 1);
-                cv::line(
-                    big,
-                    cv::Point(x0 * scale + scale / 2, y0 * scale),
-                    cv::Point(x1 * scale + scale / 2, (y1 + 1) * scale - 1),
-                    color,
-                    thickness);
-            };
-
-            // Start (green), end (red), ~0.80 / ~0.82 markers (yellow/cyan), detected tip (magenta).
-            draw_skew_line(static_cast<double>(s_idx), cv::Scalar(0, 255, 0), 2);
-            draw_skew_line(static_cast<double>(e_idx), cv::Scalar(0, 0, 255), 2);
-
-            double span = static_cast<double>(std::max(1, e_idx - s_idx));
-            draw_skew_line(static_cast<double>(s_idx) + span * 0.80, cv::Scalar(0, 255, 255), 1);
-            draw_skew_line(static_cast<double>(s_idx) + span * 0.82, cv::Scalar(255, 255, 0), 1);
-
-            if (detected_x >= s_idx)
-            {
-                draw_skew_line(static_cast<double>(detected_x), cv::Scalar(255, 0, 255), 2);
-            }
-
-            char filename[256];
-            std::snprintf(
-                filename,
-                sizeof(filename),
-                "sa_debug_%s_f%04d.png",
-                is_p1 ? "p1" : "p2",
-                frame_idx);
-            cv::imwrite(filename, big);
-        }
-
         SaGaugeCalib calibrate_sa_master(const cv::Mat &master_bgr, bool flip_horizontal)
         {
             SaGaugeCalib calib;
@@ -218,7 +147,7 @@ namespace st6
                 cv::flip(bgr_roi, work, 1);
             }
 
-            cv::Mat inner = work(cv::Rect(0, pad_y_, work.cols, inner_h_));
+            cv::Mat inner = work(cv::Rect(0, SA_PAD_Y, work.cols, SA_INNER_H));
             std::vector<float> scores = compute_sa_color_profile(inner, calib.skew_slope, is_p1);
 
             // Guard against an empty profile before indexing start and end columns.
@@ -295,12 +224,9 @@ namespace st6
 
     SaGaugeDetector::SaGaugeDetector()
     {
-        pad_y_ = 7;
-        inner_h_ = 23;
-
         config_.occluded_threshold = 10;
         config_.min_confidence = 0.3;
-        config_.number_threshold = 0.75;
+        config_.number_threshold = 0.7;
         config_.number_latch_frames = 3;
         config_.ca_level = 4;
         config_.number_roi_pad_x = 8;
@@ -313,6 +239,7 @@ namespace st6
             prev_value_[i] = 0.0;
             need_number_match_[i] = false;
             number_match_frames_[i] = 0;
+            transition_hold_[i] = 0;
         }
     }
 
@@ -394,6 +321,7 @@ namespace st6
             prev_value_[i] = 0.0;
             need_number_match_[i] = false;
             number_match_frames_[i] = 0;
+            transition_hold_[i] = 0;
         }
     }
 
@@ -467,7 +395,8 @@ namespace st6
         }
 
         int diff = raw_level - latch_level_[player_index];
-        if (std::abs(diff) > 1)
+        bool allow_jump_to_two = (latch_level_[player_index] == 0 && raw_level == 2);
+        if (std::abs(diff) > 1 && !allow_jump_to_two)
         {
             latch_count_[player_index] = 0;
             return latch_level_[player_index];
@@ -556,10 +485,14 @@ namespace st6
         if (out_p2.occluded)
             out_p2.value = prev_value_[1];
 
+        double delta_p1 = out_p1.value - prev_value_[0];
+        double delta_p2 = out_p2.value - prev_value_[1];
+
         prev_value_[0] = out_p1.value;
         prev_value_[1] = out_p2.value;
 
-        int num_y = bottom_y + hud_offset::SA_NUMBER_Y;
+        // Number ROI starts at bottom_y - offset.
+        int num_y = bottom_y - hud_offset::SA_GAUGE_Y;
         auto [num_ys, num_ye] = clamp_roi_y(num_y, num_y + SA_NUMBER_HEIGHT);
 
         int pad = max(0, config_.number_roi_pad_x);
@@ -586,13 +519,66 @@ namespace st6
         out_p1.number_conf = num_conf_p1;
         out_p2.number_conf = num_conf_p2;
 
-        int level_p1 = apply_latch(0, raw_num_p1);
-        int level_p2 = apply_latch(1, raw_num_p2);
+        // Track recent gauge jump/rollover while at level 1 or 2 to cover multi-frame animations.
+        if ((latch_level_[0] == 1 || latch_level_[0] == 2) &&
+            (delta_p1 >= 0.03 || delta_p1 <= -0.5))
+        {
+            transition_hold_[0] = 8;
+        }
+        else if (latch_level_[0] != 1 && latch_level_[0] != 2)
+        {
+            transition_hold_[0] = 0;
+        }
+        else if (transition_hold_[0] > 0)
+        {
+            transition_hold_[0]--;
+        }
+
+        if ((latch_level_[1] == 1 || latch_level_[1] == 2) &&
+            (delta_p2 >= 0.03 || delta_p2 <= -0.5))
+        {
+            transition_hold_[1] = 8;
+        }
+        else if (latch_level_[1] != 1 && latch_level_[1] != 2)
+        {
+            transition_hold_[1] = 0;
+        }
+        else if (transition_hold_[1] > 0)
+        {
+            transition_hold_[1]--;
+        }
+
+        // Treat low-confidence zero readings as next level during level-up transition.
+        int corrected_raw_p1 = raw_num_p1;
+        if ((latch_level_[0] == 1 || latch_level_[0] == 2) && raw_num_p1 == 0 &&
+            num_conf_p1 < 0.5 && transition_hold_[0] > 0)
+        {
+            corrected_raw_p1 = latch_level_[0] + 1;
+        }
+
+        int corrected_raw_p2 = raw_num_p2;
+        if ((latch_level_[1] == 1 || latch_level_[1] == 2) && raw_num_p2 == 0 &&
+            num_conf_p2 < 0.5 && transition_hold_[1] > 0)
+        {
+            corrected_raw_p2 = latch_level_[1] + 1;
+        }
+
+        int level_p1 = apply_latch(0, corrected_raw_p1);
+        int level_p2 = apply_latch(1, corrected_raw_p2);
+
+        if (raw_num_p1 == config_.ca_level)
+        {
+            level_p1 = config_.ca_level;
+            latch_level_[0] = config_.ca_level;
+        }
+        if (raw_num_p2 == config_.ca_level)
+        {
+            level_p2 = config_.ca_level;
+            latch_level_[1] = config_.ca_level;
+        }
 
         out_p1.level = level_p1;
         out_p2.level = level_p2;
-        out_p1.is_ca = (level_p1 == config_.ca_level);
-        out_p2.is_ca = (level_p2 == config_.ca_level);
     }
 
 } // namespace st6
