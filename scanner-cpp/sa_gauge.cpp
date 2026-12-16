@@ -8,7 +8,6 @@
 #include <cmath>
 
 using namespace cv;
-using namespace std;
 
 namespace st6
 {
@@ -259,7 +258,7 @@ namespace st6
         fs::path anchor_dir = fs::path(template_pack_path) / "anchor";
         if (!fs::exists(anchor_dir))
         {
-            cerr << "[SaGauge] anchor dir not found: " << anchor_dir.string() << endl;
+            std::cerr << "[SaGauge] anchor dir not found: " << anchor_dir.string() << std::endl;
             templates_initialized_ = true;
             return false;
         }
@@ -281,7 +280,7 @@ namespace st6
             Mat img = imread(p.string(), IMREAD_GRAYSCALE);
             if (img.empty())
             {
-                cerr << "[SaGauge] Failed to load number template: " << p.string() << endl;
+                std::cerr << "[SaGauge] Failed to load number template: " << p.string() << std::endl;
                 continue;
             }
             if (img.type() != CV_8UC1)
@@ -294,7 +293,7 @@ namespace st6
             Mat img = imread(p.string(), IMREAD_GRAYSCALE);
             if (img.empty())
             {
-                cerr << "[SaGauge] Failed to load CA template: " << p.string() << endl;
+                std::cerr << "[SaGauge] Failed to load CA template: " << p.string() << std::endl;
             }
             else
             {
@@ -305,10 +304,10 @@ namespace st6
         }
 
         templates_initialized_ = true;
-        cout << "[SaGauge] Initialized: " << number_templates_.size() << " number templates"
-             << ", P1 calib=" << g_sa_calib[0].calibrated << " (slope=" << g_sa_calib[0].skew_slope << ")"
-             << ", P2 calib=" << g_sa_calib[1].calibrated << " (slope=" << g_sa_calib[1].skew_slope << ")"
-             << endl;
+        std::cout << "[SaGauge] Initialized: " << number_templates_.size() << " number templates"
+                  << ", P1 calib=" << g_sa_calib[0].calibrated << " (slope=" << g_sa_calib[0].skew_slope << ")"
+                  << ", P2 calib=" << g_sa_calib[1].calibrated << " (slope=" << g_sa_calib[1].skew_slope << ")"
+                  << std::endl;
         return !number_templates_.empty();
     }
 
@@ -495,11 +494,11 @@ namespace st6
         int num_y = bottom_y - hud_offset::SA_GAUGE_Y;
         auto [num_ys, num_ye] = clamp_roi_y(num_y, num_y + SA_NUMBER_HEIGHT);
 
-        int pad = max(0, config_.number_roi_pad_x);
-        int p1_num_x_start = max(0, SA_NUMBER_P1_X - pad);
-        int p1_num_x_end = min(frame.cols, SA_NUMBER_P1_X + SA_NUMBER_WIDTH + pad);
-        int p2_num_x_start = max(0, SA_NUMBER_P2_X - pad);
-        int p2_num_x_end = min(frame.cols, SA_NUMBER_P2_X + SA_NUMBER_WIDTH + pad);
+        int pad = std::max(0, config_.number_roi_pad_x);
+        int p1_num_x_start = std::max(0, SA_NUMBER_P1_X - pad);
+        int p1_num_x_end = std::min(frame.cols, SA_NUMBER_P1_X + SA_NUMBER_WIDTH + pad);
+        int p2_num_x_start = std::max(0, SA_NUMBER_P2_X - pad);
+        int p2_num_x_end = std::min(frame.cols, SA_NUMBER_P2_X + SA_NUMBER_WIDTH + pad);
 
         int raw_num_p1 = -1, raw_num_p2 = -1;
         double num_conf_p1 = 0.0, num_conf_p2 = 0.0;

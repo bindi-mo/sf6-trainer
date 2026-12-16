@@ -36,8 +36,8 @@ namespace st6
     // SAゲージ設定（輝度ベースなので HSV 範囲は不要）
     struct SaGaugeConfig
     {
-        int occluded_threshold;      // ゲージ遮蔽判定閾値 (ピクセル数)
-        double min_confidence;       // 最小信頼度
+        int occluded_threshold; // ゲージ遮蔽判定閾値 (ピクセル数)
+        double min_confidence;  // 最小信頼度
 
         // 数値テンプレートマッチング設定
         std::string template_pack_path; // テンプレートパックルート
@@ -50,15 +50,15 @@ namespace st6
     // 三角形ゲージの幾何パラメータ（内部用）
     struct TriangleGaugeGeometry
     {
-        int width = SA_GAUGE_WIDTH;      // 255
-        int height = SA_GAUGE_HEIGHT;    // 37
-        double center_y = 0.0;           // 三角形の中心Y（ROI内相対座標）
-        double half_height = 0.0;        // 中心から上下への半分の高さ
+        int width = SA_GAUGE_WIDTH;   // 255
+        int height = SA_GAUGE_HEIGHT; // 37
+        double center_y = 0.0;        // 三角形の中心Y（ROI内相対座標）
+        double half_height = 0.0;     // 中心から上下への半分の高さ
 
         TriangleGaugeGeometry()
         {
-            center_y = height * 0.5;     // 18.5
-            half_height = height * 0.5;  // 18.5
+            center_y = height * 0.5;    // 18.5
+            half_height = height * 0.5; // 18.5
         }
 
         // 指定した x 座標での三角形の垂直範囲を取得 [y_top, y_bottom)
@@ -71,12 +71,12 @@ namespace st6
             if (is_p1)
             {
                 // P1: 左から右へ充填。x=0 で高さ0、x=width で最大高さ
-                h_at_x = half_height * 2.0 * t;  // 0.0 から height まで線形
+                h_at_x = half_height * 2.0 * t; // 0.0 から height まで線形
             }
             else
             {
                 // P2: 右から左へ充填。x=0 で最大高さ、x=width で高さ0
-                h_at_x = half_height * 2.0 * (1.0 - t);  // height から 0.0 まで線形
+                h_at_x = half_height * 2.0 * (1.0 - t); // height から 0.0 まで線形
             }
 
             double y_c = center_y;
