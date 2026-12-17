@@ -1077,10 +1077,13 @@ extern "C"
         impl->input_tracker->set_control_icon_offset("P2", hud_offset::CTRL_ICON_P2_X, hud_offset::CTRL_ICON_Y);
 
 #ifdef SCANNER_DEBUG
-        save_roi_image(frame, out_dir, "ctrl", "p1", 0,
-                       impl->ctrl_icon_loc_p1.x, impl->ctrl_icon_loc_p1.y, 36, 39);
-        save_roi_image(frame, out_dir, "ctrl", "p2", 0,
-                       impl->ctrl_icon_loc_p2.x, impl->ctrl_icon_loc_p2.y, 36, 39);
+        if (impl->debug_save_roi)
+        {
+            save_roi_image(frame, out_dir, "ctrl", "p1", 0,
+                           impl->ctrl_icon_loc_p1.x, impl->ctrl_icon_loc_p1.y, 36, 39);
+            save_roi_image(frame, out_dir, "ctrl", "p2", 0,
+                           impl->ctrl_icon_loc_p2.x, impl->ctrl_icon_loc_p2.y, 36, 39);
+        }
 #endif
 
         auto ctrl1 = impl->input_tracker->resolve_control_type(frame, impl->config.control_type_confidence_threshold, "P1", impl->ctrl_icon_loc_p1);
