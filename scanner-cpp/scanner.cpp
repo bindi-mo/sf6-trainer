@@ -1570,14 +1570,14 @@ extern "C"
             save_roi_image(norm_result.normalized_frame, out_dir, "dg", "p2", frame_number, p2_drive_x, gauge_y, drive_w, drive_h);
 
             // SA gauge ROI (same coordinates and size as GaugeDetector::detect)
-            gauge_y = bottom_y;
+            gauge_y = bottom_y + hud_offset::SA_GAUGE_Y;
             save_roi_image(norm_result.normalized_frame, out_dir, "sa", "p1", frame_number,
                            SA_GAUGE_P1_X, gauge_y, SA_GAUGE_WIDTH, SA_GAUGE_HEIGHT);
             save_roi_image(norm_result.normalized_frame, out_dir, "sa", "p2", frame_number,
                            SA_GAUGE_P2_X, gauge_y, SA_GAUGE_WIDTH, SA_GAUGE_HEIGHT);
 
             // SA number ROI (same coordinates as SaGaugeDetector::detect)
-            gauge_y = bottom_y + hud_offset::SA_NUMBER_Y;
+            gauge_y = bottom_y;
             save_roi_image(norm_result.normalized_frame, out_dir, "sa_num", "p1", frame_number,
                            SA_NUMBER_P1_X, gauge_y, SA_NUMBER_WIDTH, SA_NUMBER_HEIGHT);
             save_roi_image(norm_result.normalized_frame, out_dir, "sa_num", "p2", frame_number,

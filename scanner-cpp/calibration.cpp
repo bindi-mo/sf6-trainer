@@ -347,10 +347,7 @@ CalibrationAnchorResult Calibration::calibrate_lower(const cv::Mat &frame)
 
             if (best_y >= 0 && best_val >= 0.05)
             {
-                // 数字「0」の位置から SA_GAUGE_Y オフセットを引いて SA ゲージの Y 座標を得る
-                int bottom_y = best_y + hud_offset::SA_GAUGE_Y;
-
-                result.bottom_y = bottom_y;
+                result.bottom_y = best_y;
                 result.lower_success = true;
                 result.lower_confidence = best_val;
 
@@ -370,7 +367,7 @@ CalibrationAnchorResult Calibration::calibrate_lower(const cv::Mat &frame)
     }
 
     // Fallback: use fixed SA gauge position (hud_offset::SA_GAUGE_Y per spec)
-    result.bottom_y = hud_offset::SA_GAUGE_Y;
+    result.bottom_y = hud_offset::SA_NUMBER_Y;
     result.lower_success = true;
     result.lower_confidence = 0.9;
 

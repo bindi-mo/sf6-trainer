@@ -19,7 +19,13 @@ namespace st6
         constexpr float SA_SKEW_SLOPE = 0.727f;
         constexpr double SA_INNER_SPAN = 222.0;
         constexpr int SA_PAD_Y = 7;
-        constexpr int SA_INNER_H = 23;
+        constexpr int SA_INNER_H = 21;
+
+        // Minimum gauge ratio change to update value when unoccluded, suppressing sub-0.006 pixel jitter.
+        constexpr double SA_VALUE_DEADBAND = 0.006;
+
+        // Minimum positive gauge ratio delta to arm transition hold during level 1 or 2 transitions.
+        constexpr double SA_MIN_GAIN_DELTA = 0.0075;
 
         struct SaGaugeCalib
         {
@@ -83,7 +89,6 @@ namespace st6
                     {
                         float br = b - r;
                         float bg = b - g;
-                        // Exclude bright/whitish edge glow where R and G are also high.
                         bool washed_out = (r >= 145.0f && g >= 145.0f);
                         if (b >= 90.0f && br >= 26.0f && bg >= 6.0f && !washed_out)
                         {
@@ -196,7 +201,7 @@ namespace st6
             if (last_active_x < s_idx)
                 return 0.0;
 
-            // Keep subtle growth into ~0.82 while cutting sharp streak spikes.
+            // Trim sharp score spikes starting from ~0.818 of inner span.
             int guard_start = s_idx + static_cast<int>(std::lround(SA_INNER_SPAN * 0.818));
             for (int x = std::max(s_idx + 1, guard_start); x <= last_active_x; ++x)
             {
@@ -441,8 +446,10 @@ namespace st6
         int p2_w = (g_sa_calib[1].size.width > 0) ? g_sa_calib[1].size.width : SA_DEFAULT_WIDTH;
         int p2_h = (g_sa_calib[1].size.height > 0) ? g_sa_calib[1].size.height : SA_DEFAULT_HEIGHT;
 
-        auto [p1_ys, p1_ye] = clamp_roi_y(bottom_y, bottom_y + p1_h);
-        auto [p2_ys, p2_ye] = clamp_roi_y(bottom_y, bottom_y + p2_h);
+        // SA Gauge ROI starts at bottom_y (number) + offset
+        int gauge_y = bottom_y + hud_offset::SA_GAUGE_Y;
+        auto [p1_ys, p1_ye] = clamp_roi_y(gauge_y, gauge_y + p1_h);
+        auto [p2_ys, p2_ye] = clamp_roi_y(gauge_y, gauge_y + p2_h);
 
         int p1_sa_x_start = SA_GAUGE_P1_X;
         int p1_sa_x_end = std::min(p1_sa_x_start + p1_w, frame.cols);
@@ -484,14 +491,20 @@ namespace st6
         if (out_p2.occluded)
             out_p2.value = prev_value_[1];
 
+        // Hold previous value when unoccluded changes fall within the deadband to avoid 1px-scale noise.
+        if (!out_p1.occluded && std::abs(out_p1.value - prev_value_[0]) < SA_VALUE_DEADBAND)
+            out_p1.value = prev_value_[0];
+        if (!out_p2.occluded && std::abs(out_p2.value - prev_value_[1]) < SA_VALUE_DEADBAND)
+            out_p2.value = prev_value_[1];
+
         double delta_p1 = out_p1.value - prev_value_[0];
         double delta_p2 = out_p2.value - prev_value_[1];
 
         prev_value_[0] = out_p1.value;
         prev_value_[1] = out_p2.value;
 
-        // Number ROI starts at bottom_y - offset.
-        int num_y = bottom_y - hud_offset::SA_GAUGE_Y;
+        // Number ROI starts at bottom_y
+        int num_y = bottom_y;
         auto [num_ys, num_ye] = clamp_roi_y(num_y, num_y + SA_NUMBER_HEIGHT);
 
         int pad = std::max(0, config_.number_roi_pad_x);
@@ -518,9 +531,9 @@ namespace st6
         out_p1.number_conf = num_conf_p1;
         out_p2.number_conf = num_conf_p2;
 
-        // Track recent gauge jump/rollover while at level 1 or 2 to cover multi-frame animations.
+        // Arm an 8-frame hold on gauge gain or rollover at level 1/2 so transient zero reads do not reset level.
         if ((latch_level_[0] == 1 || latch_level_[0] == 2) &&
-            (delta_p1 >= 0.03 || delta_p1 <= -0.5))
+            (delta_p1 >= SA_MIN_GAIN_DELTA || delta_p1 <= -0.5))
         {
             transition_hold_[0] = 8;
         }
@@ -534,7 +547,7 @@ namespace st6
         }
 
         if ((latch_level_[1] == 1 || latch_level_[1] == 2) &&
-            (delta_p2 >= 0.03 || delta_p2 <= -0.5))
+            (delta_p2 >= SA_MIN_GAIN_DELTA || delta_p2 <= -0.5))
         {
             transition_hold_[1] = 8;
         }
