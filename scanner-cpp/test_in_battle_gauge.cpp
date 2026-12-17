@@ -21,7 +21,7 @@ static bool g_hp_valid = true;
 static bool g_drive_valid = true;
 static bool g_sa_valid = true;
 static ScannerHandle g_scanner_handle = nullptr;
-static int g_round1_start_frame = 0; // Frame number when round 1 starts
+static int g_round_start_frame = 0; // Frame number when round 1 starts
 
 static void gauge_output(const FrameTelemetryNew *tel, int remaining_time)
 {
@@ -57,7 +57,7 @@ static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, 
     // Calculate remaining time based on round start frame (timer starts at 99)
     if (g_frame_count % 60 == 0)
     {
-        int elapsed_frames = tel->frame_number - g_round1_start_frame;
+        int elapsed_frames = tel->frame_number - g_round_start_frame;
         int elapsed_seconds = elapsed_frames / 60;
         int remaining_time = 99 - elapsed_seconds;
         if (remaining_time < 0)
@@ -72,7 +72,9 @@ static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, 
 static void on_round_start_cb(int round_index, const CalibrationResult *calib, void *ctx)
 {
     g_frame_count = 0;
-    std::cout << "[Test] Round " << round_index <<" started" << std::endl;
+    g_round_start_frame = calib->round_start_frame;
+    std::cout << "[Test] Round " << round_index << " started: "
+              << g_round_start_frame << " frame" << std::endl;
 }
 
 static void on_round_end_cb(int round_index, const RoundResult *result, void *ctx)
