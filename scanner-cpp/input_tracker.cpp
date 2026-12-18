@@ -84,12 +84,16 @@ namespace st6
             TemplateEntry entry = load_template(subdir, name);
             if (!entry.image.empty())
             {
+                // Validate template is grayscale (CV_8UC1)
+                if (entry.image.type() != CV_8UC1)
+                {
+                    std::cerr << "[InputTracker] Template is not grayscale: " << cache_key
+                              << " type=" << entry.image.type() << std::endl;
+                    continue;
+                }
                 if (entry.gray_img.empty())
                 {
-                    if (entry.image.channels() == 3)
-                        cvtColor(entry.image, entry.gray_img, COLOR_BGR2GRAY);
-                    else
-                        entry.gray_img = entry.image.clone();
+                    entry.gray_img = entry.image.clone();
                 }
                 if (entry.max_channel_img.empty())
                 {
@@ -116,11 +120,10 @@ namespace st6
         TemplateEntry entry;
         entry.name = name;
         string path = template_pack_path_ + "/" + subdir + "/" + name + ".png";
-        entry.image = imread(path, IMREAD_COLOR);
+        entry.image = imread(path, IMREAD_GRAYSCALE);
         if (entry.image.empty())
         {
-            // グレースケールで再試行
-            entry.image = imread(path, IMREAD_GRAYSCALE);
+            std::cerr << "[InputTracker] Failed to load template: " << path << std::endl;
         }
         return entry;
     }
@@ -166,10 +169,7 @@ namespace st6
             // テンプレートはキャッシュ時にグレースケール変換済み
             const Mat &tmpl_gray = entry.gray_img.empty() ? entry.image : entry.gray_img;
             Mat roi_gray;
-            if (roi.channels() == 3)
-                cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
-            else
-                roi_gray = roi.clone();
+            cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
 
             // テンプレートがROIより大きい場合はスキップ
             if (tmpl_gray.cols > roi_gray.cols || tmpl_gray.rows > roi_gray.rows)
@@ -371,10 +371,7 @@ namespace st6
         if (!classic_tmpl.empty())
         {
             Mat roi_gray, tmpl_gray;
-            if (roi.channels() == 3)
-                cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
-            else
-                roi_gray = roi.clone();
+            cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
             if (classic_tmpl.channels() == 3)
                 cvtColor(classic_tmpl, tmpl_gray, COLOR_BGR2GRAY);
             else
@@ -396,10 +393,7 @@ namespace st6
         if (!modern_tmpl.empty())
         {
             Mat roi_gray, tmpl_gray;
-            if (roi.channels() == 3)
-                cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
-            else
-                roi_gray = roi.clone();
+            cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
             if (modern_tmpl.channels() == 3)
                 cvtColor(modern_tmpl, tmpl_gray, COLOR_BGR2GRAY);
             else

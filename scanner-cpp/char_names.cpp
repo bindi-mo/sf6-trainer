@@ -32,14 +32,22 @@ void CharNames::load_templates(const std::string &template_pack_path)
         if (entry.path().extension() != ".png")
             continue;
 
-        cv::Mat tmpl = cv::imread(entry.path().string(), cv::IMREAD_COLOR);
+        cv::Mat tmpl = cv::imread(entry.path().string(), cv::IMREAD_GRAYSCALE);
         if (tmpl.empty())
             continue;
+
+        // Validate template is grayscale (CV_8UC1)
+        if (tmpl.type() != CV_8UC1)
+        {
+            std::cerr << "[CharNames] Template is not grayscale: " << entry.path().string()
+                      << " type=" << tmpl.type() << std::endl;
+            continue;
+        }
 
         CharNameTemplate ctmpl;
         ctmpl.name = entry.path().stem().string();
         ctmpl.image = tmpl;
-        cv::cvtColor(tmpl, ctmpl.gray_img, cv::COLOR_BGR2GRAY);
+        ctmpl.gray_img = tmpl.clone();
         ctmpl.max_channel_img = to_max_channel(tmpl);
         char_templates_.push_back(std::move(ctmpl));
     }
@@ -126,10 +134,7 @@ void CharNames::detect_p1(const cv::Mat &frame, int char_y_start, int char_y_end
 
         cv::Mat roi = frame.rowRange(char_y_start, char_y_end).colRange(x_start, x_end);
         cv::Mat gray_roi;
-        if (roi.channels() >= 3)
-            cv::cvtColor(roi, gray_roi, cv::COLOR_BGR2GRAY);
-        else
-            gray_roi = roi;
+        cv::cvtColor(roi, gray_roi, cv::COLOR_BGR2GRAY);
 
         if (gray_tmpl.cols > gray_roi.cols || gray_tmpl.rows > gray_roi.rows)
             continue;

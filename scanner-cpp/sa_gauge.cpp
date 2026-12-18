@@ -431,14 +431,7 @@ namespace st6
         out_p1 = SaGaugeReading{};
         out_p2 = SaGaugeReading{};
 
-        Mat bgr;
-        if (frame.channels() == 3)
-            bgr = frame;
-        else if (frame.channels() == 4)
-            cvtColor(frame, bgr, COLOR_BGRA2BGR);
-        else
-            cvtColor(frame, bgr, COLOR_GRAY2BGR);
-
+        Mat bgr = frame;
         Mat gray;
         cvtColor(bgr, gray, COLOR_BGR2GRAY);
 

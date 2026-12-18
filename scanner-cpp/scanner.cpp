@@ -255,6 +255,28 @@ struct ScannerImpl
         total_frames = (int)cap.get(CAP_PROP_FRAME_COUNT);
         current_frame = 0;
 
+        // Validate video is color (BGR 3ch)
+        Mat probe_frame;
+        if (cap.read(probe_frame) && !probe_frame.empty())
+        {
+            if (probe_frame.channels() != 3)
+            {
+                last_error = "E_VIDEO_NOT_COLOR: Video must be color (BGR 3ch), got " +
+                             to_string(probe_frame.channels()) + " channels";
+                cout << "[Scanner] Error: " << last_error << endl;
+                return false;
+            }
+            // Reset capture position to the beginning
+            cap.set(CAP_PROP_POS_FRAMES, 0);
+            current_frame = 0;
+        }
+        else
+        {
+            last_error = "E_VIDEO_READ_FAILED: Could not read first frame from video";
+            cout << "[Scanner] Error: " << last_error << endl;
+            return false;
+        }
+
         // Store template pack path from config
         if (cfg && cfg->template_pack_path)
         {
@@ -395,12 +417,20 @@ struct ScannerImpl
             {
                 string full_path = entry.path().string();
                 string stem = entry.path().stem().string();
-                Mat tmpl = imread(full_path, IMREAD_COLOR);
+                Mat tmpl = imread(full_path, IMREAD_GRAYSCALE);
                 if (!tmpl.empty())
                 {
+                    // Validate template is grayscale (CV_8UC1)
+                    if (tmpl.type() != CV_8UC1)
+                    {
+                        std::cerr << "[Scanner] Template is not grayscale: " << full_path
+                                  << " type=" << tmpl.type() << std::endl;
+                        continue;
+                    }
                     CharNameTemplate ctmpl;
                     ctmpl.name = stem;
                     ctmpl.image = tmpl;
+                    ctmpl.gray_img = tmpl.clone();
                     round_logo_templates.push_back(move(ctmpl));
                 }
                 else
@@ -435,10 +465,7 @@ struct ScannerImpl
         }
 
         Mat gray_roi;
-        if (roi.channels() == 3)
-            cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-        else
-            gray_roi = roi.clone();
+        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
 
         double best_conf = 0.0;
         string best_name;
@@ -522,10 +549,7 @@ struct ScannerImpl
     bool skip_black_frame(const Mat &frame) const
     {
         Mat gray;
-        if (frame.channels() == 3)
-            cvtColor(frame, gray, COLOR_BGR2GRAY);
-        else
-            gray = frame.clone();
+        cvtColor(frame, gray, COLOR_BGR2GRAY);
 
         double min_val, max_val;
         minMaxLoc(gray, &min_val, &max_val);
@@ -561,10 +585,7 @@ struct ScannerImpl
             return -1.0;
 
         Mat gray_roi;
-        if (roi.channels() == 3)
-            cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-        else
-            gray_roi = roi.clone();
+        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
 
         return match_single_template(gray_roi, "fight");
     }
@@ -580,10 +601,7 @@ struct ScannerImpl
         }
 
         Mat gray_frame;
-        if (frame.channels() == 3)
-            cvtColor(frame, gray_frame, COLOR_BGR2GRAY);
-        else
-            gray_frame = frame.clone();
+        cvtColor(frame, gray_frame, COLOR_BGR2GRAY);
 
         double best_conf = 0.0;
         string best_name;
@@ -622,17 +640,8 @@ struct ScannerImpl
     // ラウンド終了ロゴ（ko.png / time_over.png）を検出（マッチしたテンプレート名を返す、見つからなければ空文字）
     string detect_round_end_logo(const Mat &frame) const
     {
-        if (round_logo_templates.empty())
-        {
-            cout << "[Scanner] detect_round_end_logo: no templates loaded!" << endl;
-            return "";
-        }
-
         Mat gray_frame;
-        if (frame.channels() == 3)
-            cvtColor(frame, gray_frame, COLOR_BGR2GRAY);
-        else
-            gray_frame = frame.clone();
+        cvtColor(frame, gray_frame, COLOR_BGR2GRAY);
 
         double best_conf = 0.0;
         string best_name;
@@ -688,10 +697,7 @@ struct ScannerImpl
             return -1.0;
 
         Mat gray_roi;
-        if (roi.channels() == 3)
-            cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-        else
-            gray_roi = roi.clone();
+        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
 
         return match_single_template(gray_roi, "wins");
     }
@@ -755,10 +761,7 @@ struct ScannerImpl
                     continue;
 
                 Mat gray_roi;
-                if (roi.channels() == 3)
-                    cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-                else
-                    gray_roi = roi.clone();
+                cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
 
                 double conf = match_single_template(gray_roi, "fight");
                 if (conf > 0.60)
@@ -966,10 +969,7 @@ extern "C"
                 continue;
 
             Mat gray_roi;
-            if (roi.channels() == 3)
-                cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-            else
-                gray_roi = roi.clone();
+            cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
 
             double conf = impl->match_single_template(gray_roi, "fight");
             if (conf > 0.60)

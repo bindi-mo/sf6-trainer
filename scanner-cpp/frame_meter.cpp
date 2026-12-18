@@ -59,14 +59,18 @@ namespace st6
 
             TemplateEntry entry;
             entry.name = name;
-            entry.image = imread(tmpl_path.string(), IMREAD_COLOR);
+            entry.image = imread(tmpl_path.string(), IMREAD_GRAYSCALE);
             if (entry.image.empty())
                 continue;
 
-            if (entry.image.channels() == 3)
-                cvtColor(entry.image, entry.gray_img, COLOR_BGR2GRAY);
-            else
-                entry.gray_img = entry.image.clone();
+            // Validate template is grayscale (CV_8UC1)
+            if (entry.image.type() != CV_8UC1)
+            {
+                std::cerr << "[FrameMeter] Template is not grayscale: " << tmpl_path.string()
+                          << " type=" << entry.image.type() << std::endl;
+                continue;
+            }
+            entry.gray_img = entry.image.clone();
 
             digit_templates_[name] = std::move(entry);
         }
@@ -89,10 +93,7 @@ namespace st6
             init_templates();
 
         Mat roi_gray;
-        if (roi.channels() == 3)
-            cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
-        else
-            roi_gray = roi.clone();
+        cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
 
         const vector<string> digit_names = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F", "minus"};
 
@@ -165,10 +166,7 @@ namespace st6
 
         // グレースケール変換
         Mat gray;
-        if (meter_roi.channels() == 3)
-            cvtColor(meter_roi, gray, COLOR_BGR2GRAY);
-        else
-            gray = meter_roi.clone();
+        cvtColor(meter_roi, gray, COLOR_BGR2GRAY);
 
         // フレームメーターの存在を簡易チェック (コントラストがある領域)
         double min_val, max_val;

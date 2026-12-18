@@ -40,10 +40,12 @@ bool Calibration::load_templates()
             std::cerr << "[Calibration] Failed to load upper anchor: " << full_path << std::endl;
             continue;
         }
-        // Ensure template is CV_8UC1 (grayscale)
+        // Validate template is grayscale (CV_8UC1)
         if (entry.image.type() != CV_8UC1)
         {
-            entry.image.convertTo(entry.image, CV_8UC1);
+            std::cerr << "[Calibration] Template is not grayscale: " << full_path
+                      << " type=" << entry.image.type() << std::endl;
+            continue;
         }
         entry.gray_img = entry.image.clone();
         upper_templates_.push_back(std::move(entry));
@@ -61,10 +63,12 @@ bool Calibration::load_templates()
             std::cerr << "[Calibration] Failed to load lower anchor: " << full_path << std::endl;
             continue;
         }
-        // Ensure template is CV_8UC1 (grayscale)
+        // Validate template is grayscale (CV_8UC1)
         if (entry.image.type() != CV_8UC1)
         {
-            entry.image.convertTo(entry.image, CV_8UC1);
+            std::cerr << "[Calibration] Template is not grayscale: " << full_path
+                      << " type=" << entry.image.type() << std::endl;
+            continue;
         }
         entry.gray_img = entry.image.clone();
         lower_templates_.push_back(std::move(entry));
@@ -91,16 +95,9 @@ AnchorMatch Calibration::match_anchor(const cv::Mat &frame, const cv::Mat &ancho
     result.dx = 0;
     result.accepted = false;
 
-    // Ensure frame is grayscale
+    // Ensure frame is grayscale (frame is always BGR color)
     cv::Mat frame_gray;
-    if (frame.channels() == 3)
-    {
-        cv::cvtColor(frame, frame_gray, cv::COLOR_BGR2GRAY);
-    }
-    else
-    {
-        frame_gray = frame.clone();
-    }
+    cv::cvtColor(frame, frame_gray, cv::COLOR_BGR2GRAY);
 
     // Ensure frame_gray is CV_8UC1
     if (frame_gray.type() != CV_8UC1)
@@ -302,11 +299,16 @@ CalibrationAnchorResult Calibration::calibrate_lower(const cv::Mat &frame)
         }
         else
         {
+            // Validate template is grayscale (CV_8UC1)
             if (number_entry.image.type() != CV_8UC1)
             {
-                number_entry.image.convertTo(number_entry.image, CV_8UC1);
+                std::cerr << "[Calibration] Template is not grayscale: " << number_template_path
+                          << " type=" << number_entry.image.type() << std::endl;
             }
-            number_entry.gray_img = number_entry.image.clone();
+            else
+            {
+                number_entry.gray_img = number_entry.image.clone();
+            }
 
             const cv::Mat &number_template = number_entry.gray_img;
 
@@ -318,16 +320,9 @@ CalibrationAnchorResult Calibration::calibrate_lower(const cv::Mat &frame)
             int p1_sa_x_start = 81;
             int p1_sa_x_end = p1_sa_x_start + number_template.cols;
 
-            // Convert frame to grayscale
+            // Convert frame to grayscale (frame is always BGR color)
             cv::Mat frame_gray;
-            if (frame.channels() == 3)
-            {
-                cv::cvtColor(frame, frame_gray, cv::COLOR_BGR2GRAY);
-            }
-            else
-            {
-                frame_gray = frame.clone();
-            }
+            cv::cvtColor(frame, frame_gray, cv::COLOR_BGR2GRAY);
 
             // y=963 から上方向へスキャンして数字「0」テンプレートをマッチング
             int scan_start_y = band_y_start;

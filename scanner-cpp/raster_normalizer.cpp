@@ -14,11 +14,7 @@ bool RasterNormalizer::detect_content_region(const cv::Mat& frame,
                                             int& width, int& height) {
     // Convert to grayscale for analysis
     cv::Mat gray;
-    if (frame.channels() == 3) {
-        cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
-    } else {
-        gray = frame.clone();
-    }
+    cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
     
     // For now, assume the entire frame is content (no letterboxing)
     // This is a simplification - in production, we would detect actual borders
@@ -77,11 +73,7 @@ NormalizationResult RasterNormalizer::normalize(const cv::Mat& input_frame) {
     // Check input frame for black frame detection (grayscale conversion done once)
     double input_min, input_max;
     cv::Mat input_gray;
-    if (input_frame.channels() == 3) {
-        cv::cvtColor(input_frame, input_gray, cv::COLOR_BGR2GRAY);
-    } else {
-        input_gray = input_frame;
-    }
+    cv::cvtColor(input_frame, input_gray, cv::COLOR_BGR2GRAY);
     cv::minMaxLoc(input_gray, &input_min, &input_max);
     
     if (input_max < 10.0) {
@@ -126,11 +118,7 @@ NormalizationResult RasterNormalizer::normalize(const cv::Mat& input_frame) {
     // Check cropped frame for black frame detection (only when cropping occurred)
     if (!is_full_frame) {
         cv::Mat cropped_gray;
-        if (cropped.channels() == 3) {
-            cv::cvtColor(cropped, cropped_gray, cv::COLOR_BGR2GRAY);
-        } else {
-            cropped_gray = cropped;
-        }
+        cv::cvtColor(cropped, cropped_gray, cv::COLOR_BGR2GRAY);
         double cropped_min, cropped_max;
         cv::minMaxLoc(cropped_gray, &cropped_min, &cropped_max);
         
