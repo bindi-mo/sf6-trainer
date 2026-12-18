@@ -34,20 +34,19 @@ bool Calibration::load_templates()
         std::string full_path = template_pack_path_ + "/" + rel_path;
         TemplateEntry entry;
         entry.name = rel_path;
-        entry.image = cv::imread(full_path, cv::IMREAD_GRAYSCALE);
-        if (entry.image.empty())
+        entry.gray_image = cv::imread(full_path, cv::IMREAD_GRAYSCALE);
+        if (entry.gray_image.empty())
         {
             std::cerr << "[Calibration] Failed to load upper anchor: " << full_path << std::endl;
             continue;
         }
         // Validate template is grayscale (CV_8UC1)
-        if (entry.image.type() != CV_8UC1)
+        if (entry.gray_image.type() != CV_8UC1)
         {
             std::cerr << "[Calibration] Template is not grayscale: " << full_path
-                      << " type=" << entry.image.type() << std::endl;
+                      << " type=" << entry.gray_image.type() << std::endl;
             continue;
         }
-        entry.gray_img = entry.image.clone();
         upper_templates_.push_back(std::move(entry));
     }
 
@@ -57,20 +56,19 @@ bool Calibration::load_templates()
         std::string full_path = template_pack_path_ + "/" + rel_path;
         TemplateEntry entry;
         entry.name = rel_path;
-        entry.image = cv::imread(full_path, cv::IMREAD_GRAYSCALE);
-        if (entry.image.empty())
+        entry.gray_image = cv::imread(full_path, cv::IMREAD_GRAYSCALE);
+        if (entry.gray_image.empty())
         {
             std::cerr << "[Calibration] Failed to load lower anchor: " << full_path << std::endl;
             continue;
         }
         // Validate template is grayscale (CV_8UC1)
-        if (entry.image.type() != CV_8UC1)
+        if (entry.gray_image.type() != CV_8UC1)
         {
             std::cerr << "[Calibration] Template is not grayscale: " << full_path
-                      << " type=" << entry.image.type() << std::endl;
+                      << " type=" << entry.gray_image.type() << std::endl;
             continue;
         }
-        entry.gray_img = entry.image.clone();
         lower_templates_.push_back(std::move(entry));
     }
 
@@ -239,11 +237,11 @@ CalibrationAnchorResult Calibration::calibrate_upper(const cv::Mat &frame)
     int canonical_height = 1080;
     int band_y_start = hud_offset::TIMER_TOP_Y;
     int band_y_end = static_cast<int>(config_.upper_band_y_end * canonical_height);
-    band_y_end = band_y_end + upper_templates_[0].image.rows;
+    band_y_end = band_y_end + upper_templates_[0].gray_image.rows;
 
     // Match upper anchor (upper_timer)
     std::vector<AnchorMatch> matches;
-    AnchorMatch m = match_anchor(frame, upper_templates_[0].image, band_y_start, band_y_end);
+    AnchorMatch m = match_anchor(frame, upper_templates_[0].gray_image, band_y_start, band_y_end);
     m.accepted = m.confidence >= config_.confidence_threshold &&
                  m.prominence >= config_.prominence_threshold;
     matches.push_back(m);
@@ -292,82 +290,80 @@ CalibrationAnchorResult Calibration::calibrate_lower(const cv::Mat &frame)
         std::string number_template_path = template_pack_path_ + "/anchor/lower_sa_number_0.png";
         TemplateEntry number_entry;
         number_entry.name = "lower_sa_number_0";
-        number_entry.image = cv::imread(number_template_path, cv::IMREAD_GRAYSCALE);
-        if (number_entry.image.empty())
+        number_entry.gray_image = cv::imread(number_template_path, cv::IMREAD_GRAYSCALE);
+        if (number_entry.gray_image.empty())
         {
             std::cerr << "[Calibration] Failed to load lower_sa_number_0.png: " << number_template_path << std::endl;
         }
         else
         {
             // Validate template is grayscale (CV_8UC1)
-            if (number_entry.image.type() != CV_8UC1)
+            if (number_entry.gray_image.type() != CV_8UC1)
             {
                 std::cerr << "[Calibration] Template is not grayscale: " << number_template_path
-                          << " type=" << number_entry.image.type() << std::endl;
+                          << " type=" << number_entry.gray_image.type() << std::endl;
             }
             else
             {
-                number_entry.gray_img = number_entry.image.clone();
-            }
+                const cv::Mat &number_template = number_entry.gray_image;
 
-            const cv::Mat &number_template = number_entry.gray_img;
+                // band_y_start=SA_NUMBER_Y (963) から band_y_end=540 まで上方向へスキャン
+                int band_y_start = hud_offset::SA_NUMBER_Y;
+                int band_y_end = 540;
 
-            // band_y_start=SA_NUMBER_Y (963) から band_y_end=540 まで上方向へスキャン
-            int band_y_start = hud_offset::SA_NUMBER_Y;
-            int band_y_end = 540;
+                // Search only around P1 SA gauge x position (x=81 からテンプレート幅分)
+                int p1_sa_x_start = 81;
+                int p1_sa_x_end = p1_sa_x_start + number_template.cols;
 
-            // Search only around P1 SA gauge x position (x=81 からテンプレート幅分)
-            int p1_sa_x_start = 81;
-            int p1_sa_x_end = p1_sa_x_start + number_template.cols;
+                // Convert frame to grayscale (frame is always BGR color)
+                cv::Mat frame_gray;
+                cv::cvtColor(frame, frame_gray, cv::COLOR_BGR2GRAY);
 
-            // Convert frame to grayscale (frame is always BGR color)
-            cv::Mat frame_gray;
-            cv::cvtColor(frame, frame_gray, cv::COLOR_BGR2GRAY);
+                // y=963 から上方向へスキャンして数字「0」テンプレートをマッチング
+                int scan_start_y = band_y_start;
+                int scan_end_y = band_y_end;
+                int best_y = -1;
+                double best_val = 0.0;
 
-            // y=963 から上方向へスキャンして数字「0」テンプレートをマッチング
-            int scan_start_y = band_y_start;
-            int scan_end_y = band_y_end;
-            int best_y = -1;
-            double best_val = 0.0;
-
-            for (int y = scan_start_y; y >= scan_end_y; y--)
-            {
-                if (y + number_template.rows > band_y_start + number_template.rows)
-                    continue;
-
-                cv::Mat search_band = frame_gray.rowRange(y, y + number_template.rows)
-                                          .colRange(p1_sa_x_start, p1_sa_x_end);
-                cv::Mat result_map;
-                cv::matchTemplate(search_band, number_template, result_map, cv::TM_CCOEFF_NORMED);
-
-                double min_val, max_val;
-                cv::Point min_loc, max_loc;
-                cv::minMaxLoc(result_map, &min_val, &max_val, &min_loc, &max_loc);
-
-                if (max_val > best_val)
+                for (int y = scan_start_y; y >= scan_end_y; y--)
                 {
-                    best_val = max_val;
-                    best_y = y;
+                    if (y + number_template.rows > band_y_start + number_template.rows)
+                        continue;
+
+                    cv::Mat search_band = frame_gray.rowRange(y, y + number_template.rows)
+                                              .colRange(p1_sa_x_start, p1_sa_x_end);
+                    cv::Mat result_map;
+                    cv::matchTemplate(search_band, number_template, result_map, cv::TM_CCOEFF_NORMED);
+
+                    double min_val, max_val;
+                    cv::Point min_loc, max_loc;
+                    cv::minMaxLoc(result_map, &min_val, &max_val, &min_loc, &max_loc);
+
+                    if (max_val > best_val)
+                    {
+                        best_val = max_val;
+                        best_y = y;
+                    }
                 }
-            }
 
-            if (best_y >= 0 && best_val >= 0.05)
-            {
-                result.bottom_y = best_y;
-                result.lower_success = true;
-                result.lower_confidence = best_val;
+                if (best_y >= 0 && best_val >= 0.05)
+                {
+                    result.bottom_y = best_y;
+                    result.lower_success = true;
+                    result.lower_confidence = best_val;
 
-                result.notes.push_back("[Calibration] Lower HUD calibrated (SA number 0): bottom_y=" +
-                                       std::to_string(result.bottom_y) +
-                                       " confidence=" + std::to_string(result.lower_confidence));
+                    result.notes.push_back("[Calibration] Lower HUD calibrated (SA number 0): bottom_y=" +
+                                           std::to_string(result.bottom_y) +
+                                           " confidence=" + std::to_string(result.lower_confidence));
 
-                return result;
-            }
-            else
-            {
-                std::cout << "[DEBUG calibrate_lower] No match found in scan range "
-                          << scan_end_y << "-" << scan_start_y
-                          << " best_val=" << best_val << std::endl;
+                    return result;
+                }
+                else
+                {
+                    std::cout << "[DEBUG calibrate_lower] No match found in scan range "
+                              << scan_end_y << "-" << scan_start_y
+                              << " best_val=" << best_val << std::endl;
+                }
             }
         }
     }

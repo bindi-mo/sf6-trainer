@@ -8,9 +8,7 @@
 struct TemplateEntry
 {
     std::string name;
-    cv::Mat image;          // 元画像 (BGR)
-    cv::Mat gray_img;       // グレースケール版
-    cv::Mat max_channel_img; // 最大チャンネル版
+    cv::Mat gray_image; // グレースケール画像 (CV_8UC1)
 };
 
 // 後方互換性のためのエイリアス

@@ -59,18 +59,17 @@ namespace st6
 
             TemplateEntry entry;
             entry.name = name;
-            entry.image = imread(tmpl_path.string(), IMREAD_GRAYSCALE);
-            if (entry.image.empty())
+            entry.gray_image = imread(tmpl_path.string(), IMREAD_GRAYSCALE);
+            if (entry.gray_image.empty())
                 continue;
 
             // Validate template is grayscale (CV_8UC1)
-            if (entry.image.type() != CV_8UC1)
+            if (entry.gray_image.type() != CV_8UC1)
             {
                 std::cerr << "[FrameMeter] Template is not grayscale: " << tmpl_path.string()
-                          << " type=" << entry.image.type() << std::endl;
+                          << " type=" << entry.gray_image.type() << std::endl;
                 continue;
             }
-            entry.gray_img = entry.image.clone();
 
             digit_templates_[name] = std::move(entry);
         }
@@ -107,7 +106,7 @@ namespace st6
                 continue;
 
             const TemplateEntry &entry = it->second;
-            const Mat &tmpl_gray = entry.gray_img.empty() ? entry.image : entry.gray_img;
+            const Mat &tmpl_gray = entry.gray_image;
 
             // テンプレートが ROI より大きい場合はスキップ
             if (tmpl_gray.cols > roi_gray.cols || tmpl_gray.rows > roi_gray.rows)

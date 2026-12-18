@@ -82,22 +82,14 @@ namespace st6
                 continue;
 
             TemplateEntry entry = load_template(subdir, name);
-            if (!entry.image.empty())
+            if (!entry.gray_image.empty())
             {
                 // Validate template is grayscale (CV_8UC1)
-                if (entry.image.type() != CV_8UC1)
+                if (entry.gray_image.type() != CV_8UC1)
                 {
                     std::cerr << "[InputTracker] Template is not grayscale: " << cache_key
-                              << " type=" << entry.image.type() << std::endl;
+                              << " type=" << entry.gray_image.type() << std::endl;
                     continue;
-                }
-                if (entry.gray_img.empty())
-                {
-                    entry.gray_img = entry.image.clone();
-                }
-                if (entry.max_channel_img.empty())
-                {
-                    entry.max_channel_img = entry.image; // 簡易: 後で max_channel 化
                 }
                 template_cache_[cache_key] = std::move(entry);
             }
@@ -120,8 +112,8 @@ namespace st6
         TemplateEntry entry;
         entry.name = name;
         string path = template_pack_path_ + "/" + subdir + "/" + name + ".png";
-        entry.image = imread(path, IMREAD_GRAYSCALE);
-        if (entry.image.empty())
+        entry.gray_image = imread(path, IMREAD_GRAYSCALE);
+        if (entry.gray_image.empty())
         {
             std::cerr << "[InputTracker] Failed to load template: " << path << std::endl;
         }
@@ -163,11 +155,11 @@ namespace st6
         {
             // キャッシュからテンプレートを取得 (ディスク読み込みなし)
             TemplateEntry entry = load_template(subdir, name);
-            if (entry.image.empty())
+            if (entry.gray_image.empty())
                 continue;
 
             // テンプレートはキャッシュ時にグレースケール変換済み
-            const Mat &tmpl_gray = entry.gray_img.empty() ? entry.image : entry.gray_img;
+            const Mat &tmpl_gray = entry.gray_image;
             Mat roi_gray;
             cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
 
@@ -287,8 +279,8 @@ namespace st6
         // テンプレートの実サイズを ROI 決定に使用
         TemplateEntry classic_entry = this->load_template("btn_classic", "classic");
         TemplateEntry modern_entry = this->load_template("btn_modern", "modern");
-        Mat classic_tmpl = classic_entry.image;
-        Mat modern_tmpl = modern_entry.image;
+        Mat classic_tmpl = classic_entry.gray_image;
+        Mat modern_tmpl = modern_entry.gray_image;
 
         // 両テンプレートのうち大きい方のサイズをベースに、マッチング用の余裕を持たせた ROI サイズを採用
         // ROI とテンプレートが同じサイズだと matchTemplate の試行位置が 1 か所になり、1px のずれで検出漏れするため

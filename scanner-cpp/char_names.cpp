@@ -46,9 +46,7 @@ void CharNames::load_templates(const std::string &template_pack_path)
 
         CharNameTemplate ctmpl;
         ctmpl.name = entry.path().stem().string();
-        ctmpl.image = tmpl;
-        ctmpl.gray_img = tmpl.clone();
-        ctmpl.max_channel_img = to_max_channel(tmpl);
+        ctmpl.gray_image = tmpl;
         char_templates_.push_back(std::move(ctmpl));
     }
 
@@ -122,7 +120,7 @@ void CharNames::detect_p1(const cv::Mat &frame, int char_y_start, int char_y_end
 
     for (const auto &ctmpl : char_templates_)
     {
-        const cv::Mat &gray_tmpl = ctmpl.gray_img;
+        const cv::Mat &gray_tmpl = ctmpl.gray_image;
         if (gray_tmpl.empty() || gray_tmpl.rows <= 0)
             continue;
 
@@ -173,7 +171,7 @@ void CharNames::detect_p2(const cv::Mat &frame, int char_y_start, int char_y_end
 
     for (const auto &ctmpl : char_templates_)
     {
-        const cv::Mat &feat_tmpl = ctmpl.max_channel_img;
+        const cv::Mat &feat_tmpl = ctmpl.gray_image;
         if (feat_tmpl.empty() || feat_tmpl.rows <= 0)
             continue;
 

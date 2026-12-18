@@ -429,8 +429,7 @@ struct ScannerImpl
                     }
                     CharNameTemplate ctmpl;
                     ctmpl.name = stem;
-                    ctmpl.image = tmpl;
-                    ctmpl.gray_img = tmpl.clone();
+                    ctmpl.gray_image = tmpl;
                     round_logo_templates.push_back(move(ctmpl));
                 }
                 else
@@ -472,11 +471,8 @@ struct ScannerImpl
 
         for (const auto &tmpl : round_logo_templates)
         {
-            Mat gray_tmpl;
-            if (tmpl.image.channels() == 3)
-                cvtColor(tmpl.image, gray_tmpl, COLOR_BGR2GRAY);
-            else
-                gray_tmpl = tmpl.image.clone();
+            // テンプレートはグレースケールでロード済み
+            const Mat &gray_tmpl = tmpl.gray_image;
 
             // テンプレートが ROI より大きい場合はスキップ
             if (gray_tmpl.cols > gray_roi.cols || gray_tmpl.rows > gray_roi.rows)
@@ -511,8 +507,8 @@ struct ScannerImpl
         {
             if (tmpl.name == name)
             {
-                w = static_cast<int>(tmpl.image.cols);
-                h = static_cast<int>(tmpl.image.rows);
+                w = static_cast<int>(tmpl.gray_image.cols);
+                h = static_cast<int>(tmpl.gray_image.rows);
                 return true;
             }
         }
@@ -527,11 +523,8 @@ struct ScannerImpl
             if (tmpl.name != name)
                 continue;
 
-            Mat gray_tmpl;
-            if (tmpl.image.channels() == 3)
-                cvtColor(tmpl.image, gray_tmpl, COLOR_BGR2GRAY);
-            else
-                gray_tmpl = tmpl.image.clone();
+            // テンプレートはグレースケールでロード済み
+            const Mat &gray_tmpl = tmpl.gray_image;
 
             if (gray_tmpl.cols > gray_roi.cols || gray_tmpl.rows > gray_roi.rows)
                 return -1.0;
@@ -612,11 +605,8 @@ struct ScannerImpl
             if (tmpl.name != "round" && tmpl.name != "final_round")
                 continue;
 
-            Mat gray_tmpl;
-            if (tmpl.image.channels() == 3)
-                cvtColor(tmpl.image, gray_tmpl, COLOR_BGR2GRAY);
-            else
-                gray_tmpl = tmpl.image.clone();
+            // テンプレートはグレースケールでロード済み
+            const Mat &gray_tmpl = tmpl.gray_image;
 
             if (gray_tmpl.cols > gray_frame.cols || gray_tmpl.rows > gray_frame.rows)
                 continue;
@@ -653,7 +643,8 @@ struct ScannerImpl
                 continue;
 
             // 事前グレースケール変換済みのテンプレートを使用（cvtColor の繰り返しを回避）
-            const Mat &gray_tmpl = tmpl.gray_img.empty() ? tmpl.image : tmpl.gray_img;
+            // テンプレートはグレースケールでロード済み
+            const Mat &gray_tmpl = tmpl.gray_image;
 
             if (gray_tmpl.cols > gray_frame.cols || gray_tmpl.rows > gray_frame.rows)
                 continue;
@@ -1199,8 +1190,8 @@ extern "C"
                 {
                     if (ctmpl.name == char_p1)
                     {
-                        char_w = ctmpl.image.cols;
-                        char_h = ctmpl.image.rows;
+                        char_w = ctmpl.gray_image.cols;
+                        char_h = ctmpl.gray_image.rows;
                         break;
                     }
                 }
@@ -1216,8 +1207,8 @@ extern "C"
                 {
                     if (ctmpl.name == char_p2)
                     {
-                        char_w = ctmpl.image.cols;
-                        char_h = ctmpl.image.rows;
+                        char_w = ctmpl.gray_image.cols;
+                        char_h = ctmpl.gray_image.rows;
                         break;
                     }
                 }

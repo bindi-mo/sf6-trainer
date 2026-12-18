@@ -284,15 +284,19 @@ namespace st6
             fs::path p = anchor_dir / number_template_file(level);
             TemplateEntry entry;
             entry.name = number_template_file(level);
-            entry.image = imread(p.string(), IMREAD_GRAYSCALE);
-            if (entry.image.empty())
+            entry.gray_image = imread(p.string(), IMREAD_GRAYSCALE);
+            if (entry.gray_image.empty())
             {
                 std::cerr << "[SaGauge] Failed to load number template: " << p.string() << std::endl;
                 continue;
             }
-            if (entry.image.type() != CV_8UC1)
-                entry.image.convertTo(entry.image, CV_8UC1);
-            entry.gray_img = entry.image.clone();
+            // Validate template is grayscale (CV_8UC1)
+            if (entry.gray_image.type() != CV_8UC1)
+            {
+                std::cerr << "[SaGauge] Template is not grayscale: " << p.string()
+                          << " type=" << entry.gray_image.type() << std::endl;
+                continue;
+            }
             number_templates_[level] = std::move(entry);
         }
 
@@ -300,17 +304,23 @@ namespace st6
             fs::path p = anchor_dir / number_template_file(config_.ca_level);
             TemplateEntry entry;
             entry.name = number_template_file(config_.ca_level);
-            entry.image = imread(p.string(), IMREAD_GRAYSCALE);
-            if (entry.image.empty())
+            entry.gray_image = imread(p.string(), IMREAD_GRAYSCALE);
+            if (entry.gray_image.empty())
             {
                 std::cerr << "[SaGauge] Failed to load CA template: " << p.string() << std::endl;
             }
             else
             {
-                if (entry.image.type() != CV_8UC1)
-                    entry.image.convertTo(entry.image, CV_8UC1);
-                entry.gray_img = entry.image.clone();
-                number_templates_[config_.ca_level] = std::move(entry);
+                // Validate template is grayscale (CV_8UC1)
+                if (entry.gray_image.type() != CV_8UC1)
+                {
+                    std::cerr << "[SaGauge] Template is not grayscale: " << p.string()
+                              << " type=" << entry.gray_image.type() << std::endl;
+                }
+                else
+                {
+                    number_templates_[config_.ca_level] = std::move(entry);
+                }
             }
         }
 
@@ -350,7 +360,7 @@ namespace st6
             if (it == number_templates_.end())
                 continue;
             const TemplateEntry &entry = it->second;
-            const Mat &tmpl = entry.gray_img.empty() ? entry.image : entry.gray_img;
+            const Mat &tmpl = entry.gray_image;
             if (tmpl.empty() || tmpl.cols > roi_gray.cols || tmpl.rows > roi_gray.rows)
                 continue;
 
@@ -371,7 +381,7 @@ namespace st6
         if (it_ca != number_templates_.end())
         {
             const TemplateEntry &entry = it_ca->second;
-            const Mat &tmpl = entry.gray_img.empty() ? entry.image : entry.gray_img;
+            const Mat &tmpl = entry.gray_image;
             if (!tmpl.empty() && tmpl.cols <= roi_gray.cols && tmpl.rows <= roi_gray.rows)
             {
                 Mat result;
