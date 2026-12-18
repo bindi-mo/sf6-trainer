@@ -1,6 +1,7 @@
 #ifndef CALIBRATION_H
 #define CALIBRATION_H
 
+#include "template_entry.h"
 #include "char_names.h"
 #include <opencv2/core.hpp>
 #include <string>

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scanner_api.h"
+#include "template_entry.h"
 #include "char_names.h"
 #include <opencv2/core.hpp>
 #include <map>

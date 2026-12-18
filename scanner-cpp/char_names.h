@@ -1,21 +1,10 @@
 #ifndef CHAR_NAMES_H
 #define CHAR_NAMES_H
 
+#include "template_entry.h"
 #include <opencv2/core.hpp>
 #include <string>
 #include <vector>
-
-// 汎用テンプレートエントリ。全テンプレート管理クラスで共通利用する。
-struct TemplateEntry
-{
-    std::string name;
-    cv::Mat image;          // 元画像 (BGR)
-    cv::Mat gray_img;       // グレースケール版
-    cv::Mat max_channel_img; // 最大チャンネル版
-};
-
-// 後方互換性のためのエイリアス
-using CharNameTemplate = TemplateEntry;
 
 class CharNames
 {
