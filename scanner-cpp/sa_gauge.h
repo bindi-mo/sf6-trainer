@@ -2,6 +2,7 @@
 #define SA_GAUGE_H
 
 #include "scanner_api.h"
+#include "char_names.h"
 #include <opencv2/core.hpp>
 #include <map>
 #include <string>
@@ -117,9 +118,9 @@ namespace st6
     private:
         SaGaugeConfig config_;
 
-        // 数値テンプレートキャッシュ (level -> グレースケール画像)
+        // 数値テンプレートキャッシュ (level -> テンプレートエントリ)
         // level: 0,1,2,3 と CA(=config_.ca_level)
-        std::map<int, cv::Mat> number_templates_;
+        std::map<int, TemplateEntry> number_templates_;
         bool templates_initialized_;
 
         // ラッチ用状態 (P1/P2)

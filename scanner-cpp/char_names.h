@@ -5,13 +5,17 @@
 #include <string>
 #include <vector>
 
-struct CharNameTemplate
+// 汎用テンプレートエントリ。全テンプレート管理クラスで共通利用する。
+struct TemplateEntry
 {
     std::string name;
-    cv::Mat template_img;
-    cv::Mat gray_img;
-    cv::Mat max_channel_img;
+    cv::Mat image;          // 元画像 (BGR)
+    cv::Mat gray_img;       // グレースケール版
+    cv::Mat max_channel_img; // 最大チャンネル版
 };
+
+// 後方互換性のためのエイリアス
+using CharNameTemplate = TemplateEntry;
 
 class CharNames
 {

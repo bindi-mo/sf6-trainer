@@ -81,40 +81,48 @@ namespace st6
             if (template_cache_.find(cache_key) != template_cache_.end())
                 continue;
 
-            Mat img = load_template(subdir, name);
-            if (!img.empty())
+            TemplateEntry entry = load_template(subdir, name);
+            if (!entry.image.empty())
             {
-                Mat img_gray;
-                if (img.channels() == 3)
-                    cvtColor(img, img_gray, COLOR_BGR2GRAY);
-                else
-                    img_gray = img.clone();
-                template_cache_[cache_key] = img_gray;
+                if (entry.gray_img.empty())
+                {
+                    if (entry.image.channels() == 3)
+                        cvtColor(entry.image, entry.gray_img, COLOR_BGR2GRAY);
+                    else
+                        entry.gray_img = entry.image.clone();
+                }
+                if (entry.max_channel_img.empty())
+                {
+                    entry.max_channel_img = entry.image; // 簡易: 後で max_channel 化
+                }
+                template_cache_[cache_key] = std::move(entry);
             }
         }
 
         templates_initialized_ = true;
     }
 
-    Mat InputTracker::load_template(const std::string &subdir, const std::string &name)
+    TemplateEntry InputTracker::load_template(const std::string &subdir, const std::string &name)
     {
         // キャッシュから返す
         std::string cache_key = subdir + "/" + name;
         auto it = template_cache_.find(cache_key);
         if (it != template_cache_.end())
         {
-            return it->second.clone();
+            return it->second;
         }
 
         // キャッシュ未初期化時のフォールバック: ディスクから直接読み込み
+        TemplateEntry entry;
+        entry.name = name;
         string path = template_pack_path_ + "/" + subdir + "/" + name + ".png";
-        Mat img = imread(path, IMREAD_COLOR);
-        if (img.empty())
+        entry.image = imread(path, IMREAD_COLOR);
+        if (entry.image.empty())
         {
             // グレースケールで再試行
-            img = imread(path, IMREAD_GRAYSCALE);
+            entry.image = imread(path, IMREAD_GRAYSCALE);
         }
-        return img;
+        return entry;
     }
 
     vector<GlyphMatch> InputTracker::match_templates(const Mat &roi,
@@ -151,12 +159,12 @@ namespace st6
         for (const auto &name : template_names)
         {
             // キャッシュからテンプレートを取得 (ディスク読み込みなし)
-            Mat tmpl = load_template(subdir, name);
-            if (tmpl.empty())
+            TemplateEntry entry = load_template(subdir, name);
+            if (entry.image.empty())
                 continue;
 
             // テンプレートはキャッシュ時にグレースケール変換済み
-            Mat tmpl_gray = tmpl;
+            const Mat &tmpl_gray = entry.gray_img.empty() ? entry.image : entry.gray_img;
             Mat roi_gray;
             if (roi.channels() == 3)
                 cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
@@ -277,8 +285,10 @@ namespace st6
         // §5.3: classic.png / modern.png は操作系分類器テンプレート（ボタングリフではない）
         // これらを明示的にマッチングして操作系を判定
         // テンプレートの実サイズを ROI 決定に使用
-        Mat classic_tmpl = this->load_template("btn_classic", "classic");
-        Mat modern_tmpl = this->load_template("btn_modern", "modern");
+        TemplateEntry classic_entry = this->load_template("btn_classic", "classic");
+        TemplateEntry modern_entry = this->load_template("btn_modern", "modern");
+        Mat classic_tmpl = classic_entry.image;
+        Mat modern_tmpl = modern_entry.image;
 
         // 両テンプレートのうち大きい方のサイズをベースに、マッチング用の余裕を持たせた ROI サイズを採用
         // ROI とテンプレートが同じサイズだと matchTemplate の試行位置が 1 か所になり、1px のずれで検出漏れするため

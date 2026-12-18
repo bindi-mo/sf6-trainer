@@ -282,29 +282,35 @@ namespace st6
         for (int level = 0; level <= 3; level++)
         {
             fs::path p = anchor_dir / number_template_file(level);
-            Mat img = imread(p.string(), IMREAD_GRAYSCALE);
-            if (img.empty())
+            TemplateEntry entry;
+            entry.name = number_template_file(level);
+            entry.image = imread(p.string(), IMREAD_GRAYSCALE);
+            if (entry.image.empty())
             {
                 std::cerr << "[SaGauge] Failed to load number template: " << p.string() << std::endl;
                 continue;
             }
-            if (img.type() != CV_8UC1)
-                img.convertTo(img, CV_8UC1);
-            number_templates_[level] = img;
+            if (entry.image.type() != CV_8UC1)
+                entry.image.convertTo(entry.image, CV_8UC1);
+            entry.gray_img = entry.image.clone();
+            number_templates_[level] = std::move(entry);
         }
 
         {
             fs::path p = anchor_dir / number_template_file(config_.ca_level);
-            Mat img = imread(p.string(), IMREAD_GRAYSCALE);
-            if (img.empty())
+            TemplateEntry entry;
+            entry.name = number_template_file(config_.ca_level);
+            entry.image = imread(p.string(), IMREAD_GRAYSCALE);
+            if (entry.image.empty())
             {
                 std::cerr << "[SaGauge] Failed to load CA template: " << p.string() << std::endl;
             }
             else
             {
-                if (img.type() != CV_8UC1)
-                    img.convertTo(img, CV_8UC1);
-                number_templates_[config_.ca_level] = img;
+                if (entry.image.type() != CV_8UC1)
+                    entry.image.convertTo(entry.image, CV_8UC1);
+                entry.gray_img = entry.image.clone();
+                number_templates_[config_.ca_level] = std::move(entry);
             }
         }
 
@@ -343,7 +349,8 @@ namespace st6
             auto it = number_templates_.find(level);
             if (it == number_templates_.end())
                 continue;
-            const Mat &tmpl = it->second;
+            const TemplateEntry &entry = it->second;
+            const Mat &tmpl = entry.gray_img.empty() ? entry.image : entry.gray_img;
             if (tmpl.empty() || tmpl.cols > roi_gray.cols || tmpl.rows > roi_gray.rows)
                 continue;
 
@@ -363,7 +370,8 @@ namespace st6
         auto it_ca = number_templates_.find(config_.ca_level);
         if (it_ca != number_templates_.end())
         {
-            const Mat &tmpl = it_ca->second;
+            const TemplateEntry &entry = it_ca->second;
+            const Mat &tmpl = entry.gray_img.empty() ? entry.image : entry.gray_img;
             if (!tmpl.empty() && tmpl.cols <= roi_gray.cols && tmpl.rows <= roi_gray.rows)
             {
                 Mat result;

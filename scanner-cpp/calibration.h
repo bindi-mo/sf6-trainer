@@ -1,6 +1,7 @@
 #ifndef CALIBRATION_H
 #define CALIBRATION_H
 
+#include "char_names.h"
 #include <opencv2/core.hpp>
 #include <string>
 #include <vector>
@@ -64,8 +65,8 @@ private:
 
     std::vector<std::string> upper_anchors_;
     std::vector<std::string> lower_anchors_;
-    std::vector<cv::Mat> upper_templates_;
-    std::vector<cv::Mat> lower_templates_;
+    std::vector<TemplateEntry> upper_templates_;
+    std::vector<TemplateEntry> lower_templates_;
 
     // Match a single anchor template in the search band
     // use_edge_matching: whether to use edge matching (Canny + TM_CCORR_NORMED)

@@ -38,7 +38,7 @@ void CharNames::load_templates(const std::string &template_pack_path)
 
         CharNameTemplate ctmpl;
         ctmpl.name = entry.path().stem().string();
-        ctmpl.template_img = tmpl;
+        ctmpl.image = tmpl;
         cv::cvtColor(tmpl, ctmpl.gray_img, cv::COLOR_BGR2GRAY);
         ctmpl.max_channel_img = to_max_channel(tmpl);
         char_templates_.push_back(std::move(ctmpl));

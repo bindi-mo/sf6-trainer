@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scanner_api.h"
+#include "char_names.h"
 #include <opencv2/core.hpp>
 #include <map>
 #include <string>
@@ -100,8 +101,8 @@ namespace st6
     private:
         std::string template_pack_path_;
 
-        // テンプレートキャッシュ (subdir/name -> グレースケール画像)
-        std::map<std::string, cv::Mat> template_cache_;
+        // テンプレートキャッシュ (subdir/name -> テンプレートエントリ)
+        std::map<std::string, TemplateEntry> template_cache_;
         bool templates_initialized_;
 
         // 操作系（プレイヤーごと）
@@ -119,7 +120,7 @@ namespace st6
         bool anchor_position_set_;
 
         // テンプレート画像を読み込み (キャッシュから取得)
-        cv::Mat load_template(const std::string &subdir, const std::string &name);
+        TemplateEntry load_template(const std::string &subdir, const std::string &name);
 
         // テンプレートマッチングを実行
         std::vector<GlyphMatch> match_templates(const cv::Mat &roi,

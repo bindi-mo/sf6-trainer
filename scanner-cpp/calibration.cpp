@@ -32,36 +32,42 @@ bool Calibration::load_templates()
     for (const auto &rel_path : upper_anchors_)
     {
         std::string full_path = template_pack_path_ + "/" + rel_path;
-        cv::Mat img = cv::imread(full_path, cv::IMREAD_GRAYSCALE);
-        if (img.empty())
+        TemplateEntry entry;
+        entry.name = rel_path;
+        entry.image = cv::imread(full_path, cv::IMREAD_GRAYSCALE);
+        if (entry.image.empty())
         {
             std::cerr << "[Calibration] Failed to load upper anchor: " << full_path << std::endl;
             continue;
         }
         // Ensure template is CV_8UC1 (grayscale)
-        if (img.type() != CV_8UC1)
+        if (entry.image.type() != CV_8UC1)
         {
-            img.convertTo(img, CV_8UC1);
+            entry.image.convertTo(entry.image, CV_8UC1);
         }
-        upper_templates_.push_back(img);
+        entry.gray_img = entry.image.clone();
+        upper_templates_.push_back(std::move(entry));
     }
 
     // Load lower anchor templates
     for (const auto &rel_path : lower_anchors_)
     {
         std::string full_path = template_pack_path_ + "/" + rel_path;
-        cv::Mat img = cv::imread(full_path, cv::IMREAD_GRAYSCALE);
-        if (img.empty())
+        TemplateEntry entry;
+        entry.name = rel_path;
+        entry.image = cv::imread(full_path, cv::IMREAD_GRAYSCALE);
+        if (entry.image.empty())
         {
             std::cerr << "[Calibration] Failed to load lower anchor: " << full_path << std::endl;
             continue;
         }
         // Ensure template is CV_8UC1 (grayscale)
-        if (img.type() != CV_8UC1)
+        if (entry.image.type() != CV_8UC1)
         {
-            img.convertTo(img, CV_8UC1);
+            entry.image.convertTo(entry.image, CV_8UC1);
         }
-        lower_templates_.push_back(img);
+        entry.gray_img = entry.image.clone();
+        lower_templates_.push_back(std::move(entry));
     }
 
     if (upper_templates_.empty() && lower_templates_.empty())
@@ -236,11 +242,11 @@ CalibrationAnchorResult Calibration::calibrate_upper(const cv::Mat &frame)
     int canonical_height = 1080;
     int band_y_start = hud_offset::TIMER_TOP_Y;
     int band_y_end = static_cast<int>(config_.upper_band_y_end * canonical_height);
-    band_y_end = band_y_end + upper_templates_[0].rows;
+    band_y_end = band_y_end + upper_templates_[0].image.rows;
 
     // Match upper anchor (upper_timer)
     std::vector<AnchorMatch> matches;
-    AnchorMatch m = match_anchor(frame, upper_templates_[0], band_y_start, band_y_end);
+    AnchorMatch m = match_anchor(frame, upper_templates_[0].image, band_y_start, band_y_end);
     m.accepted = m.confidence >= config_.confidence_threshold &&
                  m.prominence >= config_.prominence_threshold;
     matches.push_back(m);
@@ -285,19 +291,24 @@ CalibrationAnchorResult Calibration::calibrate_lower(const cv::Mat &frame)
     // 数字「0」のテンプレートで位置を探し、そこから SA ゲージの Y 座標を求める
     // SA_GAUGE_Y (987) は使わず、SA_NUMBER_Y (-22) オフセットを使用
     {
-        // lower_sa_number_0.png を読み込み
+        // lower_sa_number_0.png を TemplateEntry として読み込み
         std::string number_template_path = template_pack_path_ + "/anchor/lower_sa_number_0.png";
-        cv::Mat number_template = cv::imread(number_template_path, cv::IMREAD_GRAYSCALE);
-        if (number_template.empty())
+        TemplateEntry number_entry;
+        number_entry.name = "lower_sa_number_0";
+        number_entry.image = cv::imread(number_template_path, cv::IMREAD_GRAYSCALE);
+        if (number_entry.image.empty())
         {
             std::cerr << "[Calibration] Failed to load lower_sa_number_0.png: " << number_template_path << std::endl;
         }
         else
         {
-            if (number_template.type() != CV_8UC1)
+            if (number_entry.image.type() != CV_8UC1)
             {
-                number_template.convertTo(number_template, CV_8UC1);
+                number_entry.image.convertTo(number_entry.image, CV_8UC1);
             }
+            number_entry.gray_img = number_entry.image.clone();
+
+            const cv::Mat &number_template = number_entry.gray_img;
 
             // band_y_start=SA_NUMBER_Y (963) から band_y_end=540 まで上方向へスキャン
             int band_y_start = hud_offset::SA_NUMBER_Y;

@@ -57,17 +57,18 @@ namespace st6
             if (!fs::exists(tmpl_path))
                 continue;
 
-            Mat tmpl = imread(tmpl_path.string(), IMREAD_COLOR);
-            if (tmpl.empty())
+            TemplateEntry entry;
+            entry.name = name;
+            entry.image = imread(tmpl_path.string(), IMREAD_COLOR);
+            if (entry.image.empty())
                 continue;
 
-            Mat tmpl_gray;
-            if (tmpl.channels() == 3)
-                cvtColor(tmpl, tmpl_gray, COLOR_BGR2GRAY);
+            if (entry.image.channels() == 3)
+                cvtColor(entry.image, entry.gray_img, COLOR_BGR2GRAY);
             else
-                tmpl_gray = tmpl.clone();
+                entry.gray_img = entry.image.clone();
 
-            digit_templates_[name] = tmpl_gray;
+            digit_templates_[name] = std::move(entry);
         }
 
         templates_initialized_ = true;
@@ -104,7 +105,8 @@ namespace st6
             if (it == digit_templates_.end())
                 continue;
 
-            const Mat &tmpl_gray = it->second;
+            const TemplateEntry &entry = it->second;
+            const Mat &tmpl_gray = entry.gray_img.empty() ? entry.image : entry.gray_img;
 
             // テンプレートが ROI より大きい場合はスキップ
             if (tmpl_gray.cols > roi_gray.cols || tmpl_gray.rows > roi_gray.rows)

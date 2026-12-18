@@ -2,6 +2,7 @@
 #define FRAME_METER_H
 
 #include "scanner_api.h"
+#include "char_names.h"
 #include <opencv2/core.hpp>
 #include <map>
 #include <string>
@@ -59,8 +60,8 @@ namespace st6
         // テンプレートパックパス (num/ テンプレート用)
         std::string template_pack_path_;
 
-        // 数字テンプレートキャッシュ (ラベル -> グレースケール画像)
-        std::map<std::string, cv::Mat> digit_templates_;
+        // 数字テンプレートキャッシュ (ラベル -> テンプレートエントリ)
+        std::map<std::string, TemplateEntry> digit_templates_;
         bool templates_initialized_;
 
         // ラッチ用バッファ
