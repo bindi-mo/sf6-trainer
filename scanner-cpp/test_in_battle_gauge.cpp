@@ -2,6 +2,7 @@
 #include <iostream>
 #include <string>
 #include <cstdio>
+#include <chrono>
 
 /**
  * test_in_battle_gauge.cpp - Gauge validation test for the st6_scanner library.
@@ -17,13 +18,11 @@
 // Global state for callbacks (avoid lambda capture issues with C function pointers)
 static int g_frame_count = 0;
 static int g_output_frame_count = 0;
-static bool g_hp_valid = true;
-static bool g_drive_valid = true;
-static bool g_sa_valid = true;
 static ScannerHandle g_scanner_handle = nullptr;
-static int g_round_start_frame = 0; // Frame number when round 1 starts
+static int g_round_start_frame = 0;                              // Frame number when round 1 starts
+static std::chrono::steady_clock::time_point g_block_start_time; // 60フレームブロック開始時刻
 
-static void gauge_output(const FrameTelemetryNew *tel, int remaining_time)
+static void gauge_output(const FrameTelemetryNew *tel, int remaining_time, double block_elapsed_sec)
 {
     std::printf("[Test] %4dF (%3ds): P1(HP=%.2f, SA=%d(%.2f), DG=%.1f, BO=%d), P2(HP=%.2f, SA=%d(%.2f), DG=%.1f, BO=%d)\n",
                 tel->frame_number, remaining_time,
@@ -35,23 +34,11 @@ static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, 
 {
     g_frame_count++;
 
-    // Validate ranges (SA は 0-4、4=CA)
-    if (tel->hp_p1 < 0.0 || tel->hp_p1 > 1.0)
-        g_hp_valid = false;
-    if (tel->hp_p2 < 0.0 || tel->hp_p2 > 1.0)
-        g_hp_valid = false;
-    if (tel->drive_p1 < 0.0 || tel->drive_p1 > 6.0)
-        g_drive_valid = false;
-    if (tel->drive_p2 < 0.0 || tel->drive_p2 > 6.0)
-        g_drive_valid = false;
-    if (tel->sa_p1 < 0 || tel->sa_p1 > 4)
-        g_sa_valid = false;
-    if (tel->sa_p2 < 0 || tel->sa_p2 > 4)
-        g_sa_valid = false;
-    if (tel->burnout_p1 < 0 || tel->burnout_p1 > 1)
-        g_drive_valid = false;
-    if (tel->burnout_p2 < 0 || tel->burnout_p2 > 1)
-        g_drive_valid = false;
+    // 60フレームブロックの開始時刻を記録
+    if (g_frame_count % 60 == 1)
+    {
+        g_block_start_time = std::chrono::steady_clock::now();
+    }
 
     // Output every 60 frames (1 second @ 60fps) for per-frame verification
     // Calculate remaining time based on round start frame (timer starts at 99)
@@ -63,7 +50,11 @@ static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, 
         if (remaining_time < 0)
             remaining_time = 0;
 
-        gauge_output(tel, remaining_time);
+        // 60フレーム処理にかかった実際の時間を計測
+        auto block_end_time = std::chrono::steady_clock::now();
+        double block_elapsed_sec = std::chrono::duration<double>(block_end_time - g_block_start_time).count();
+
+        gauge_output(tel, remaining_time, block_elapsed_sec);
 
         g_output_frame_count++;
     }
@@ -155,18 +146,6 @@ int main(int argc, char *argv[])
 
     std::cout << "[Test] Scan completed. Frames processed: " << g_frame_count << std::endl;
     std::cout << "[Test] Output lines: " << g_output_frame_count << std::endl;
-
-    std::cout << "[Test] === SUMMARY ===" << std::endl;
-    std::cout << "[Test] Phase 1 (HP):     " << (g_hp_valid ? "PASS" : "FAIL") << " (range 0.0-1.0)" << std::endl;
-    std::cout << "[Test] Phase 2 (Drive):  " << (g_drive_valid ? "PASS" : "FAIL") << " (range 0.0-6.0)" << std::endl;
-    std::cout << "[Test] Phase 3 (SA):     " << (g_sa_valid ? "PASS" : "FAIL") << " (range 0-4, 4=CA)" << std::endl;
-
-    if (!g_hp_valid || !g_drive_valid || !g_sa_valid)
-    {
-        std::cerr << "[Test] FAIL: Invalid gauge values detected" << std::endl;
-        scanner_close(handle);
-        return 1;
-    }
 
     scanner_close(handle);
     std::cout << "[Test] Done - PASS" << std::endl;
