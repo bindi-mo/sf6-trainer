@@ -659,6 +659,8 @@ struct ScannerImpl
             {
                 best_conf = max_val;
                 best_name = tmpl.name;
+                if (best_conf >= 0.85)
+                    break;
             }
         }
 
@@ -1587,24 +1589,15 @@ extern "C"
             impl->hp_gauge_detector->detect(norm_result.normalized_frame,
                                             impl->top_y,
                                             hp_p1, hp_p2);
+            tel->hp_p1 = hp_p1.value;
+            tel->hp_p2 = hp_p2.value;
 
             // Detect Drive gauge
             DriveGaugeReading dg_p1, dg_p2;
             impl->drive_gauge_detector->detect(norm_result.normalized_frame,
+                                               impl->current_frame,
                                                impl->top_y,
                                                dg_p1, dg_p2);
-
-            // Detect SA gauge
-            SaGaugeReading sa_p1, sa_p2;
-            impl->sa_gauge_detector->detect(norm_result.normalized_frame,
-                                            impl->bottom_y,
-                                            sa_p1, sa_p2);
-
-            // HP gauge values (0.0-1.0)
-            tel->hp_p1 = hp_p1.value;
-            tel->hp_p2 = hp_p2.value;
-
-            // Drive gauge values (0.0-6.0)
             tel->drive_p1 = dg_p1.total_value;
             tel->drive_p2 = dg_p2.total_value;
             tel->burnout_p1 = dg_p1.burnout ? 1 : 0;
@@ -1612,13 +1605,11 @@ extern "C"
             tel->drive_low_p1 = dg_p1.drive_low ? 1 : 0;
             tel->drive_low_p2 = dg_p2.drive_low ? 1 : 0;
 
-            // Remaining time (seconds): timer starts at 99 at fight.png detection
-            int elapsed_frames = impl->current_frame - impl->round_start_frame;
-            int elapsed_seconds = elapsed_frames / 60;
-            int remaining_time = 99 - elapsed_seconds;
-            if (remaining_time < 0)
-                remaining_time = 0;
-            tel->remaining_time_sec = remaining_time;
+            // Detect SA gauge
+            SaGaugeReading sa_p1, sa_p2;
+            impl->sa_gauge_detector->detect(norm_result.normalized_frame,
+                                            impl->bottom_y,
+                                            sa_p1, sa_p2);
 
             // SA gauge values (0-4, 4=CA)
             tel->sa_p1 = sa_p1.level;
@@ -1635,6 +1626,14 @@ extern "C"
             // SA gauge bar fill ratio (0.0-1.0)
             tel->sa_bar_p1 = sa_p1.value;
             tel->sa_bar_p2 = sa_p2.value;
+
+            // Remaining time (seconds): timer starts at 99 at fight.png detection
+            int elapsed_frames = impl->current_frame - impl->round_start_frame;
+            int elapsed_seconds = elapsed_frames / 60;
+            int remaining_time = 99 - elapsed_seconds;
+            if (remaining_time < 0)
+                remaining_time = 0;
+            tel->remaining_time_sec = remaining_time;
         }
         else
         {

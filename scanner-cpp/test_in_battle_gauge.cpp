@@ -24,10 +24,11 @@ static std::chrono::steady_clock::time_point g_block_start_time; // 60フレー�
 
 static void gauge_output(const FrameTelemetryNew *tel, int remaining_time, double block_elapsed_sec)
 {
-    std::printf("[Test] %4dF (%3ds): P1(HP=%.2f, SA=%d(%.2f), DG=%.1f, BO=%d), P2(HP=%.2f, SA=%d(%.2f), DG=%.1f, BO=%d)\n",
+    std::printf("[Test] %4dF (%3ds): P1(HP=%.2f, SA=%d(%.2f), DG=%.2f(%d), P2(HP=%.2f, SA=%d(%.2f), DG=%.2f(%d))\n",
                 tel->frame_number, remaining_time,
                 tel->hp_p1, tel->sa_p1, tel->sa_bar_p1, tel->drive_p1, tel->burnout_p1,
-                tel->hp_p2, tel->sa_p2, tel->sa_bar_p2, tel->drive_p2, tel->burnout_p2);
+                tel->hp_p2, tel->sa_p2, tel->sa_bar_p2, tel->drive_p2, tel->burnout_p2,
+                block_elapsed_sec);
 }
 
 static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, const MoveEventNew *mov, void *ctx)
