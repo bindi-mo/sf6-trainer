@@ -27,7 +27,7 @@ public:
 
     int match_x_p1() const { return match_x_p1_; }
     int match_x_p2() const { return match_x_p2_; }
-    const std::vector<CharNameTemplate> &templates() const { return char_templates_; }
+    const std::vector<TemplateEntry> &templates() const { return char_templates_; }
     bool loaded() const { return char_templates_loaded_; }
 
 private:
@@ -46,7 +46,7 @@ private:
                    double confidence_threshold,
                    std::string &out_name, double &out_conf, int &out_match_x) const;
 
-    std::vector<CharNameTemplate> char_templates_;
+    std::vector<TemplateEntry> char_templates_;
     bool char_templates_loaded_;
     int match_x_p1_;
     int match_x_p2_;

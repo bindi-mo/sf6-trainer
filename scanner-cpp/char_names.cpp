@@ -44,7 +44,7 @@ void CharNames::load_templates(const std::string &template_pack_path)
             continue;
         }
 
-        CharNameTemplate ctmpl;
+        TemplateEntry ctmpl;
         ctmpl.name = entry.path().stem().string();
         ctmpl.gray_image = tmpl;
         char_templates_.push_back(std::move(ctmpl));

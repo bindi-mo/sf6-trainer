@@ -11,7 +11,4 @@ struct TemplateEntry
     cv::Mat gray_image; // グレースケール画像 (CV_8UC1)
 };
 
-// 後方互換性のためのエイリアス
-using CharNameTemplate = TemplateEntry;
-
 #endif // TEMPLATE_ENTRY_H

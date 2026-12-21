@@ -133,7 +133,7 @@ struct ScannerImpl
     unique_ptr<CharNames> char_names;
 
     // Round logo templates (Phase 5)
-    vector<CharNameTemplate> round_logo_templates;
+    vector<TemplateEntry> round_logo_templates;
     bool round_logo_templates_loaded;
 
     // Round detection state machine (New callback-based API)
@@ -427,7 +427,7 @@ struct ScannerImpl
                                   << " type=" << tmpl.type() << std::endl;
                         continue;
                     }
-                    CharNameTemplate ctmpl;
+                    TemplateEntry ctmpl;
                     ctmpl.name = stem;
                     ctmpl.gray_image = tmpl;
                     round_logo_templates.push_back(move(ctmpl));
