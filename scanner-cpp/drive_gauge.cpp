@@ -309,11 +309,14 @@ namespace st6
           burnout_effect_frames_left_(0)
     {
         (void)get_extra_state(this);
-        debug_frame_start_ = 1200;
-        debug_frame_range_ = 200;
+
+#ifdef SCANNER_DEBUG
+        debug_frame_start_ = 0;
+        debug_frame_range_ = 0;
+#endif
     }
 
-    GaugeAnalysisResult DriveGaugeDetectorImpl::analyzeGauge(const cv::Mat &roi_bgr, bool debug, int current_frame)
+    GaugeAnalysisResult DriveGaugeDetectorImpl::analyzeGauge(const cv::Mat &roi_bgr, int current_frame)
     {
         if (roi_bgr.empty())
         {
@@ -334,7 +337,9 @@ namespace st6
         cv::cvtColor(working_bgr, gray, cv::COLOR_BGR2GRAY);
         cv::GaussianBlur(gray, gray, cv::Size(3, 3), 0);
 
-        cv::Mat debug_img = debug ? working_bgr.clone() : cv::Mat();
+#ifdef SCANNER_DEBUG
+        cv::Mat debug_img = working_bgr.clone();
+#endif
 
         ImplExtraState &extra = get_extra_state(this);
         const GaugeMaskSet &masks = extra.masks;
@@ -429,16 +434,15 @@ namespace st6
         }
 
         // border_lost が true の間はバーンアウトモードを維持・再突入する
-        // バーンアウト前の移行期間（border_vis < 0.10）では再突入しない
         if (border_lost && !last_valid_burnout_ && border_vis >= 0.10)
         {
             last_valid_burnout_ = true;
         }
 
-        // P1 デバッグログ
-        if (debug && !debug_img.empty() && is_1p_)
+#ifdef SCANNER_DEBUG
+        if (is_1p_)
         {
-            bool in_range = (debug_frame_start_ == 0 && debug_frame_range_ == 0) ||
+            bool in_range = (debug_frame_start_ > 0 && debug_frame_range_ > 0) &&
                             (current_frame >= debug_frame_start_ && current_frame <= (debug_frame_start_ + debug_frame_range_));
             if (in_range)
             {
@@ -455,14 +459,10 @@ namespace st6
                           << std::endl;
             }
         }
+#endif
 
         // バーンアウト中の1本ゲージ検出モード（1本連続バー）
-        // 1373F〜1801F: 一本のバーンアウトゲージ
-        // 1802F〜2084F: スタン期間（1本ゲージとして読み取り）
-        // border_vis が極めて小さい（0.05未満）かつゲージ未検出の場合は、
-        // バーンアウト前の移行期間として1本ゲージブロックに入らない
-        if ((last_valid_burnout_ || burnout_effect_frames_left_ > 0) &&
-            !(border_vis < 0.05 && !empty_detection.detected))
+        if ((last_valid_burnout_ || burnout_effect_frames_left_ > 0))
         {
             // バーンアウトエフェクト期間中のカウントダウン
             if (burnout_effect_frames_left_ > 0)
@@ -497,7 +497,8 @@ namespace st6
                 extra.gauge_history.clear();
                 extra.gauge_history.push_back(recovery_total);
 
-                if (debug && !debug_img.empty() && is_1p_)
+#ifdef SCANNER_DEBUG
+                if (is_1p_)
                 {
                     cv::putText(debug_img, "BO_RECOVERY:" + std::to_string(static_cast<int>(recovery_total * 100)),
                                 cv::Point(6, gray.rows / 2), cv::FONT_HERSHEY_SIMPLEX, 0.4,
@@ -512,17 +513,32 @@ namespace st6
                     cv::drawContours(debug_img, std::vector<std::vector<cv::Point>>{parallelogram_points}, 0,
                                      cv::Scalar(0, 255, 255), 2, cv::LINE_AA);
                 }
-                return {recovery_total, ratios, false, false, burnout_effect_frames_left_, debug_img};
+
+                // デバッグ ROI 画像の保存 (ブロック境界線入り)
+                if (save_debug_roi_)
+                {
+                    if (is_1p_)
+                    {
+                        std::string p = is_1p_ ? "p1" : "p2";
+                        std::string path = "C:\\Users\\aquab\\AppData\\Local\\Temp\\st6-trainer\\dg_" + p + "_f" +
+                                           std::to_string(current_frame) + ".png";
+                        cv::imwrite(path, debug_img);
+                    }
+                }
+#endif
+                return {recovery_total, ratios, last_valid_burnout_, false, burnout_effect_frames_left_};
             }
         }
 
         if (!masks.valid || masks.size != gray.size())
         {
-            if (debug && !debug_img.empty() && !is_1p_)
+#ifdef SCANNER_DEBUG
+            if (!is_1p_)
             {
                 cv::flip(debug_img, debug_img, 1);
             }
-            return {last_valid_gauge_, last_valid_ratios_, last_valid_burnout_, true, 0, debug_img};
+#endif
+            return {last_valid_gauge_, last_valid_ratios_, last_valid_burnout_, true, 0};
         }
 
         // 6本ゲージ読み取り：各ブロックの枠線内の明るさを計算
@@ -577,7 +593,8 @@ namespace st6
         last_valid_ratios_ = ratios;
         last_valid_burnout_ = is_burnout;
 
-        if (debug && !debug_img.empty() && is_1p_)
+#ifdef SCANNER_DEBUG
+        if (is_1p_)
         {
             cv::Mat overlay = cv::Mat::zeros(debug_img.size(), CV_8UC3);
             cv::Mat border_bgr, inner_bgr;
@@ -627,10 +644,8 @@ namespace st6
                 }
             }
         }
-
-        // バーンアウトトリガー：burnout_window.update で管理
-
-        return {last_valid_gauge_, last_valid_ratios_, last_valid_burnout_, false, burnout_effect_frames_left_, debug_img};
+#endif
+        return {last_valid_gauge_, last_valid_ratios_, last_valid_burnout_, false, burnout_effect_frames_left_};
     }
 
     void DriveGaugeDetectorImpl::resetCache(double initial_gauge)
@@ -742,8 +757,16 @@ namespace st6
         cv::Mat p1_roi = normalized_frame(cv::Rect(p1_x, drive_y, drive_w, drive_h));
         cv::Mat p2_roi = normalized_frame(cv::Rect(p2_x, drive_y, drive_w, drive_h));
 
-        GaugeAnalysisResult p1_result = p1_detector_->analyzeGauge(p1_roi, true, current_frame);
-        GaugeAnalysisResult p2_result = p2_detector_->analyzeGauge(p2_roi, true, current_frame);
+#ifdef SCANNER_DEBUG
+        if (save_debug_roi_)
+        {
+            p1_detector_->save_debug_roi_ = true;
+            p2_detector_->save_debug_roi_ = true;
+        }
+#endif
+
+        GaugeAnalysisResult p1_result = p1_detector_->analyzeGauge(p1_roi, current_frame);
+        GaugeAnalysisResult p2_result = p2_detector_->analyzeGauge(p2_roi, current_frame);
 
         for (int i = 0; i < NUM_DRIVE_BLOCKS; ++i)
         {
@@ -781,25 +804,6 @@ namespace st6
 
         out_p1.drive_low = (out_p1.filled_blocks <= config_.low_drive_threshold_blocks);
         out_p2.drive_low = (out_p2.filled_blocks <= config_.low_drive_threshold_blocks);
-
-        // デバッグ ROI 画像の保存 (ブロック境界線入り)
-        if (save_debug_roi_)
-        {
-            if (!p1_result.debug_img.empty())
-            {
-                std::string path = "C:\\Users\\aquab\\AppData\\Local\\Temp\\st6-trainer\\dg_debug_p1_f" +
-                                   std::to_string(current_frame) + ".png";
-                cv::imwrite(path, p1_result.debug_img);
-                last_debug_p1_ = p1_result.debug_img.clone();
-            }
-            if (!p2_result.debug_img.empty())
-            {
-                std::string path = "C:\\Users\\aquab\\AppData\\Local\\Temp\\st6-trainer\\dg_debug_p2_f" +
-                                   std::to_string(current_frame) + ".png";
-                cv::imwrite(path, p2_result.debug_img);
-                last_debug_p2_ = p2_result.debug_img.clone();
-            }
-        }
     }
 
 } // namespace st6

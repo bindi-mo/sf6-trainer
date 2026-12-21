@@ -891,7 +891,7 @@ extern "C"
         out_dir = temp_dir + "\\st6-trainer";
         namespace fs = std::filesystem;
         fs::create_directories(out_dir);
-        cout << "[Debug] Saved ROI images to " << out_dir << endl;
+        cout << "[Scanner] Saved ROI images to " << out_dir << endl;
     }
 
     // Helper: save a single ROI image with bounds check

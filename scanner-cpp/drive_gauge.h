@@ -104,7 +104,6 @@ struct GaugeAnalysisResult {
     bool is_burnout;
     bool is_occluded;
     int burnout_frames_remaining; // バーンアウトエフェクト残りフレーム数 (0=通常状態)
-    cv::Mat debug_img;
 };
 
 // New algorithm implementation - color-independent luminance-based detection
@@ -118,9 +117,11 @@ private:
     int burnout_effect_frames_left_;
     static constexpr int BURNOUT_EFFECT_DURATION = 34;
 
-    // デバッグログ出力フレーム範囲（デフォルト: 1200-1400F で P1 バーンアウト調査）
+#ifdef SCANNER_DEBUG
+    // デバッグログ出力フレーム範囲
     int debug_frame_start_ = 0;
     int debug_frame_range_ = 0;
+#endif
 
     // デッドバンドとスムージング
     double gauge_deadband_ = 0.01;
@@ -134,7 +135,7 @@ private:
 
 public:
     DriveGaugeDetectorImpl(bool is_1p = true, int num_blocks = 6);
-    GaugeAnalysisResult analyzeGauge(const cv::Mat& roi_bgr, bool debug = false, int current_frame = 0);
+    GaugeAnalysisResult analyzeGauge(const cv::Mat& roi_bgr, int current_frame = 0);
     void resetCache(double initial_gauge = 6.0);
 
     // デバッグフレーム範囲の設定
@@ -142,6 +143,9 @@ public:
 
     // デッドバンドとスムージングの設定
     void set_smoothing_params(double deadband, int window);
+
+    // デバッグ ROI 画像保存フラグ
+    bool save_debug_roi_ = false;
 };
 
 // ドライブゲージ検出器 (マスクベース、6ブロック)
@@ -188,10 +192,6 @@ private:
 
     // デバッグ ROI 画像保存フラグ
     bool save_debug_roi_ = false;
-
-    // 最後に生成されたデバッグ画像 (保存用)
-    cv::Mat last_debug_p1_;
-    cv::Mat last_debug_p2_;
 };
 
 } // namespace st6
