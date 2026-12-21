@@ -89,6 +89,12 @@ namespace st6
 
         // テンプレートマッチング閾値 (色ベース検出の閾値として使用)
         double burnout_template_threshold = 0.30;
+
+        // デッドバンド (ゲージ値の変化がこれ未満なら前回値を維持)
+        double gauge_deadband = 0.01;
+
+        // 時間平滑化ウィンドウ (フレーム数)
+        int smoothing_window = 1;
     };
 
 // Internal structure for the new algorithm's analysis result
@@ -97,6 +103,7 @@ struct GaugeAnalysisResult {
     std::vector<double> block_ratios;
     bool is_burnout;
     bool is_occluded;
+    int burnout_frames_remaining; // バーンアウトエフェクト残りフレーム数 (0=通常状態)
     cv::Mat debug_img;
 };
 
@@ -109,15 +116,32 @@ private:
     std::vector<double> last_valid_ratios_;
     bool last_valid_burnout_;
     int burnout_effect_frames_left_;
-    static constexpr int BURNOUT_EFFECT_DURATION = 70;
+    static constexpr int BURNOUT_EFFECT_DURATION = 34;
+
+    // デバッグログ出力フレーム範囲（デフォルト: 1200-1400F で P1 バーンアウト調査）
+    int debug_frame_start_ = 0;
+    int debug_frame_range_ = 0;
+
+    // デッドバンドとスムージング
+    double gauge_deadband_ = 0.01;
+    int smoothing_window_ = 1;
+
+    // スタン状態フラグ（バーンアウト回復中のスタン）
+    bool stun_state_ = false;
 
     // Percentile calculation helper
     float computePercentile(const cv::Mat& single_channel_float, double percentile) const;
 
 public:
     DriveGaugeDetectorImpl(bool is_1p = true, int num_blocks = 6);
-    GaugeAnalysisResult analyzeGauge(const cv::Mat& roi_bgr, bool debug = false);
+    GaugeAnalysisResult analyzeGauge(const cv::Mat& roi_bgr, bool debug = false, int current_frame = 0);
     void resetCache(double initial_gauge = 6.0);
+
+    // デバッグフレーム範囲の設定
+    void set_debug_frame_range(int min_frame, int max_frame);
+
+    // デッドバンドとスムージングの設定
+    void set_smoothing_params(double deadband, int window);
 };
 
 // ドライブゲージ検出器 (マスクベース、6ブロック)
@@ -133,12 +157,16 @@ public:
     // 正規化フレームからドライブゲージを検出 (P1/P2 同時)
     // top_y: キャリブレーション由来の upper_timer Y 座標
     void detect(const cv::Mat &normalized_frame,
+                int currnet_frame,
                 int top_y,
                 DriveGaugeReading &out_p1,
                 DriveGaugeReading &out_p2);
 
     // 設定を適用
     void set_config(const DriveGaugeConfig &cfg);
+
+    // デバッグ ROI 画像の保存を有効/無効にする
+    void set_save_debug_roi(bool enable);
 
     // 設定を取得 (外部からの上書き用)
     DriveGaugeConfig &config() { return config_; }
@@ -157,6 +185,13 @@ private:
     std::unique_ptr<DriveGaugeDetectorImpl> p2_detector_;
 
     DriveGaugeConfig config_;
+
+    // デバッグ ROI 画像保存フラグ
+    bool save_debug_roi_ = false;
+
+    // 最後に生成されたデバッグ画像 (保存用)
+    cv::Mat last_debug_p1_;
+    cv::Mat last_debug_p2_;
 };
 
 } // namespace st6
