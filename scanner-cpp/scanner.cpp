@@ -1890,7 +1890,7 @@ extern "C"
             int max_frame = impl->total_frames;
             if (impl->config.max_frames > 0)
             {
-                max_frame = std::min(start_frame + impl->config.max_frames, impl->total_frames);
+                max_frame = std::min(impl->config.max_frames, impl->total_frames);
             }
             cout << "[Scanner] scanner_scan starting from frame " << start_frame << " to " << max_frame << " of " << impl->total_frames << endl;
             for (int frame_idx = start_frame; frame_idx < max_frame; frame_idx++)
