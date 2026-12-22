@@ -7,9 +7,10 @@
 /**
  * test_in_battle_gauge.cpp - Gauge validation test for the st6_scanner library.
  *
- * Purpose: Validates gauge values (HP, Drive, SA) during Round 1 only.
- * Outputs gauge state every 180 frames (3 seconds @ 60fps) in a human-readable
- * format. Stops scanning when Round 1 ends.
+ * Purpose: Validates gauge values (HP, Drive, SA) during a full video scan.
+ * Outputs gauge state every 60 frames (1 second @ 60fps) in a human-readable
+ * format. Remaining time comes from the telemetry (tel->remaining_time_sec).
+ * block_elapsed_sec is the wall-clock processing time of each 60-frame block.
  *
  * Usage (from scanner-cpp/ directory):
  *   .\build\Release\test_in_battle_gauge.exe <template_pack_path> <video_path>
@@ -17,15 +18,16 @@
 
 // Global state for callbacks (avoid lambda capture issues with C function pointers)
 static int g_frame_count = 0;
+static int g_total_frame_count = 0;
 static int g_output_frame_count = 0;
 static ScannerHandle g_scanner_handle = nullptr;
-static int g_round_start_frame = 0;                              // Frame number when round 1 starts
-static std::chrono::steady_clock::time_point g_block_start_time; // 60フレームブロック開始時刻
+static int g_round_start_frame = 0;                              // Frame number when the current round starts
+static std::chrono::steady_clock::time_point g_block_start_time; // Start time of the current 60-frame block
 
-static void gauge_output(const FrameTelemetryNew *tel, int remaining_time, double block_elapsed_sec)
+static void gauge_output(const FrameTelemetryNew *tel, double block_elapsed_sec)
 {
-    std::printf("[Test] %4dF (%3ds): P1(HP=%.2f, SA=%d(%.2f), DG=%.2f(%d), P2(HP=%.2f, SA=%d(%.2f), DG=%.2f(%d))\n",
-                tel->frame_number, remaining_time,
+    std::printf("[Test] %5dF %2ds: P1[HP=%.2f, SA=%d(%.2f), DG=%.2f(%d)] P2[HP=%.2f, SA=%d(%.2f), DG=%.2f(%d)] %.3fs\n",
+                tel->frame_number, tel->remaining_time_sec,
                 tel->hp_p1, tel->sa_p1, tel->sa_bar_p1, tel->drive_p1, tel->burnout_p1,
                 tel->hp_p2, tel->sa_p2, tel->sa_bar_p2, tel->drive_p2, tel->burnout_p2,
                 block_elapsed_sec);
@@ -34,28 +36,20 @@ static void gauge_output(const FrameTelemetryNew *tel, int remaining_time, doubl
 static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, const MoveEventNew *mov, void *ctx)
 {
     g_frame_count++;
+    g_total_frame_count++;
 
-    // 60フレームブロックの開始時刻を記録
     if (g_frame_count % 60 == 1)
     {
         g_block_start_time = std::chrono::steady_clock::now();
     }
 
-    // Output every 60 frames (1 second @ 60fps) for per-frame verification
-    // Calculate remaining time based on round start frame (timer starts at 99)
+    // Output every 60 frames (1 second @ 60fps) for per-frame verification.
     if (g_frame_count % 60 == 0)
     {
-        int elapsed_frames = tel->frame_number - g_round_start_frame;
-        int elapsed_seconds = elapsed_frames / 60;
-        int remaining_time = 99 - elapsed_seconds;
-        if (remaining_time < 0)
-            remaining_time = 0;
-
-        // 60フレーム処理にかかった実際の時間を計測
         auto block_end_time = std::chrono::steady_clock::now();
         double block_elapsed_sec = std::chrono::duration<double>(block_end_time - g_block_start_time).count();
 
-        gauge_output(tel, remaining_time, block_elapsed_sec);
+        gauge_output(tel, block_elapsed_sec);
 
         g_output_frame_count++;
     }
@@ -64,6 +58,11 @@ static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, 
 static void on_round_start_cb(int round_index, const CalibrationResult *calib, void *ctx)
 {
     g_frame_count = 0;
+    if (!calib)
+    {
+        std::cerr << "[Test] Error: on_round_start received null calibration" << std::endl;
+        return;
+    }
     g_round_start_frame = calib->round_start_frame;
     std::cout << "[Test] Round " << round_index << " started: "
               << g_round_start_frame << " frame" << std::endl;
@@ -71,12 +70,26 @@ static void on_round_start_cb(int round_index, const CalibrationResult *calib, v
 
 static void on_round_end_cb(int round_index, const RoundResult *result, void *ctx)
 {
-    std::cout << "[Test] Round " << round_index << " ended: winner=P" << result->winner << std::endl;
+    int elapsed_frames = result->round_end_frame - g_round_start_frame;
+    if (elapsed_frames < 0)
+        elapsed_frames = 0;
+    int remaining_time = 99 - elapsed_frames / 60;
+    if (remaining_time < 0)
+        remaining_time = 0;
+
+    std::cout << "[Test] Round " << round_index << " ended at " << result->round_end_frame << "F"
+              << " (" << remaining_time << "s remaining, elapsed=" << static_cast<double>(elapsed_frames) / 60.0 << "s)"
+              << ": winner=P" << result->winner
+              << " reason=" << result->end_reason
+              << " HP=(" << result->final_hp_p1 << "," << result->final_hp_p2 << ")"
+              << " duration=" << result->round_duration_frames << "F" << std::endl;
 }
 
 static void on_match_end_cb(const MatchResult *result, void *ctx)
 {
-    std::cout << "[Test] Match ended" << std::endl;
+    std::cout << "[Test] Match ended: rounds=" << result->total_rounds
+              << " score=" << result->p1_wins << "-" << result->p2_wins
+              << " winner=P" << result->match_winner << std::endl;
 }
 
 static void on_error_cb(const char *msg, void *ctx)
@@ -115,7 +128,7 @@ int main(int argc, char *argv[])
     config.on_calib_failure = CALIB_ASK;
     config.frame_stride = 1;
     config.hud_redetect_interval = 60;
-    config.max_frames = 1200; // Increase to allow round to complete
+    config.max_frames = 0;     // Scan the full video (0 = all frames)
     config.debug_save_roi = 0; // Enable gauge ROI image saving for debugging
 
     ScannerHandle handle = scanner_open(video_path, &config);
@@ -145,7 +158,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    std::cout << "[Test] Scan completed. Frames processed: " << g_frame_count << std::endl;
+    std::cout << "[Test] Scan completed. Frames processed: " << g_total_frame_count << std::endl;
     std::cout << "[Test] Output lines: " << g_output_frame_count << std::endl;
 
     scanner_close(handle);
