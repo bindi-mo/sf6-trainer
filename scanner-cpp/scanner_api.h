@@ -82,6 +82,9 @@ extern "C"
 
         // Frame meter detection flag
         int frame_meter_detected;
+
+        // 1 on the first battle frame of a round, 0 otherwise
+        int hp_reset;
     } FrameTelemetryNew;
 
     // Input event (every frame, battle only)
@@ -166,6 +169,10 @@ extern "C"
 
     // Callback type definitions
     typedef void (*ScannerOnFrame)(const FrameTelemetryNew* tel, const InputEventNew* inp, const MoveEventNew* mov, void* ctx);
+    // calib is ALWAYS non-null. On round 1 it contains the calibration result
+    // (character names, control types, etc.). On round 2+ the character/control
+    // fields are carried over from round 1 and round_start_frame is updated for
+    // the new round.
     typedef void (*ScannerOnRoundStart)(int round_index, const CalibrationResult* calib, void* ctx);
     typedef void (*ScannerOnRoundEnd)(int round_index, const RoundResult* result, void* ctx);
     typedef void (*ScannerOnMatchEnd)(const MatchResult* result, void* ctx);

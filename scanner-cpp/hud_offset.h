@@ -24,6 +24,14 @@ namespace hud_offset
     constexpr int SA_GAUGE_Y = 24;          // SAゲージ Yオフセット（数字「0」から +24 が SA ゲージ左上）
     constexpr int SA_GAUGE_FULL_Y = 17;     // SAゲージ FULL Yオフセット（数字「0」から +24 が SA ゲージ左上）
     constexpr int FRAME_METER_Y = 799;      // フレームメーター Y座標 (絶対座標)
+    constexpr int ROUND_KNOCK_OUT_X = 620;
+    constexpr int ROUND_KNOCK_OUT_Y = 345;
+    constexpr int ROUND_TIME_OVER_X = 489;
+    constexpr int ROUND_TIME_OVER_Y = 427;
+    // "WIN" / "WINS" overlay shown at match end (wins.png template top-left
+    // origin; margin 50 => search x 700..800 covers both centered layouts)
+    constexpr int ROUND_WINS_X = 750;
+    constexpr int ROUND_WINS_Y = 800;
 }
 
 #endif // HUD_OFFSET_H

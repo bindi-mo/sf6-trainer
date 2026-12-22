@@ -51,6 +51,15 @@
         "en",
         "ja"
     ],
+    "round_flow": {
+        "min_round_frames": 300,
+        "min_post_round_frames": 60,
+        "min_fight_frames": 120,
+        "fight_intro_frames": 84,
+        "logo_confirm_frames": 2,
+        "wins_needed": 2,
+        "match_end_fallback_frames": 600
+    },
     "template_pack_version": "sf6-ui-2026.11",
     "config_version": "cfg-1.0"
 }

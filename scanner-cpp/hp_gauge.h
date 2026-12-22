@@ -14,6 +14,7 @@ namespace st6
         double value;      // 0.0-1.0 (HP残量)
         double confidence; // 検出信頼度 (0.0-1.0)
         bool occluded;     // 遮蔽判定
+        bool gauge_present = false; // プレイヤーのHPゲージ枠が画面に表示されているか
     };
 
     // HPゲージ設定

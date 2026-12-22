@@ -27,6 +27,7 @@ set(OpenCV_INSTALL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/opencv-build/install")
 # Creating a DLL
 add_library(st6_scanner SHARED
     scanner.cpp
+    round_flow.cpp
     calibration.cpp
     char_names.cpp
     raster_normalizer.cpp
@@ -46,6 +47,15 @@ target_link_libraries(test_calibration PRIVATE st6_scanner)
 
 add_executable(test_in_battle_gauge test_in_battle_gauge.cpp)
 target_link_libraries(test_in_battle_gauge PRIVATE st6_scanner)
+
+add_executable(test_round_flow test_round_flow.cpp round_flow.cpp)
+target_include_directories(test_round_flow PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+if(WIN32)
+    target_compile_options(test_round_flow PRIVATE /utf-8)
+endif()
+
+add_executable(test_match_flow test_match_flow.cpp)
+target_link_libraries(test_match_flow PRIVATE st6_scanner)
 
 # Configuring Include Directories
 target_include_directories(st6_scanner PRIVATE

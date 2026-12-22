@@ -69,8 +69,36 @@ pub struct ScannerConfig {
     pub template_thresholds: TemplateThresholds,
     pub input: InputConfig,
     pub attack_property_locale: Vec<String>,
+    #[serde(default)]
+    pub round_flow: RoundFlowConfig,
     pub template_pack_version: String,
     pub config_version: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct RoundFlowConfig {
+    pub min_round_frames: u32,
+    pub min_post_round_frames: u32,
+    pub min_fight_frames: u32,
+    pub fight_intro_frames: u32,
+    pub logo_confirm_frames: u32,
+    pub wins_needed: u32,
+    pub match_end_fallback_frames: u32,
+}
+
+impl Default for RoundFlowConfig {
+    fn default() -> Self {
+        Self {
+            min_round_frames: 300,
+            min_post_round_frames: 60,
+            min_fight_frames: 120,
+            fight_intro_frames: 84,
+            logo_confirm_frames: 2,
+            wins_needed: 2,
+            match_end_fallback_frames: 600,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -352,6 +380,7 @@ mod tests {
                 output_order: vec!["directions".into(), "buttons".into()],
             },
             attack_property_locale: vec!["en".into(), "ja".into()],
+            round_flow: RoundFlowConfig::default(),
             template_pack_version: "sf6-ui-2026.11".to_string(),
             config_version: "cfg-1.0".to_string(),
         };
@@ -359,6 +388,8 @@ mod tests {
         let parsed: ScannerConfig = serde_json::from_str(&json).expect("deserialize");
         assert_eq!(parsed.canonical_raster, [1920, 1080]);
         assert_eq!(parsed.rows_visible, 19);
+        assert_eq!(parsed.round_flow.min_round_frames, 300);
+        assert_eq!(parsed.round_flow.wins_needed, 2);
     }
 
     // Phase 8: AppConfig default LLM fields

@@ -67,6 +67,49 @@ namespace st6
             return (den > 1e-5) ? (num / den) : static_cast<double>(peak_x);
         }
 
+        // HPゲージ本体（白い上枠・下枠を持つ帯）が画面に表示されているかを判定する。
+        // KO演出やカメラワークでHUDのHPバーだけが消えるフレームでは、背景や
+        // エフェクトを誤ってゲージとして解釈してしまうため、上下の白枠の
+        // コントラストが無い場合は「検出不能」として前回有効値を保持させる。
+        // 戻り値は上下の白枠コントラストの小さい方（0以上）。
+        float gauge_frame_contrast(const cv::Mat &full_gray)
+        {
+            if (full_gray.empty() || full_gray.rows < 8 || full_gray.cols < 30)
+                return 0.0f;
+
+            const int h = full_gray.rows;
+            const int w = full_gray.cols;
+            const int x0 = w / 6;
+            const int x1 = w - w / 6;
+            if (x1 - x0 < 10)
+                return 0.0f;
+
+            std::vector<float> row_mean(h, 0.0f);
+            for (int y = 0; y < h; ++y)
+            {
+                double sum = 0.0;
+                for (int x = x0; x < x1; ++x)
+                    sum += static_cast<double>(full_gray.at<uchar>(y, x));
+                row_mean[y] = static_cast<float>(sum / static_cast<double>(x1 - x0));
+            }
+
+            const int top_end = std::max(1, h / 6);           // rows 0..h/6-1 (36px -> 0..5)
+            const int bottom_start = h - std::max(1, h / 6);  // rows h-h/6..h-1 (36px -> 30..35)
+            const int mid_begin = h / 4;                      // rows 9..26
+            const int mid_end = h - h / 4;
+            if (mid_end <= mid_begin || bottom_start <= top_end)
+                return 0.0f;
+
+            std::vector<float> interior(row_mean.begin() + mid_begin, row_mean.begin() + mid_end);
+            std::nth_element(interior.begin(), interior.begin() + interior.size() / 2, interior.end());
+            const float baseline = interior[interior.size() / 2];
+
+            float top_peak = *std::max_element(row_mean.begin(), row_mean.begin() + top_end);
+            float bottom_peak = *std::max_element(row_mean.begin() + bottom_start, row_mean.end());
+
+            return std::min(top_peak - baseline, bottom_peak - baseline);
+        }
+
         // 満タンマスター画像から最適な傾き・枠線位置・補正係数を反復探索してキャリブレーションする
         GaugeCalibParams calibrate_from_master(const cv::Mat &master_bgr, bool flip_horizontal)
         {
@@ -253,6 +296,27 @@ namespace st6
         cv::Mat p1_roi = normalized_frame(cv::Rect(p1_x, hp_y + border_pad_y, p1_hp_w, p1_inner_h));
         cv::Mat p2_roi = normalized_frame(cv::Rect(p2_x, hp_y + border_pad_y, p2_hp_w, p2_inner_h));
 
+        // Verify that the HP gauge frame itself is actually displayed. During KO
+        // cinematics the HP bars fade out while the rest of the HUD remains, and
+        // the background/effects can otherwise be misread as gauge values.
+        cv::Mat p1_full_gray, p2_full_gray;
+        cv::cvtColor(normalized_frame(cv::Rect(p1_x, hp_y, p1_hp_w, p1_hp_h)),
+                     p1_full_gray, cv::COLOR_BGR2GRAY);
+        cv::cvtColor(normalized_frame(cv::Rect(p2_x, hp_y, p2_hp_w, p2_hp_h)),
+                     p2_full_gray, cv::COLOR_BGR2GRAY);
+        const float p1_border = gauge_frame_contrast(p1_full_gray);
+        const float p2_border = gauge_frame_contrast(p2_full_gray);
+        // For reading HP values, require a clear gauge border on that player's
+        // bar; otherwise hold the previous valid value.
+        constexpr float kGaugeValueMinContrast = 28.0f;
+        const bool p1_value_valid = p1_border >= kGaugeValueMinContrast;
+        const bool p2_value_valid = p2_border >= kGaugeValueMinContrast;
+        // Looser threshold per player for winner hints (which gauge remains
+        // visible after a KO even in dimmed KO effects).
+        constexpr float kGaugeHintMinContrast = 8.0f;
+        const bool p1_present = p1_border >= kGaugeHintMinContrast;
+        const bool p2_present = p2_border >= kGaugeHintMinContrast;
+
         // 色を使わないグレースケール＋傾き補正（シアリング）エッジ検出ロジック
         // 初期化時にマスター画像から自動探索した斜め傾き(skew_slope)と枠線基準位置(full_start_x, full_end_x)を使用
         auto process_roi = [&](const cv::Mat& roi, const GaugeCalibParams& calib) -> double {
@@ -405,12 +469,12 @@ namespace st6
         };
 
         // P1処理（左から右へ充填、右から左へ減少）
-        double p1_value = process_roi(p1_roi, g_p1_calib);
+        double p1_value = p1_value_valid ? process_roi(p1_roi, g_p1_calib) : -1.0;
 
         // P2処理（右から左へ充填、左から右へ減少） - 左右反転して同じロジックを適用
         cv::Mat p2_roi_flipped;
         cv::flip(p2_roi, p2_roi_flipped, 1);
-        double p2_value = process_roi(p2_roi_flipped, g_p2_calib);
+        double p2_value = p2_value_valid ? process_roi(p2_roi_flipped, g_p2_calib) : -1.0;
 
         // 検出結果を生データとしてそのまま出力（後段のデータ分析で平滑化・補正を行う前提）
         // 検出不能（暗転・遮蔽など）のときのみ前回値をフォールバックとして使用
@@ -435,6 +499,10 @@ namespace st6
         // 遮蔽判定
         out_p1.occluded = (out_p1.confidence < config_.min_confidence);
         out_p2.occluded = (out_p2.confidence < config_.min_confidence);
+
+        // 個別のゲージ表示状態（KO時に残っている側を勝者判定へ渡すため）
+        out_p1.gauge_present = p1_present;
+        out_p2.gauge_present = p2_present;
     }
 
 } // namespace st6

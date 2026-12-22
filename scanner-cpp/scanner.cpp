@@ -1,4 +1,5 @@
 #include "scanner_api.h"
+#include "round_flow.h"
 #include "calibration.h"
 #include "char_names.h"
 #include "raster_normalizer.h"
@@ -60,6 +61,15 @@ struct ScannerConfig
     // Round detection thresholds
     int round_timer_gap_frames = 300; // ラウンド間の最小フレーム間隔
     int round_duration_frames = 5940; // 1ラウンドの想定フレーム数（99秒 @60fps）
+
+    // Round flow controller settings
+    int min_round_frames = 300;
+    int min_post_round_frames = 60;
+    int min_fight_frames = 120;
+    int fight_intro_frames = 84;
+    int logo_confirm_frames = 2;
+    int wins_needed = 2;
+    int match_end_fallback_frames = 600;
 
     // Max frames for scanning (0 = all frames)
     int max_frames = 0;
@@ -136,26 +146,14 @@ struct ScannerImpl
     vector<TemplateEntry> round_logo_templates;
     bool round_logo_templates_loaded;
 
-    // Round detection state machine (New callback-based API)
-    enum class RoundState
-    {
-        WAIT_FIGHT_LOGO,  // fight.png 待機（対戦開始）
-        IN_BATTLE,        // 対戦中 - HP、ドライブ、入力を追跡
-        WAIT_NEXT_OR_END, // ko.png/time_over.png 検出後：round.png/final_round.png(次ラウンド) または wins.png(対戦終了) 待機
-        MATCH_ENDED       // wins.png 検出：解析全終了
-    };
-
-    RoundState current_round_state;
-    bool match_ended; // wins.png 検出で true になり解析を終了
+    // Round flow state machine (see round_flow.h)
+    unique_ptr<RoundFlowController> round_flow;
 
     // キャリブレーション中のログ (完了時にまとめて出力)
     std::vector<std::string> calib_notes;
 
-    double prev_hp_p1;
-    double prev_hp_p2;
     int round_index;
-    bool round_initialized;
-    int last_reset_frame; // 前回のラウンドリセット検出フレーム
+    int last_telemetry_round; // for hp_reset flag on the first frame of a round
 
     // Character name detection state
     bool character_names_detected;
@@ -196,12 +194,9 @@ struct ScannerImpl
                     frame_meter_detector_initialized(false),
                     round_logo_templates_loaded(false),
                     char_names(make_unique<CharNames>()),
-                    current_round_state(RoundState::WAIT_FIGHT_LOGO),
-                    match_ended(false),
-                    prev_hp_p1(1.0), prev_hp_p2(1.0),
+                    round_flow(nullptr),
                     round_index(0),
-                    round_initialized(false),
-                    last_reset_frame(-config.round_timer_gap_frames - 1),
+                    last_telemetry_round(0),
                     character_names_detected(false),
                     detected_char_p1(""),
                     detected_char_p2(""),
@@ -228,26 +223,32 @@ struct ScannerImpl
 
     bool open_video(const char *path, const ScanConfig *cfg)
     {
-        // Try MSMF backend first for hardware decoding (DXVA2/D3D11VA on Windows)
-        cap.open(path, cv::CAP_MSMF);
+        // Use software decoding for deterministic frame output. MSMF hardware
+        // decoding was observed to produce slightly different frames across
+        // processes, which made logo matches around the detection threshold
+        // non-reproducible.
+        std::vector<int> open_params = {
+            cv::CAP_PROP_HW_ACCELERATION,
+            cv::VIDEO_ACCELERATION_NONE};
+        cap.open(cv::String(path), cv::CAP_MSMF, open_params);
         if (!cap.isOpened())
         {
-            // Fallback to default backend (FFmpeg)
             cap.open(path);
             if (!cap.isOpened())
             {
                 last_error = "Failed to open video: " + string(path);
                 return false;
             }
-            else
-            {
-                std::cerr << "[Scanner] Opened with default backend (FFmpeg)" << std::endl;
-            }
         }
+
+        string backend = cap.getBackendName();
+        std::cerr << "[Scanner] Opened with " << backend << " backend" << std::endl;
+
+        double hw = cap.get(cv::CAP_PROP_HW_ACCELERATION);
+        if (hw == cv::VIDEO_ACCELERATION_NONE)
+            std::cout << "[Scanner] Currently running with CPU (software) decoding" << std::endl;
         else
-        {
-            std::cerr << "[Scanner] Opened with MSMF backend (hardware decode via DXVA2/D3D11VA)" << std::endl;
-        }
+            std::cout << "[Scanner] Hardware Decoding Enabled(ID: " << hw << ")" << std::endl;
 
         fps = cap.get(CAP_PROP_FPS);
         if (fps <= 0)
@@ -377,6 +378,15 @@ struct ScannerImpl
         // Round detection config
         extract_int("round_timer_gap_frames", config.round_timer_gap_frames);
         extract_int("round_duration_frames", config.round_duration_frames);
+
+        // Round flow config
+        extract_int("min_round_frames", config.min_round_frames);
+        extract_int("min_post_round_frames", config.min_post_round_frames);
+        extract_int("min_fight_frames", config.min_fight_frames);
+        extract_int("fight_intro_frames", config.fight_intro_frames);
+        extract_int("logo_confirm_frames", config.logo_confirm_frames);
+        extract_int("wins_needed", config.wins_needed);
+        extract_int("match_end_fallback_frames", config.match_end_fallback_frames);
 
         // Max frames for scanning
         extract_int("max_frames", config.max_frames);
@@ -583,18 +593,73 @@ struct ScannerImpl
         return match_single_template(gray_roi, "fight");
     }
 
+    // Fast fight-logo check for round transitions (half-resolution ROI).
+    bool detect_fight_logo_fast(const Mat &frame) const
+    {
+        int w = 0, h = 0;
+        if (!get_template_size("fight", w, h) || w <= 0 || h <= 0)
+            return false;
+
+        const int roi_x = 529;
+        const int roi_y = 370;
+        const int margin = 50;
+        int x_start = std::max(0, roi_x - margin);
+        int y_start = std::max(0, roi_y - margin);
+        int x_end = std::min(frame.cols, roi_x + w + margin);
+        int y_end = std::min(frame.rows, roi_y + h + margin);
+        if (x_start >= x_end || y_start >= y_end)
+            return false;
+
+        Mat roi = frame.rowRange(y_start, y_end).colRange(x_start, x_end);
+        if (roi.empty())
+            return false;
+
+        Mat gray_roi, half_roi;
+        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
+        resize(gray_roi, half_roi, Size(), 0.5, 0.5, INTER_AREA);
+
+        for (const auto &tmpl : round_logo_templates)
+        {
+            if (tmpl.name != "fight")
+                continue;
+            Mat half_tmpl;
+            resize(tmpl.gray_image, half_tmpl, Size(), 0.5, 0.5, INTER_AREA);
+            if (half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
+                return false;
+
+            Mat result;
+            matchTemplate(half_roi, half_tmpl, result, TM_CCOEFF_NORMED);
+            double min_val, max_val;
+            Point min_loc, max_loc;
+            minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+            return max_val > 0.60;
+        }
+        return false;
+    }
+
     // ラウンド番号ロゴ（round.png / final_round.png）を検出（マッチしたテンプレート名を返す、見つからなければ空文字）
-    // ROI はフレーム全体を対象とする（テンプレートマッチングで位置を特定）
+    // 中央 HUD の固定 ROI を半解像度でマッチングする
     string detect_round_number_logo(const Mat &frame) const
     {
         if (round_logo_templates.empty())
         {
-            cout << "[Scanner] detect_round_number_logo: no templates loaded!" << endl;
             return "";
         }
 
-        Mat gray_frame;
-        cvtColor(frame, gray_frame, COLOR_BGR2GRAY);
+        int x_start = std::max(0, 480);
+        int y_start = std::max(0, 300);
+        int x_end = std::min(frame.cols, 1380);
+        int y_end = std::min(frame.rows, 920);
+        if (x_start >= x_end || y_start >= y_end)
+            return "";
+
+        Mat roi = frame.rowRange(y_start, y_end).colRange(x_start, x_end);
+        if (roi.empty())
+            return "";
+
+        Mat gray_roi, half_roi;
+        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
+        resize(gray_roi, half_roi, Size(), 0.5, 0.5, INTER_AREA);
 
         double best_conf = 0.0;
         string best_name;
@@ -605,14 +670,13 @@ struct ScannerImpl
             if (tmpl.name != "round" && tmpl.name != "final_round")
                 continue;
 
-            // テンプレートはグレースケールでロード済み
-            const Mat &gray_tmpl = tmpl.gray_image;
-
-            if (gray_tmpl.cols > gray_frame.cols || gray_tmpl.rows > gray_frame.rows)
+            Mat half_tmpl;
+            resize(tmpl.gray_image, half_tmpl, Size(), 0.5, 0.5, INTER_AREA);
+            if (half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
                 continue;
 
             Mat result;
-            matchTemplate(gray_frame, gray_tmpl, result, TM_CCOEFF_NORMED);
+            matchTemplate(half_roi, half_tmpl, result, TM_CCOEFF_NORMED);
             double min_val, max_val;
             Point min_loc, max_loc;
             minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
@@ -630,10 +694,6 @@ struct ScannerImpl
     // ラウンド終了ロゴ（ko.png / time_over.png）を検出（マッチしたテンプレート名を返す、見つからなければ空文字）
     string detect_round_end_logo(const Mat &frame) const
     {
-        Mat gray_frame;
-        cvtColor(frame, gray_frame, COLOR_BGR2GRAY);
-
-        double best_conf = 0.0;
         string best_name;
 
         for (const auto &tmpl : round_logo_templates)
@@ -646,21 +706,48 @@ struct ScannerImpl
             // テンプレートはグレースケールでロード済み
             const Mat &gray_tmpl = tmpl.gray_image;
 
-            if (gray_tmpl.cols > gray_frame.cols || gray_tmpl.rows > gray_frame.rows)
-                continue;
+            int x_start = 0;
+            int y_start = 0;
+
+            if (tmpl.name == "ko")
+            {
+                x_start = hud_offset::ROUND_KNOCK_OUT_X;
+                y_start = hud_offset::ROUND_KNOCK_OUT_Y;
+            }
+            else if (tmpl.name == "time_over")
+            {
+                x_start = hud_offset::ROUND_TIME_OVER_X;
+                y_start = hud_offset::ROUND_TIME_OVER_Y;
+            }
+
+            int x_end = x_start + gray_tmpl.cols;
+            int y_end = y_start + gray_tmpl.rows;
+
+            cv::Mat roi = frame.rowRange(y_start, y_end).colRange(x_start, x_end);
+            cv::Mat gray_roi;
+            cv::cvtColor(roi, gray_roi, cv::COLOR_BGR2GRAY);
+
+            Mat gray_tmpl_half;
+            resize(gray_tmpl, gray_tmpl_half, Size(), 0.5, 0.5, INTER_AREA);
+
+            Mat gray_roi_half;
+            resize(gray_roi, gray_roi_half, Size(), 0.5, 0.5, INTER_AREA);
 
             Mat result;
-            matchTemplate(gray_frame, gray_tmpl, result, TM_CCOEFF_NORMED);
+            matchTemplate(gray_roi_half, gray_tmpl_half, result, TM_CCOEFF_NORMED);
             double min_val, max_val;
             Point min_loc, max_loc;
             minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
 
-            if (max_val > best_conf && max_val > 0.60)
+            // The KO logo animates in ("K" -> "O"), so early frames only score
+            // around 0.45-0.60 against the full template. Two consecutive
+            // detections are required by RoundFlowController, which keeps
+            // gameplay false positives out (measured < 0.40 outside KO).
+            constexpr double kRoundEndLogoThreshold = 0.45;
+            if (max_val > kRoundEndLogoThreshold)
             {
-                best_conf = max_val;
                 best_name = tmpl.name;
-                if (best_conf >= 0.85)
-                    break;
+                break;
             }
         }
 
@@ -791,10 +878,7 @@ struct ScannerImpl
 
             // ラウンド1開始として状態マシンを初期化（fight.pngは既に検出済み）
             round_index = 1;
-            last_reset_frame = detected_round_start_frame;
-            current_round_state = RoundState::IN_BATTLE;
-            round_initialized = true;
-            cout << "[Scanner] Round state initialized: IN_BATTLE at frame " << detected_round_start_frame
+            cout << "[Scanner] Round state initialized at frame " << detected_round_start_frame
                  << " (round_index=" << round_index << ")" << endl;
         }
 
@@ -942,6 +1026,8 @@ extern "C"
 
         bool found_round_start = false;
         int detected_round_start_frame = -1;
+        double best_conf = -1.0;
+        int best_conf_frame = -1;
 
         for (int i = 0; i < max_attempts; i++)
         {
@@ -965,6 +1051,11 @@ extern "C"
             cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
 
             double conf = impl->match_single_template(gray_roi, "fight");
+            if (conf > best_conf)
+            {
+                best_conf = conf;
+                best_conf_frame = i;
+            }
             if (conf > 0.60)
             {
                 detected_round_start_frame = i;
@@ -977,6 +1068,8 @@ extern "C"
 
         if (!found_round_start)
         {
+            cout << "[Scanner] find_fight_frame: best fight conf=" << best_conf
+                 << " at frame " << best_conf_frame << endl;
             g_last_error = "Could not detect round start frame after " + to_string(max_attempts) + " attempts";
             cout << "[Scanner] Error: " << g_last_error << endl;
             return false;
@@ -984,7 +1077,8 @@ extern "C"
 
         // fight.png 検出後、演出があり実際の開始ではない。
         // 84フレーム進んで実際の開始フレームとする
-        int actual_start_frame = detected_round_start_frame + 84;
+        int actual_start_frame = detected_round_start_frame +
+                                 std::max(0, impl->config.fight_intro_frames);
 
         // 実際の開始フレームでキャリブレーションを実行
         impl->cap.set(CAP_PROP_POS_FRAMES, actual_start_frame);
@@ -1001,10 +1095,7 @@ extern "C"
 
         // Initialize round state
         impl->round_index = 1;
-        impl->last_reset_frame = impl->round_start_frame;
-        impl->current_round_state = ScannerImpl::RoundState::WAIT_FIGHT_LOGO;
-        impl->round_initialized = true;
-        cout << "[Scanner] Round state initialized: WAIT_FIGHT_LOGO at frame " << impl->round_start_frame
+        cout << "[Scanner] Round state initialized at frame " << impl->round_start_frame
              << " (round_index=" << impl->round_index << ")" << endl;
 
         return true;
@@ -1376,6 +1467,7 @@ extern "C"
             dg_cfg.blink_brightness_threshold = 30.0;
             dg_cfg.burnout_template_threshold = 0.30;
             impl->drive_gauge_detector->set_config(dg_cfg);
+            impl->drive_gauge_detector->set_save_debug_roi(impl->debug_save_roi);
             bool drive_ok = impl->drive_gauge_detector->initialize(impl->template_pack_path);
 
             if (sa_ok && hp_ok && drive_ok)
@@ -1395,10 +1487,6 @@ extern "C"
                      << "Drive=" << drive_ok << endl;
             }
         }
-
-        // round_initialized を false に戻し、最初の update_round_state_lightweight() で
-        // FIGHTロゴ検出ロジックを通って確実に reset() が走るようにする
-        impl->round_initialized = false;
 
         // Initialize frame meter detector
         if (!impl->frame_meter_detector_initialized)
@@ -1423,113 +1511,54 @@ extern "C"
         return true;
     }
 
-    // Helper: Update round state (logo detection only)
-    static bool update_round_state_lightweight(ScannerImpl *impl, const Mat &frame)
+    // Helper: Reset per-round detector state at round start
+    static void reset_round_detectors(ScannerImpl *impl)
     {
-        if (impl->current_round_state == ScannerImpl::RoundState::MATCH_ENDED)
-        {
-            return false;
-        }
+        if (impl->sa_gauge_detector)
+            impl->sa_gauge_detector->reset();
+        if (impl->hp_gauge_detector)
+            impl->hp_gauge_detector->reset();
+        if (impl->drive_gauge_detector)
+            impl->drive_gauge_detector->reset();
+        if (impl->frame_meter_detector)
+            impl->frame_meter_detector->reset();
+    }
 
-        if (!impl->round_logo_templates_loaded)
-        {
-            impl->load_round_logo_templates();
-        }
-
-        if (!impl->round_initialized)
-        {
-            impl->prev_hp_p1 = 1.0;
-            impl->prev_hp_p2 = 1.0;
-            impl->round_initialized = true;
-            impl->last_reset_frame = impl->current_frame;
-            impl->current_round_state = ScannerImpl::RoundState::WAIT_FIGHT_LOGO;
-            return false;
-        }
-
-        int frames_since_reset = impl->current_frame - impl->last_reset_frame;
-        bool min_interval_passed = (frames_since_reset >= impl->config.round_timer_gap_frames);
-
-        switch (impl->current_round_state)
-        {
-        case ScannerImpl::RoundState::WAIT_FIGHT_LOGO:
-        {
-            double fight_conf = impl->detect_fight_logo(frame, 529, 370);
-            if (fight_conf > 0.60 && min_interval_passed)
-            {
-                impl->round_index++;
-                impl->last_reset_frame = impl->current_frame;
-                impl->current_round_state = ScannerImpl::RoundState::IN_BATTLE;
-                if (impl->sa_gauge_detector)
-                    impl->sa_gauge_detector->reset();
-                if (impl->hp_gauge_detector)
-                    impl->hp_gauge_detector->reset();
-                cout << "[Scanner] Fight logo detected at frame " << impl->current_frame
-                     << " (round " << impl->round_index << " started)" << endl;
-                return true; // Round started
-            }
-            break;
-        }
-
-        case ScannerImpl::RoundState::IN_BATTLE:
-        {
-            string round_end_logo = impl->detect_round_end_logo(frame);
-            if (!round_end_logo.empty() && min_interval_passed)
-            {
-                impl->current_round_state = ScannerImpl::RoundState::WAIT_NEXT_OR_END;
-                impl->last_reset_frame = impl->current_frame;
-                cout << "[Scanner] Round end logo detected: " << round_end_logo
-                     << " at frame " << impl->current_frame
-                     << " (round " << impl->round_index << " ended)" << endl;
-            }
-            break;
-        }
-
-        case ScannerImpl::RoundState::WAIT_NEXT_OR_END:
-        {
-            string round_logo = impl->detect_round_number_logo(frame);
-            if (!round_logo.empty() && min_interval_passed)
-            {
-                impl->current_round_state = ScannerImpl::RoundState::WAIT_FIGHT_LOGO;
-                cout << "[Scanner] Next round logo detected: " << round_logo
-                     << " at frame " << impl->current_frame
-                     << " -> waiting for fight (round " << impl->round_index + 1 << ")" << endl;
-            }
-            else
-            {
-                double wins_conf = impl->detect_wins_logo(frame, 720, 906);
-                if (wins_conf > 0.60 && min_interval_passed)
-                {
-                    impl->current_round_state = ScannerImpl::RoundState::MATCH_ENDED;
-                    impl->match_ended = true;
-                    cout << "[Scanner] Wins logo detected at frame " << impl->current_frame
-                         << " -> match ended" << endl;
-                }
-            }
-            break;
-        }
-
-        case ScannerImpl::RoundState::MATCH_ENDED:
-        {
-            break;
-        }
-        }
-        return false;
+    static RoundFlowConfig make_round_flow_config(const ScannerConfig &c)
+    {
+        RoundFlowConfig cfg;
+        cfg.min_round_frames = c.min_round_frames;
+        cfg.min_post_round_frames = c.min_post_round_frames;
+        cfg.min_fight_frames = c.min_fight_frames;
+        cfg.fight_intro_frames = c.fight_intro_frames;
+        cfg.logo_confirm_frames = c.logo_confirm_frames;
+        cfg.wins_needed = c.wins_needed;
+        cfg.match_end_fallback_frames = c.match_end_fallback_frames;
+        return cfg;
     }
 
     // Helper: Full analysis for battle frames
-    static void analyze_battle_frame(ScannerImpl *impl, const Mat &frame, FrameTelemetryNew *tel, InputEventNew *inp, MoveEventNew *mov)
+    static bool analyze_battle_frame(ScannerImpl *impl, const Mat &frame, FrameTelemetryNew *tel, InputEventNew *inp, MoveEventNew *mov,
+                                     bool *hp_gauge_p1_visible = nullptr, bool *hp_gauge_p2_visible = nullptr)
     {
         // Normalize
         NormalizationResult norm_result = impl->normalizer->normalize(frame);
         if (!norm_result.success)
         {
-            return;
+            return false;
         }
 
         if (norm_result.normalized_frame.empty())
         {
-            return;
+            return false;
         }
+
+        memset(inp, 0, sizeof(InputEventNew));
+        inp->frame_number = impl->current_frame;
+        inp->player = 1;
+        memset(mov, 0, sizeof(MoveEventNew));
+        mov->frame_number = impl->current_frame;
+        mov->player = 1;
 
 #ifdef SCANNER_DEBUG
         // Debug: Save gauge ROI images using actual detection values (same as detectors use)
@@ -1580,6 +1609,11 @@ extern "C"
         memset(tel, 0, sizeof(FrameTelemetryNew));
         tel->frame_number = impl->current_frame;
         tel->round_index = impl->round_index;
+        if (impl->round_index != impl->last_telemetry_round)
+        {
+            tel->hp_reset = 1;
+            impl->last_telemetry_round = impl->round_index;
+        }
 
         // Use individual gauge detectors (SA, HP, Drive)
         if (impl->gauge_detectors_initialized && impl->sa_gauge_detector && impl->hp_gauge_detector && impl->drive_gauge_detector)
@@ -1589,6 +1623,10 @@ extern "C"
             impl->hp_gauge_detector->detect(norm_result.normalized_frame,
                                             impl->top_y,
                                             hp_p1, hp_p2);
+            if (hp_gauge_p1_visible)
+                *hp_gauge_p1_visible = hp_p1.gauge_present;
+            if (hp_gauge_p2_visible)
+                *hp_gauge_p2_visible = hp_p2.gauge_present;
             tel->hp_p1 = hp_p1.value;
             tel->hp_p2 = hp_p2.value;
 
@@ -1627,12 +1665,16 @@ extern "C"
             tel->sa_bar_p1 = sa_p1.value;
             tel->sa_bar_p2 = sa_p2.value;
 
-            // Remaining time (seconds): timer starts at 99 at fight.png detection
+            // Remaining time (seconds): timer starts at 99 at the round start frame
             int elapsed_frames = impl->current_frame - impl->round_start_frame;
+            if (elapsed_frames < 0)
+                elapsed_frames = 0;
             int elapsed_seconds = elapsed_frames / 60;
             int remaining_time = 99 - elapsed_seconds;
             if (remaining_time < 0)
                 remaining_time = 0;
+            if (remaining_time > 99)
+                remaining_time = 99;
             tel->remaining_time_sec = remaining_time;
         }
         else
@@ -1649,6 +1691,7 @@ extern "C"
             tel->hp_p2 = 1.0;
         }
 
+#if 0
         // Input detection
         memset(inp, 0, sizeof(InputEventNew));
         inp->frame_number = impl->current_frame;
@@ -1729,64 +1772,47 @@ extern "C"
                 tel->frame_meter_detected = 1;
             }
         }
+#endif
+        return true;
     }
 
-    // Helper: Compute round result
-    static void compute_round_result(ScannerImpl *impl, const string &end_reason_logo)
+    // Read the round-win pip area beside the timer. Each player has a dark
+    // unlit pip that is replaced by a colored emblem once a round is won.
+    // Used on FIGHT logo frames to resolve a deferred KO winner when the HP
+    // gauges were hidden by a KO cinematic.
+    static bool read_round_win_pip_lit(const Mat &frame, int x0, int x1, int top_y)
     {
-        memset(&impl->current_round_result, 0, sizeof(RoundResult));
-        impl->current_round_result.round_index = impl->round_index;
-        impl->current_round_result.final_hp_p1 = impl->prev_hp_p1;
-        impl->current_round_result.final_hp_p2 = impl->prev_hp_p2;
-        impl->current_round_result.round_start_frame = impl->last_reset_frame;
-        impl->current_round_result.round_end_frame = impl->current_frame;
-        impl->current_round_result.round_duration_frames = impl->current_frame - impl->last_reset_frame;
+        if (frame.empty() || frame.type() != CV_8UC3)
+            return false;
+        int y0 = std::max(0, top_y - 16);
+        int y1 = std::min(frame.rows, top_y + 12);
+        int xa = std::max(0, x0);
+        int xb = std::min(frame.cols, x1);
+        if (xb <= xa || y1 <= y0)
+            return false;
 
-        if (end_reason_logo == "ko")
+        int colorful = 0;
+        int total = 0;
+        for (int y = y0; y < y1; ++y)
         {
-            impl->current_round_result.end_reason = 0; // KO
-            // Winner is the one with HP > 0
-            if (impl->prev_hp_p1 > impl->prev_hp_p2)
+            const Vec3b *row = frame.ptr<Vec3b>(y);
+            for (int x = xa; x < xb; ++x)
             {
-                impl->current_round_result.winner = 1;
-            }
-            else
-            {
-                impl->current_round_result.winner = 2;
+                int b = row[x][0], g = row[x][1], r = row[x][2];
+                int mx = std::max(r, std::max(g, b));
+                int mn = std::min(r, std::min(g, b));
+                if (mx - mn > 60)
+                    ++colorful;
+                ++total;
             }
         }
-        else if (end_reason_logo == "time_over")
-        {
-            impl->current_round_result.end_reason = 1; // Time Over
-            if (impl->prev_hp_p1 > impl->prev_hp_p2)
-            {
-                impl->current_round_result.winner = 1;
-            }
-            else if (impl->prev_hp_p2 > impl->prev_hp_p1)
-            {
-                impl->current_round_result.winner = 2;
-            }
-            else
-            {
-                impl->current_round_result.winner = 0; // Draw
-            }
-        }
+        return total > 0 && static_cast<double>(colorful) / total > 0.12;
     }
 
-    // Helper: Compute match result
-    static void compute_match_result(ScannerImpl *impl)
+    static void read_round_win_pips(const Mat &frame, int top_y, int &p1_wins, int &p2_wins)
     {
-        memset(&impl->current_match_result, 0, sizeof(MatchResult));
-        // Determine match format from total rounds
-        impl->current_match_result.match_format = 3; // Default BO3
-        impl->current_match_result.total_rounds = impl->round_index;
-
-        // Count wins from round results (simplified)
-        int p1_wins = 0, p2_wins = 0;
-        // This would need to track round results - simplified for now
-        impl->current_match_result.p1_wins = p1_wins;
-        impl->current_match_result.p2_wins = p2_wins;
-        impl->current_match_result.match_winner = (p1_wins > p2_wins) ? 1 : 2;
+        p1_wins = read_round_win_pip_lit(frame, 786, 850, top_y) ? 1 : 0;
+        p2_wins = read_round_win_pip_lit(frame, 1068, 1130, top_y) ? 1 : 0;
     }
 
     // ===== New API Functions =====
@@ -1864,7 +1890,6 @@ extern "C"
         }
     }
 
-    // Helper: common setup for ROI debug functions
     SCANNER_API int scanner_scan(ScannerHandle h, const ScanHandlers *handlers)
     {
         try
@@ -1879,20 +1904,104 @@ extern "C"
             impl->scan_handlers = const_cast<ScanHandlers *>(handlers);
             impl->scan_ctx = handlers->ctx;
 
+            if (!impl->round_flow)
+            {
+                impl->round_flow = make_unique<RoundFlowController>(make_round_flow_config(impl->config));
+            }
+
+            // Calibration runs once, before the main scan loop. The capture is
+            // positioned on the next unread frame after calibration finishes.
+            if (!impl->calibration_done)
+            {
+                if (!run_calibration_loop(impl))
+                {
+                    if (handlers->on_error)
+                    {
+                        handlers->on_error(g_last_error.c_str(), impl->scan_ctx);
+                    }
+                    return -1;
+                }
+
+                impl->round_start_frame = impl->current_calibration_result.round_start_frame;
+                impl->round_flow->start_first_round(impl->round_start_frame);
+                impl->round_index = 1;
+
+                if (handlers->on_round_start)
+                {
+                    handlers->on_round_start(impl->round_index, &impl->current_calibration_result, impl->scan_ctx);
+                }
+            }
+            else if (impl->round_flow->round_index() == 0)
+            {
+                impl->round_flow->start_first_round(impl->round_start_frame);
+                impl->round_index = 1;
+                if (handlers->on_round_start)
+                {
+                    handlers->on_round_start(impl->round_index, &impl->current_calibration_result, impl->scan_ctx);
+                }
+            }
+
+            // The last read frame is already consumed, so the next frame index
+            // matches the decode position.
+            int start_frame = impl->current_frame + 1;
             Mat frame;
             FrameTelemetryNew tel;
             InputEventNew inp;
             MoveEventNew mov;
 
+            auto handle_event = [&](const RoundFlowEvent &ev) -> bool
+            {
+                if (ev.type == RoundFlowEventType::RoundStarted)
+                {
+                    impl->round_index = ev.round_index;
+                    impl->round_start_frame = ev.round_start_frame;
+                    reset_round_detectors(impl);
+                    impl->current_calibration_result.round_start_frame = ev.round_start_frame;
+                    cout << "[Scanner] Round " << ev.round_index
+                         << " started at frame " << ev.round_start_frame << endl;
+                    if (handlers->on_round_start)
+                    {
+                        handlers->on_round_start(ev.round_index, &impl->current_calibration_result, impl->scan_ctx);
+                    }
+                }
+                else if (ev.type == RoundFlowEventType::RoundEnded)
+                {
+                    impl->current_round_result = ev.round;
+                    cout << "[Scanner] Round " << ev.round_index
+                         << " ended at frame " << ev.round.round_end_frame
+                         << " winner=P" << ev.round.winner
+                         << " reason=" << ev.round.end_reason
+                         << " HP=(" << ev.round.final_hp_p1 << "," << ev.round.final_hp_p2 << ")" << endl;
+                    if (handlers->on_round_end)
+                    {
+                        handlers->on_round_end(ev.round_index, &impl->current_round_result, impl->scan_ctx);
+                    }
+                }
+                else if (ev.type == RoundFlowEventType::MatchEnded)
+                {
+                    impl->current_match_result = ev.match;
+                    cout << "[Scanner] Match ended at frame " << impl->current_frame
+                         << ": rounds=" << ev.match.total_rounds
+                         << " score=" << ev.match.p1_wins << "-" << ev.match.p2_wins
+                         << " winner=P" << ev.match.match_winner << endl;
+                    if (handlers->on_match_end)
+                    {
+                        handlers->on_match_end(&impl->current_match_result, impl->scan_ctx);
+                    }
+                    return true;
+                }
+                return false;
+            };
+
             // Main loop: finite guarantee via total_frames
-            // Start from current position (already seeked to fight frame by scanner_open)
-            int start_frame = impl->current_frame;
             int max_frame = impl->total_frames;
             if (impl->config.max_frames > 0)
             {
                 max_frame = std::min(impl->config.max_frames, impl->total_frames);
             }
             cout << "[Scanner] scanner_scan starting from frame " << start_frame << " to " << max_frame << " of " << impl->total_frames << endl;
+
+            bool match_finished = false;
             for (int frame_idx = start_frame; frame_idx < max_frame; frame_idx++)
             {
                 if (!impl->cap.read(frame) || frame.empty())
@@ -1903,112 +2012,103 @@ extern "C"
 
                 impl->current_frame = frame_idx;
 
-                if (impl->skip_black_frame(frame))
+                bool black = impl->skip_black_frame(frame);
+                RoundSignals signals;
+                signals.black_frame = black;
+
+                bool analyzed = false;
+                bool hp_p1_visible = false;
+                bool hp_p2_visible = false;
+                if (!black && impl->round_flow->wants_frame_analysis(frame_idx))
                 {
-                    continue;
+                    if (analyze_battle_frame(impl, frame, &tel, &inp, &mov, &hp_p1_visible, &hp_p2_visible))
+                    {
+                        analyzed = true;
+                        signals.analyzed = true;
+                        signals.hp_p1 = tel.hp_p1;
+                        signals.hp_p2 = tel.hp_p2;
+                        signals.drive_p1 = tel.drive_p1;
+                        signals.drive_p2 = tel.drive_p2;
+                        signals.sa_p1 = tel.sa_p1;
+                        signals.sa_p2 = tel.sa_p2;
+                        signals.remaining_time_sec = tel.remaining_time_sec;
+                        signals.hp_gauge_p1_visible = hp_p1_visible;
+                        signals.hp_gauge_p2_visible = hp_p2_visible;
+                    }
                 }
 
-                // State machine
-                switch (impl->current_round_state)
+                if (!black)
                 {
-                case ScannerImpl::RoundState::WAIT_FIGHT_LOGO:
-                {
-                    // Run calibration on first round
-                    if (impl->round_index == 1 && !impl->calibration_done)
+                    RoundFlowController::State state = impl->round_flow->state();
+                    if (state == RoundFlowController::State::RoundActive)
                     {
-                        if (!run_calibration_loop(impl))
+                        if (analyzed)
                         {
-                            if (impl->scan_handlers && impl->scan_handlers->on_error)
-                            {
-                                impl->scan_handlers->on_error(g_last_error.c_str(), impl->scan_ctx);
-                            }
-                            return -1;
+                            string round_end_logo = impl->detect_round_end_logo(frame);
+                            signals.ko_logo = (round_end_logo == "ko");
+                            signals.time_over_logo = (round_end_logo == "time_over");
+                            // Fallback for a missed round-end logo: the next
+                            // round's FIGHT logo ends the current round.
+                            signals.fight_logo = impl->detect_fight_logo_fast(frame);
                         }
-                        // After calibration, we're already at the fight frame - transition to IN_BATTLE
-                        // last_reset_frame must be the fight.png detection frame (round_start_frame),
-                        // not the calibration end frame (round_start_frame + 81), so that
-                        // frames_since_reset in IN_BATTLE is measured from the actual round start.
-                        impl->current_round_state = ScannerImpl::RoundState::IN_BATTLE;
-                        impl->last_reset_frame = impl->round_start_frame;
-                        // Call on_round_start with calibration result
-                        if (impl->scan_handlers && impl->scan_handlers->on_round_start)
-                        {
-                            impl->scan_handlers->on_round_start(impl->round_index, &impl->current_calibration_result, impl->scan_ctx);
-                        }
+                    }
+                    else if (state == RoundFlowController::State::WaitFight)
+                    {
+                        signals.fight_logo = impl->detect_fight_logo_fast(frame);
+                        if (signals.fight_logo)
+                            read_round_win_pips(frame, impl->top_y, signals.p1_round_wins, signals.p2_round_wins);
+                    }
+                    else if (state == RoundFlowController::State::PostRound)
+                    {
+                        signals.wins_logo = impl->detect_wins_logo(frame, hud_offset::ROUND_WINS_X, hud_offset::ROUND_WINS_Y) > 0.60;
+                        string round_logo = impl->detect_round_number_logo(frame);
+                        signals.round_logo = (round_logo == "round");
+                        signals.final_round_logo = (round_logo == "final_round");
+                        signals.fight_logo = impl->detect_fight_logo_fast(frame);
+                        if (signals.fight_logo)
+                            read_round_win_pips(frame, impl->top_y, signals.p1_round_wins, signals.p2_round_wins);
+                    }
+                }
+
+                if (analyzed && handlers->on_frame)
+                {
+                    handlers->on_frame(&tel, &inp, &mov, impl->scan_ctx);
+                }
+
+                RoundFlowEvent ev = impl->round_flow->update(frame_idx, signals);
+                while (ev.type != RoundFlowEventType::None)
+                {
+                    if (handle_event(ev))
+                    {
+                        match_finished = true;
                         break;
                     }
-
-                    // Check for fight logo (for round 2+)
-                    bool round_started = update_round_state_lightweight(impl, frame);
-                    if (round_started)
+                    if (!impl->round_flow->has_pending_event())
                     {
-                        // Round started - call on_round_start
-                        if (impl->scan_handlers && impl->scan_handlers->on_round_start)
-                        {
-                            impl->scan_handlers->on_round_start(impl->round_index, nullptr, impl->scan_ctx);
-                        }
+                        break;
                     }
+                    ev = impl->round_flow->pop_event();
+                }
+
+                if (match_finished)
+                {
                     break;
                 }
+            }
 
-                case ScannerImpl::RoundState::IN_BATTLE:
+            if (!match_finished && !impl->round_flow->match_ended() && impl->round_flow->round_index() > 0)
+            {
+                RoundFlowEvent ev = impl->round_flow->finalize_match(impl->current_frame);
+                while (ev.type != RoundFlowEventType::None)
                 {
-                    // Full analysis
-                    analyze_battle_frame(impl, frame, &tel, &inp, &mov);
-
-                    // Call on_frame callback
-                    if (impl->scan_handlers && impl->scan_handlers->on_frame)
+                    if (handle_event(ev))
                     {
-                        impl->scan_handlers->on_frame(&tel, &inp, &mov, impl->scan_ctx);
+                        match_finished = true;
+                        break;
                     }
-
-                    // Check for round end
-                    string round_end_logo = impl->detect_round_end_logo(frame);
-                    int frames_since_reset = impl->current_frame - impl->last_reset_frame;
-                    bool min_interval_passed = (frames_since_reset >= impl->config.round_timer_gap_frames);
-
-                    if (!round_end_logo.empty() && min_interval_passed)
-                    {
-                        // Round ended
-                        compute_round_result(impl, round_end_logo);
-                        impl->current_round_state = ScannerImpl::RoundState::WAIT_NEXT_OR_END;
-                        impl->last_reset_frame = impl->current_frame;
-
-                        if (impl->scan_handlers && impl->scan_handlers->on_round_end)
-                        {
-                            impl->scan_handlers->on_round_end(impl->round_index, &impl->current_round_result, impl->scan_ctx);
-                        }
-                    }
-                    break;
-                }
-
-                case ScannerImpl::RoundState::WAIT_NEXT_OR_END:
-                {
-                    // ラウンド終了後、真っ黒フレームまでの間は処理をスキップして高速化
-                    // 真っ黒でないフレーム（演出・余韻の413フレームなど）はすべてスキップ
-                    if (!impl->skip_black_frame(frame))
-                    {
-                        continue;
-                    }
-
-                    impl->current_round_state = ScannerImpl::RoundState::WAIT_FIGHT_LOGO;
-
-                    if (impl->match_ended)
-                    {
-                        impl->current_round_state = ScannerImpl::RoundState::MATCH_ENDED;
-                    }
-                    break;
-                }
-
-                case ScannerImpl::RoundState::MATCH_ENDED:
-                {
-                    compute_match_result(impl);
-                    if (impl->scan_handlers && impl->scan_handlers->on_match_end)
-                    {
-                        impl->scan_handlers->on_match_end(&impl->current_match_result, impl->scan_ctx);
-                    }
-                    frame_idx = max_frame;
-                }
+                    if (!impl->round_flow->has_pending_event())
+                        break;
+                    ev = impl->round_flow->pop_event();
                 }
             }
 

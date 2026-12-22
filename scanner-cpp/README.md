@@ -40,12 +40,12 @@ Built with **C++17 + OpenCV 4.12.0** on **Windows (MSVC)**. Produces a DLL (`st6
 | **HP / Drive / SA gauge detection** | Per-frame gauge values for both players (P1/P2), with burnout detection |
 | **Input history tracking** | Direction + button glyph recognition per frame, classic/modern control type detection |
 | **Frame meter detection** | Startup / active / recovery / advantage frames with 3-frame latching |
-| **Round detection** | State machine tracking fight → battle → round end → next round / match end |
+| **Round detection** | `RoundFlowController` state machine tracking fight → round → round end → next round / match end |
 | **Character name detection** | Template matching against character name templates |
 | **Control type detection** | Classic vs Modern control scheme detection per player |
 | **HUD calibration** | Anchor-based calibration of upper/lower HUD Y offsets |
 | **Raster normalization** | Letterbox/pillarbox cropping, aspect ratio & isotropy checks, scaling to 1920×1080 |
-| **Hardware decoding** | MSMF backend (DXVA2/D3D11VA) with FFmpeg fallback on Windows |
+| **Video decoding** | MSMF backend with software decoding for deterministic frames (FFmpeg fallback on Windows) |
 
 ---
 
@@ -58,6 +58,7 @@ scanner-cpp/
 ├── HARDWARE_DECODE.md          # Hardware decoding notes
 ├── scanner.cpp                 # Main scanner implementation (C API)
 ├── scanner_api.h               # Public C API header
+├── round_flow.cpp / .h         # OpenCV-independent round/match state machine
 ├── calibration.cpp / .h        # Anchor-based HUD calibration
 ├── raster_normalizer.cpp / .h  # Frame normalization to 1920x1080
 ├── input_tracker.cpp / .h      # Input history & control type tracking
@@ -65,7 +66,9 @@ scanner-cpp/
 ├── frame_meter.cpp / .h        # Frame meter detection
 ├── test_smoke.cpp              # Callback API smoke test
 ├── test_calibration.cpp        # Calibration test
-├── test_in_battle.cpp          # Callback API test (in-battle)
+├── test_in_battle_gauge.cpp    # Gauge test (full video scan)
+├── test_round_flow.cpp         # Unit tests for round flow state machine
+├── test_match_flow.cpp         # End-to-end round/match callback test
 ├── opencv-4.12.0/              # OpenCV source
 ├── opencv-build/               # OpenCV build output
 └── build/                      # CMake build directory
@@ -497,21 +500,30 @@ If calibration fails within 100 frames, the scanner falls back to best-effort de
 
 ## Round Detection State Machine
 
-The scanner tracks match progress through these states:
+Match progression is handled by `RoundFlowController` (`round_flow.h` / `round_flow.cpp`), an OpenCV-independent state machine that can be unit-tested without video. The scanner feeds it per-frame logo/telemetry signals and only runs heavy gauge analysis while a round is active.
 
 ```
-WAIT_FIGHT_LOGO  →  IN_BATTLE  →  WAIT_NEXT_OR_END  →  (WAIT_FIGHT_LOGO | MATCH_ENDED)
+WaitFight  →  RoundActive  →  PostRound  →  (WaitFight | MatchEnded)
+                    ↑                            │
+                    └────── fallback FIGHT ──────┘
 ```
 
 | State | Trigger | Next State |
 |-------|---------|------------|
-| `WAIT_FIGHT_LOGO` | `fight.png` detected | `IN_BATTLE` (round_index++) |
-| `IN_BATTLE` | `ko.png` or `time_over.png` detected | `WAIT_NEXT_OR_END` |
-| `WAIT_NEXT_OR_END` | `round.png` / `final_round.png` detected | `WAIT_FIGHT_LOGO` (next round) |
-| `WAIT_NEXT_OR_END` | `wins.png` detected | `MATCH_ENDED` |
-| `MATCH_ENDED` | — | Analysis complete |
+| `WaitFight` | `fight.png` confirmed | `RoundActive` (`RoundStarted` event) |
+| `RoundActive` | `ko.png` or `time_over.png` confirmed | `PostRound` (`RoundEnded` event) |
+| `RoundActive` | `fight.png` confirmed after `min_round_frames` (missed round-end logo fallback) | `RoundActive` (next round, intro offset applied) |
+| `PostRound` | `round.png` / `final_round.png` confirmed | `WaitFight` (next round) |
+| `PostRound` | `fight.png` confirmed after `min_fight_frames` | `RoundActive` (fallback) |
+| `PostRound` | `wins.png` confirmed or BO3 wins reached | `MatchEnded` (`MatchEnded` event) |
 
-A minimum interval (`round_timer_gap_frames`, default 300 frames) is enforced between state transitions to prevent false detections.
+Transition gates are separate (`min_round_frames`, `min_post_round_frames`, `min_fight_frames`) so that next-round logos are not blocked by the round-end gate. Logos require `logo_confirm_frames` consecutive matches (default 2), and the fight logo is followed by `fight_intro_frames` (default 84) before battle telemetry starts. When the round-end logo is missed, the next round's `fight.png` closes the previous round with `end_reason=2` (unknown/decision) and starts the next round using the last valid HP values. HP-based round transitions are intentionally not used because poison/HUD effects can make the HP gauge read false low/full values mid-round.
+
+Round winner resolution: after a KO the loser's HP gauge disappears while the winner's remaining HP gauge stays visible, so the controller uses that gauge visibility as the primary winner hint. If a KO cinematic hides both gauges, `RoundEnded` is deferred until the next round's FIGHT frame, where the top-HUD round-win pips resolve the winner (and the event is emitted before `RoundStarted`). If the match ends while still deferred (e.g. final round super finish), the HP-based fallback winner is used before `MatchEnded`. For KO rounds the loser's `final_hp_*` is normalized to 0 and the winner's last valid HP is kept.
+
+Battle HP is smoothed with a 3-frame median filter inside `RoundFlowController` so single-frame gauge glitches (poison overlays, KO flashes) do not flip fallback round winners. `HpGaugeDetector` also verifies that both HP gauge frames (white top/bottom borders) are present, holding the last valid readings while the HP bars are hidden by KO cinematics. Round-end logo thresholds are set lower (0.45) than other logos because the `K.O.` overlay animates in, and the two-frame confirmation suppresses gameplay false positives.
+
+`RoundStarted` callbacks always receive a non-null `CalibrationResult`; round 2+ carries over the character/control fields from round 1 and updates `round_start_frame`.
 
 ---
 
