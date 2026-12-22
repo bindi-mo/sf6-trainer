@@ -289,6 +289,32 @@ namespace st6
             double effective_w = base_end_x - base_start_x;
             if (effective_w <= 20.0) return -1.0;
 
+            // ゲージの左右外枠線が遮蔽されていないか確認する。
+            // 外枠線は常に白線で描画されるため、ここにキャラクターが重なると
+            // 枠線が暗くなり HP の検出結果が信頼できなくなる。
+            // 両端の枠線が著しく暗い場合は「取得不能」として -1.0 を返し、
+            // 呼び出し側で前回値をフォールバックさせる。
+            auto border_peak = [&](double cx) {
+                int xi = static_cast<int>(cx);
+                if (xi < 0) xi = 0;
+                if (xi > prof_w - 1) xi = prof_w - 1;
+                float peak = 0.0f;
+                for (int d = -3; d <= 3; ++d)
+                {
+                    int xj = xi + d;
+                    if (xj < 0) xj = 0;
+                    if (xj > prof_w - 1) xj = prof_w - 1;
+                    if (lum[xj] > peak) peak = lum[xj];
+                }
+                return peak;
+            };
+            const float border_occlude_thresh = 120.0f;
+            if (border_peak(base_start_x) < border_occlude_thresh &&
+                border_peak(base_end_x) < border_occlude_thresh)
+            {
+                return -1.0;  // キャラクター等による枠線遮蔽
+            }
+
             // 4. ゲージ内部の「白い斜め境界線」を探索
             //    満タン時の左端枠線(base_start_x)と区別するため、枠線幅ぶん内側(+6px)から探索開始
             int search_begin = static_cast<int>(base_start_x + 6.0);
@@ -343,6 +369,30 @@ namespace st6
             // 画面暗転・演出遮蔽チェック
             if (total_avg < 15.0f) {
                 return -1.0;
+            }
+
+            // 枠線遮蔽チェック：終端が隠れていると満タン/0% 誤判定になるため、
+            // 両端の枠線が明るいことを確認する。どちらかが暗い場合は取得不能として -1.0 を返す。
+            if (border_peak(base_start_x) < border_occlude_thresh ||
+                border_peak(base_end_x) < border_occlude_thresh)
+            {
+                return -1.0;  // 枠線遮蔽（終端隠れ等）
+            }
+
+            // ゲージ内部の輝度分布が非均一な場合、キャラクター等が重なっていると判断し
+            // 取得不能（-1.0）として前回値をフォールバックさせる。
+            // 満タン（赤い塗りつぶしが均一）や 0%（黒が均一）のときは分散が小さく、
+            // キャラクターが被っているときは輝度がバラつき分散が大きくなる。
+            float interior_var = 0.0f;
+            for (int x = vs_i; x <= ve_i; ++x)
+            {
+                float d = lum[x] - total_avg;
+                interior_var += d * d;
+            }
+            interior_var /= static_cast<float>(inner_w);
+            if (interior_var > 1600.0f)  // 標準偏差 40 以上
+            {
+                return -1.0;  // キャラクター等による内部遮蔽
             }
 
             // 満タン時（P1/P2問わず）は途中に境界線がなく、右端側（タイマー側）が明るい
