@@ -113,8 +113,11 @@ private:
     int num_blocks_;
     double last_valid_gauge_;
     std::vector<double> last_valid_ratios_;
-    bool last_valid_burnout_;
-    int burnout_effect_frames_left_;
+
+    // バーンアウト状態マシン
+    enum class BurnoutState { NORMAL, BURNOUT };
+    BurnoutState burnout_state_ = BurnoutState::NORMAL;
+    int burnout_effect_frames_left_ = 0;
     static constexpr int BURNOUT_EFFECT_DURATION = 34;
 
 #ifdef SCANNER_DEBUG

@@ -36,69 +36,6 @@ namespace st6
             float span_x_norm = 0.0f;
         };
 
-        struct BurnoutWindowState
-        {
-            int remaining_frames = 0;
-            int cooldown_frames = 0;
-            int hit_streak = 0;
-
-            bool active() const { return remaining_frames > 0; }
-
-            bool update(bool border_lost,
-                        const EmptyDetection &det,
-                        bool is_currently_burnout,
-                        double last_gauge,
-                        const char *player_tag,
-                        int frame,
-                        int burnout_effect_frames_left)
-            {
-                // ゲージが0.5本以上残っている間はバーンアウトウィンドウを開始しない
-                if (last_gauge > 0.5)
-                {
-                    border_lost = false;
-                }
-
-                if (cooldown_frames > 0)
-                {
-                    --cooldown_frames;
-                }
-
-                const bool can_arm = (cooldown_frames == 0 && burnout_effect_frames_left == 0);
-
-                if (can_arm && border_lost)
-                {
-                    ++hit_streak;
-                }
-                else
-                {
-                    hit_streak = 0;
-                }
-
-                bool started = false;
-                if (hit_streak >= 2 && remaining_frames <= 0)
-                {
-                    remaining_frames = BURNOUT_EFFECT_FRAMES;
-                    cooldown_frames = BURNOUT_EFFECT_FRAMES;
-                    hit_streak = 0;
-                    started = true;
-                    std::cout << "[BO_WINDOW_START] " << player_tag
-                              << " frame=" << frame
-                              << " px=" << det.yellow_pixels
-                              << " span=" << det.span_x_norm
-                              << " last_g=" << last_gauge
-                              << " bo=" << is_currently_burnout
-                              << std::endl;
-                }
-
-                if (remaining_frames > 0)
-                {
-                    --remaining_frames;
-                }
-
-                return started;
-            }
-        };
-
         EmptyDetection detect_empty_roi(const cv::Mat &roi_bgr, bool is_p2)
         {
             EmptyDetection out{};
@@ -165,7 +102,6 @@ namespace st6
         {
             GaugeMaskSet masks;
             std::vector<double> gauge_history;
-            BurnoutWindowState burnout_window;
         };
 
         std::mutex g_state_mutex;
@@ -305,14 +241,14 @@ namespace st6
           num_blocks_(num_blocks),
           last_valid_gauge_(static_cast<double>(num_blocks)),
           last_valid_ratios_(num_blocks, 1.0),
-          last_valid_burnout_(false),
+          burnout_state_(BurnoutState::NORMAL),
           burnout_effect_frames_left_(0)
     {
         (void)get_extra_state(this);
 
 #ifdef SCANNER_DEBUG
-        debug_frame_start_ = 0;
-        debug_frame_range_ = 0;
+        debug_frame_start_ = 2140;
+        debug_frame_range_ = 1360;
 #endif
     }
 
@@ -330,7 +266,7 @@ namespace st6
         }
         else
         {
-            cv::flip(roi_bgr, working_bgr, 1);
+            working_bgr = roi_bgr; // P2も元のROIを反転させない
         }
 
         cv::Mat gray;
@@ -417,42 +353,50 @@ namespace st6
         // 枠線が見えなくなっているか（バーンアウト突入の兆候）
         const bool border_lost = border_vis < OCCLUDED_BORDER_THRESH;
 
-        // バーンアウト開始時：34フレームのエフェクト期間を設定
-        bool window_started = extra.burnout_window.update(
-            border_lost,
-            empty_detection,
-            last_valid_burnout_,
-            last_valid_gauge_,
-            is_1p_ ? "P1" : "P2",
-            current_frame,
-            burnout_effect_frames_left_);
-
-        if (window_started && border_vis >= 0.10)
+        // バーンアウト状態マシン：状態遷移
+        // NORMAL -> BURNOUT: 枠線が消え、1本線が明確に見えたらバーンアウト状態へ（瞬間発生）
+        // P1/P2 は左右対称で向きが違うだけなので、同じ閾値を使用
+        // recovery_bar で「1本線が明確に見える」ことを確認し、ゲージ量が検知できないだけの
+        // 通常状態（枠線消失のみ）をバーンアウトと誤認しない
+        const double burnout_border_min = 0.09;
+        const double burnout_border_thresh = 0.20;
+        const double burnout_recovery_thresh = 0.05;
+        if (burnout_state_ == BurnoutState::NORMAL &&
+            center_bar_ratio < 0.05 &&
+            border_vis >= burnout_border_min &&
+            border_vis < burnout_border_thresh &&
+            recovery_bar_ratio > burnout_recovery_thresh)
         {
+            burnout_state_ = BurnoutState::BURNOUT;
             burnout_effect_frames_left_ = BURNOUT_EFFECT_FRAMES;
-            last_valid_burnout_ = true;
+        }
+        // BURNOUT -> NORMAL: 6ブロックが明確に見えたら通常状態へ戻る
+        else if (burnout_state_ == BurnoutState::BURNOUT &&
+                 border_vis >= 0.6 && center_bar_ratio >= 0.1 && !border_lost)
+        {
+            burnout_state_ = BurnoutState::NORMAL;
         }
 
-        // border_lost が true の間はバーンアウトモードを維持・再突入する
-        if (border_lost && !last_valid_burnout_ && border_vis >= 0.10)
+        // エフェクト期間のカウントダウン
+        if (burnout_effect_frames_left_ > 0)
         {
-            last_valid_burnout_ = true;
+            burnout_effect_frames_left_--;
         }
 
 #ifdef SCANNER_DEBUG
-        if (is_1p_)
         {
             bool in_range = (debug_frame_start_ > 0 && debug_frame_range_ > 0) &&
                             (current_frame >= debug_frame_start_ && current_frame <= (debug_frame_start_ + debug_frame_range_));
             if (in_range)
             {
-                std::cout << "[DG_DEBUG] P1 (" << (current_frame + 1) << "F)"
+                const char *tag = is_1p_ ? "P1" : "P2";
+                std::cout << "[DG_DEBUG] " << tag << " (" << (current_frame + 1) << "F)"
                           << " border_vis=" << border_vis
                           << " center_bar=" << center_bar_ratio
                           << " recovery_bar=" << recovery_bar_ratio
                           << " edge_std=" << edge_std
                           << " last_g=" << last_valid_gauge_
-                          << " bo=" << last_valid_burnout_
+                          << " bo=" << (burnout_state_ == BurnoutState::BURNOUT ? 1 : 0)
                           << " border_lost=" << border_lost
                           << " detected=" << empty_detection.detected
                           << " yellow_pixels=" << empty_detection.yellow_pixels
@@ -462,21 +406,15 @@ namespace st6
 #endif
 
         // バーンアウト中の1本ゲージ検出モード（1本連続バー）
-        if ((last_valid_burnout_ || burnout_effect_frames_left_ > 0))
+        if (burnout_state_ == BurnoutState::BURNOUT)
         {
-            // バーンアウトエフェクト期間中のカウントダウン
-            if (burnout_effect_frames_left_ > 0)
-            {
-                burnout_effect_frames_left_--;
-            }
-
             // 1本ゲージ検出ブロックを抜ける条件（通常ゲージに戻る）
             // バーンアウト中は border_vis < 0.7 && center_bar_ratio < 0.3、
             // 通常時は 0.7 以上と 0.3 以上に跳ね上がる
             // border_lost が true の間はバーンアウトモードを維持するため、!border_lost も条件に入れる
             if (border_vis >= 0.7 && center_bar_ratio >= 0.3 && !border_lost)
             {
-                last_valid_burnout_ = false;
+                burnout_state_ = BurnoutState::NORMAL;
                 // 通常の6ブロックゲージ読み取りパスへ続く
             }
             else
@@ -493,12 +431,12 @@ namespace st6
 
                 last_valid_gauge_ = recovery_total;
                 last_valid_ratios_ = ratios;
-                // last_valid_burnout_ は true のまま（1本ゲージ検出ブロックに入り続ける）
+                // バーンアウト状態を維持（1本ゲージ検出ブロックに入り続ける）
                 extra.gauge_history.clear();
                 extra.gauge_history.push_back(recovery_total);
 
 #ifdef SCANNER_DEBUG
-                if (is_1p_)
+                if (!is_1p_)
                 {
                     cv::putText(debug_img, "BO_RECOVERY:" + std::to_string(static_cast<int>(recovery_total * 100)),
                                 cv::Point(6, gray.rows / 2), cv::FONT_HERSHEY_SIMPLEX, 0.4,
@@ -517,16 +455,13 @@ namespace st6
                 // デバッグ ROI 画像の保存 (ブロック境界線入り)
                 if (save_debug_roi_)
                 {
-                    if (is_1p_)
-                    {
-                        std::string p = is_1p_ ? "p1" : "p2";
-                        std::string path = "C:\\Users\\aquab\\AppData\\Local\\Temp\\st6-trainer\\dg_" + p + "_f" +
-                                           std::to_string(current_frame) + ".png";
-                        cv::imwrite(path, debug_img);
-                    }
+                    std::string p = is_1p_ ? "p1" : "p2";
+                    std::string path = "C:\\Users\\aquab\\AppData\\Local\\Temp\\st6-trainer\\dg_" + p + "_f" +
+                                       std::to_string(current_frame) + ".png";
+                    cv::imwrite(path, debug_img);
                 }
 #endif
-                return {recovery_total, ratios, last_valid_burnout_, false, burnout_effect_frames_left_};
+                return {recovery_total, ratios, true, false, burnout_effect_frames_left_};
             }
         }
 
@@ -538,7 +473,7 @@ namespace st6
                 cv::flip(debug_img, debug_img, 1);
             }
 #endif
-            return {last_valid_gauge_, last_valid_ratios_, last_valid_burnout_, true, 0};
+            return {last_valid_gauge_, last_valid_ratios_, false, true, 0};
         }
 
         // 6本ゲージ読み取り：各ブロックの枠線内の明るさを計算
@@ -571,30 +506,14 @@ namespace st6
             ratios = last_valid_ratios_;
         }
 
+        // NORMAL 状態では常に is_burnout = false（バーンアウト状態は
+        // 1本ゲージブロック側で true を返すため、ここでは常に false）
         bool is_burnout = false;
-        if (smoothed_total >= static_cast<double>(num_blocks_) - 0.05)
-        {
-            is_burnout = false;
-        }
-        else if (last_valid_burnout_ && border_vis < BURNOUT_BORDER_THRESH && center_bar_ratio >= 0.15)
-        {
-            is_burnout = true;
-        }
-
-        // バーンアウト解除時は満タン(6.0)にリセット
-        if (last_valid_burnout_ && !is_burnout)
-        {
-            smoothed_total = static_cast<double>(num_blocks_);
-            extra.gauge_history.clear();
-            extra.gauge_history.push_back(static_cast<double>(num_blocks_));
-        }
 
         last_valid_gauge_ = std::round(smoothed_total * 100.0) / 100.0;
         last_valid_ratios_ = ratios;
-        last_valid_burnout_ = is_burnout;
 
 #ifdef SCANNER_DEBUG
-        if (is_1p_)
         {
             cv::Mat overlay = cv::Mat::zeros(debug_img.size(), CV_8UC3);
             cv::Mat border_bgr, inner_bgr;
@@ -645,18 +564,17 @@ namespace st6
             }
         }
 #endif
-        return {last_valid_gauge_, last_valid_ratios_, last_valid_burnout_, false, burnout_effect_frames_left_};
+        return {last_valid_gauge_, last_valid_ratios_, false, false, burnout_effect_frames_left_};
     }
 
     void DriveGaugeDetectorImpl::resetCache(double initial_gauge)
     {
         last_valid_gauge_ = initial_gauge;
         last_valid_ratios_.assign(num_blocks_, initial_gauge / num_blocks_);
-        last_valid_burnout_ = false;
+        burnout_state_ = BurnoutState::NORMAL;
         burnout_effect_frames_left_ = 0;
         ImplExtraState &extra = get_extra_state(this);
         extra.gauge_history.clear();
-        extra.burnout_window = BurnoutWindowState{};
     }
 
     DriveGaugeDetector::DriveGaugeDetector()
