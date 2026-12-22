@@ -223,13 +223,11 @@ struct ScannerImpl
 
     bool open_video(const char *path, const ScanConfig *cfg)
     {
-        // Use software decoding for deterministic frame output. MSMF hardware
-        // decoding was observed to produce slightly different frames across
-        // processes, which made logo matches around the detection threshold
-        // non-reproducible.
+        // Hardware (D3D11) decoding via MSMF. Its output differs from software
+        // decoding, and template scores were measured on this path.
         std::vector<int> open_params = {
             cv::CAP_PROP_HW_ACCELERATION,
-            cv::VIDEO_ACCELERATION_NONE};
+            cv::VIDEO_ACCELERATION_ANY};
         cap.open(cv::String(path), cv::CAP_MSMF, open_params);
         if (!cap.isOpened())
         {
