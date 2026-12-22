@@ -18,16 +18,16 @@ namespace st6
     namespace
     {
         constexpr int NUM_DRIVE_BLOCKS = 6;
-        constexpr int BURNOUT_EFFECT_FRAMES = 34;
         constexpr float MASTER_BINARY_THRESH = 110.0f;
         constexpr float BORDER_LIT_THRESH = 95.0f;
         constexpr float INNER_LIT_THRESH = 70.0f;
         constexpr float CENTER_BAR_LIT_THRESH = 100.0f;
         constexpr double OCCLUDED_BORDER_THRESH = 0.20;
-        constexpr double BURNOUT_BORDER_THRESH = 0.65;
-        constexpr double BURNOUT_TRIGGER_EDGE_STD = 0.20;
-        constexpr double BURNOUT_TRIGGER_BORDER_MAX = 0.20;
-        constexpr double BURNOUT_RECOVERY_BORDER_MAX = 0.20;
+        // バーストエフェクトは表示フレーム上は進入フレームを含む35フレーム（仕様の34F経過後に回復バー開始）
+        constexpr int BURST_DISPLAY_FRAMES = 35;
+        // 回復バーは単調増加しかしないため、1フレームあたりの増加を小さく制限して外れ値を抑える
+        constexpr double RECOVERY_MAX_STEP_PER_FRAME = 0.0015;
+        constexpr double RECOVERY_SMOOTH_ALPHA = 0.25;
 
         struct EmptyDetection
         {
@@ -266,7 +266,7 @@ namespace st6
         }
         else
         {
-            working_bgr = roi_bgr; // P2も元のROIを反転させない
+            cv::flip(roi_bgr, working_bgr, 1); // P2はP1と同じ向きに揃える（マスクも反転済み）
         }
 
         cv::Mat gray;
@@ -283,6 +283,31 @@ namespace st6
 
         // 枠線の視認性を先に計算（バーンアウト判定の基準に使用）
         double border_vis = compute_masked_ratio(gray, masks.border_mask, BORDER_LIT_THRESH, masks.border_pixels);
+
+        // 診断用: 上部枠のみの可視率（通常6ブロックは上部まで点灯、回復バーは下部のみ）
+        double top_border_vis = 0.0;
+        {
+            int top_rows = std::max(1, static_cast<int>(gray.rows * 0.40));
+            cv::Mat top_mask = masks.border_mask.rowRange(0, std::min(top_rows, masks.border_mask.rows));
+            int top_px = cv::countNonZero(top_mask);
+            if (top_px > 0)
+            {
+                cv::Mat lit;
+                cv::threshold(gray.rowRange(0, top_mask.rows), lit, BORDER_LIT_THRESH, 255, cv::THRESH_BINARY);
+                cv::bitwise_and(lit, top_mask, lit);
+                top_border_vis = static_cast<double>(cv::countNonZero(lit)) / static_cast<double>(top_px);
+            }
+        }
+
+        // 診断用: 通常6ブロックの各充填率
+        double diag_blocks[NUM_DRIVE_BLOCKS] = {0, 0, 0, 0, 0, 0};
+        if (masks.valid && masks.size == gray.size())
+        {
+            for (int i = 0; i < NUM_DRIVE_BLOCKS; ++i)
+            {
+                diag_blocks[i] = compute_masked_ratio(gray, masks.block_inner_masks[i], INNER_LIT_THRESH, masks.block_max_pixels[i]);
+            }
+        }
 
         // 6本ゲージ用の中心バー矩形
         cv::Rect center_roi(
@@ -344,43 +369,139 @@ namespace st6
                                               static_cast<double>(total_mask_pixels)
                                         : 0.0;
 
+        // 診断/改善用: 右端（中央側）から連続して塗られている幅の比率
+        double recov_contig_ratio = 0.0;
+        {
+            int w = recovery_lit.cols;
+            int h = recovery_lit.rows;
+            std::vector<double> col_ratio(w, 0.0);
+            for (int x = 0; x < w; ++x)
+            {
+                int m = 0, l = 0;
+                for (int y = 0; y < h; ++y)
+                {
+                    if (mask.at<uchar>(y, x) != 0)
+                    {
+                        ++m;
+                        if (recovery_lit.at<uchar>(y, x) != 0)
+                            ++l;
+                    }
+                }
+                col_ratio[x] = (m > 0) ? static_cast<double>(l) / static_cast<double>(m) : 0.0;
+            }
+            int right = w - 1;
+            while (right >= 0 && col_ratio[right] < 0.35)
+                --right;
+            if (right >= 0)
+            {
+                int left = right;
+                int gap = 0;
+                for (int x = right; x >= 0; --x)
+                {
+                    if (col_ratio[x] >= 0.35)
+                    {
+                        left = x;
+                        gap = 0;
+                    }
+                    else
+                    {
+                        ++gap;
+                        if (gap > 2)
+                            break;
+                    }
+                }
+                recov_contig_ratio = static_cast<double>(right - left + 1) / static_cast<double>(w);
+            }
+        }
+
         cv::Mat lap;
         cv::Laplacian(gray, lap, CV_32F);
         cv::Scalar lap_mean, lap_std;
         cv::meanStdDev(lap, lap_mean, lap_std);
         double edge_std = lap_std[0];
 
-        // 枠線が見えなくなっているか（バーンアウト突入の兆候）
+        // 枠線が見えなくなっているか（デバッグ表示用）
         const bool border_lost = border_vis < OCCLUDED_BORDER_THRESH;
 
-        // バーンアウト状態マシン：状態遷移
-        // NORMAL -> BURNOUT: 枠線が消え、1本線が明確に見えたらバーンアウト状態へ（瞬間発生）
-        // P1/P2 は左右対称で向きが違うだけなので、同じ閾値を使用
-        // recovery_bar で「1本線が明確に見える」ことを確認し、ゲージ量が検知できないだけの
-        // 通常状態（枠線消失のみ）をバーンアウトと誤認しない
-        const double burnout_border_min = 0.09;
-        const double burnout_border_thresh = 0.20;
-        const double burnout_recovery_thresh = 0.05;
-        if (burnout_state_ == BurnoutState::NORMAL &&
-            center_bar_ratio < 0.05 &&
-            border_vis >= burnout_border_min &&
-            border_vis < burnout_border_thresh &&
-            recovery_bar_ratio > burnout_recovery_thresh)
+        // ブロック比率の正規化（構造整合性チェック用）
+        auto normalize_block = [](double v) -> double
         {
-            burnout_state_ = BurnoutState::BURNOUT;
-            burnout_effect_frames_left_ = BURNOUT_EFFECT_FRAMES;
-        }
-        // BURNOUT -> NORMAL: 6ブロックが明確に見えたら通常状態へ戻る
-        else if (burnout_state_ == BurnoutState::BURNOUT &&
-                 border_vis >= 0.6 && center_bar_ratio >= 0.1 && !border_lost)
+            if (v < 0.06)
+                return 0.0;
+            if (v > 0.94)
+                return 1.0;
+            return v;
+        };
+        double norm_blocks[NUM_DRIVE_BLOCKS];
+        for (int i = 0; i < NUM_DRIVE_BLOCKS; ++i)
         {
-            burnout_state_ = BurnoutState::NORMAL;
+            norm_blocks[i] = normalize_block(diag_blocks[i]);
         }
 
-        // エフェクト期間のカウントダウン
-        if (burnout_effect_frames_left_ > 0)
+        // バーンアウト状態マシン：状態遷移
+        // 1) NORMAL -> BURNOUT:
+        //    バーストエフェクト（全ブロック・枠線が一斉に白く発光し、1本バーが中央付近に現れる）
+        //    の特徴的な構造と、直前の低ゲージ履歴を条件にする。
+        //    キャラ被りによる枠線・中央バーの一時的な低下だけでは遷移しない。
+        const bool prev_border_low_for_burst = prev_border_vis_ < 0.60;
+        prev_border_vis_ = border_vis;
+
+        const bool burst_flash =
+            border_vis >= 0.90 &&
+            top_border_vis >= 0.90 &&
+            center_bar_ratio >= 0.90 &&
+            recovery_bar_ratio >= 0.15 && recovery_bar_ratio <= 0.55 &&
+            empty_detection.yellow_pixels >= 80 &&
+            prev_border_low_for_burst &&
+            frames_since_low_gauge_ <= 90;
+
+        // 2) BURNOUT -> NORMAL:
+        //    バースト終了後の回復バーから通常6ブロックへの復帰は、
+        //    右側（中央側）ブロックから一斉に点灯するワイプパターン、または
+        //    6ブロック全体＋上部枠の完全復帰で判定する。
+        //    回復中のキャラ被りで枠線・中央バーが一時的に上がるだけでは復帰しない。
+        const bool right_wipe_restore =
+            top_border_vis >= 0.75 &&
+            norm_blocks[2] >= 0.85 && norm_blocks[3] >= 0.85 &&
+            norm_blocks[4] >= 0.85 && norm_blocks[5] >= 0.85 &&
+            norm_blocks[0] <= 0.55 && norm_blocks[1] <= 0.60 &&
+            empty_detection.yellow_pixels >= 40;
+        const double min_norm_block = *std::min_element(norm_blocks, norm_blocks + NUM_DRIVE_BLOCKS);
+        const bool full_restore =
+            min_norm_block >= 0.88 &&
+            top_border_vis >= 0.85 &&
+            border_vis >= 0.80 &&
+            center_bar_ratio >= 0.50;
+
+        bool exited_burnout = false;
+        if (burnout_state_ == BurnoutState::NORMAL)
         {
-            burnout_effect_frames_left_--;
+            if (burst_flash)
+            {
+                burnout_state_ = BurnoutState::BURNOUT;
+                // 進入フレームを含む35表示フレームをバーストとして扱う
+                burnout_effect_frames_left_ = BURST_DISPLAY_FRAMES;
+                recovery_estimate_ = -1.0;
+                frames_since_low_gauge_ = 1000000;
+                occlusion_hold_frames_ = 0;
+                extra.gauge_history.clear();
+                last_valid_gauge_ = 0.0;
+                last_valid_ratios_.assign(num_blocks_, 0.0);
+            }
+        }
+        else if (burnout_state_ == BurnoutState::BURNOUT &&
+                 burnout_effect_frames_left_ <= 0 &&
+                 (right_wipe_restore || full_restore))
+        {
+            burnout_state_ = BurnoutState::NORMAL;
+            burnout_effect_frames_left_ = 0;
+            recovery_estimate_ = -1.0;
+            frames_since_low_gauge_ = 1000000;
+            occlusion_hold_frames_ = 0;
+            extra.gauge_history.clear();
+            last_valid_gauge_ = static_cast<double>(num_blocks_);
+            last_valid_ratios_.assign(num_blocks_, 1.0);
+            exited_burnout = true;
         }
 
 #ifdef SCANNER_DEBUG
@@ -392,14 +513,18 @@ namespace st6
                 const char *tag = is_1p_ ? "P1" : "P2";
                 std::cout << "[DG_DEBUG] " << tag << " (" << (current_frame + 1) << "F)"
                           << " border_vis=" << border_vis
+                          << " top_border=" << top_border_vis
                           << " center_bar=" << center_bar_ratio
                           << " recovery_bar=" << recovery_bar_ratio
+                          << " recov_contig=" << recov_contig_ratio
                           << " edge_std=" << edge_std
                           << " last_g=" << last_valid_gauge_
                           << " bo=" << (burnout_state_ == BurnoutState::BURNOUT ? 1 : 0)
                           << " border_lost=" << border_lost
                           << " detected=" << empty_detection.detected
                           << " yellow_pixels=" << empty_detection.yellow_pixels
+                          << " blocks=" << diag_blocks[0] << "," << diag_blocks[1] << "," << diag_blocks[2]
+                          << "," << diag_blocks[3] << "," << diag_blocks[4] << "," << diag_blocks[5]
                           << std::endl;
             }
         }
@@ -408,61 +533,80 @@ namespace st6
         // バーンアウト中の1本ゲージ検出モード（1本連続バー）
         if (burnout_state_ == BurnoutState::BURNOUT)
         {
-            // 1本ゲージ検出ブロックを抜ける条件（通常ゲージに戻る）
-            // バーンアウト中は border_vis < 0.7 && center_bar_ratio < 0.3、
-            // 通常時は 0.7 以上と 0.3 以上に跳ね上がる
-            // border_lost が true の間はバーンアウトモードを維持するため、!border_lost も条件に入れる
-            if (border_vis >= 0.7 && center_bar_ratio >= 0.3 && !border_lost)
+            if (burnout_effect_frames_left_ > 0)
             {
-                burnout_state_ = BurnoutState::NORMAL;
-                // 通常の6ブロックゲージ読み取りパスへ続く
-            }
-            else
-            {
-                // 一本連続バー（バーンアウト中またはスタン期間中）の幅からゲージ量を計算
-                double recovery_total = std::clamp(recovery_bar_ratio * 6.0, 0.0, static_cast<double>(num_blocks_));
-                recovery_total = std::round(recovery_total * 100.0) / 100.0;
-
-                std::vector<double> ratios(num_blocks_, recovery_total / static_cast<double>(num_blocks_));
-                for (int i = 0; i < num_blocks_; ++i)
-                {
-                    ratios[i] = std::round(ratios[i] * 100.0) / 100.0;
-                }
-
-                last_valid_gauge_ = recovery_total;
-                last_valid_ratios_ = ratios;
-                // バーンアウト状態を維持（1本ゲージ検出ブロックに入り続ける）
+                // バーストエフェクト期間中はゲージ量を0.0として扱う
+                burnout_effect_frames_left_--;
+                std::vector<double> ratios(num_blocks_, 0.0);
                 extra.gauge_history.clear();
-                extra.gauge_history.push_back(recovery_total);
+                last_valid_gauge_ = 0.0;
+                last_valid_ratios_ = ratios;
+                return {0.0, ratios, true, false, burnout_effect_frames_left_};
+            }
+
+            // 一本連続バー（バーンアウト中またはスタン期間中）の幅からゲージ量を計算。
+            // 回復バーは時間とともに単調増加するため、1フレームの小さな変化だけを採用し、
+            // キャラ被り等によるスパイクや減少を無視する。
+            const double measured = std::clamp(recovery_bar_ratio, 0.0, 1.0);
+            if (recovery_estimate_ < 0.0)
+            {
+                recovery_estimate_ = measured;
+            }
+            else if (measured > recovery_estimate_ &&
+                     (measured - recovery_estimate_) <= 0.05)
+            {
+                double step = (measured - recovery_estimate_) * RECOVERY_SMOOTH_ALPHA;
+                step = std::min(step, RECOVERY_MAX_STEP_PER_FRAME);
+                recovery_estimate_ += step;
+            }
+
+            double recovery_total = std::clamp(recovery_estimate_ * 6.0, 0.0, static_cast<double>(num_blocks_));
+            recovery_total = std::round(recovery_total * 100.0) / 100.0;
+
+            std::vector<double> ratios(num_blocks_, recovery_total / static_cast<double>(num_blocks_));
+            for (int i = 0; i < num_blocks_; ++i)
+            {
+                ratios[i] = std::round(ratios[i] * 100.0) / 100.0;
+            }
+
+            last_valid_gauge_ = recovery_total;
+            last_valid_ratios_ = ratios;
+            // バーンアウト状態を維持（1本ゲージ検出ブロックに入り続ける）
+            extra.gauge_history.clear();
+            extra.gauge_history.push_back(recovery_total);
 
 #ifdef SCANNER_DEBUG
-                if (!is_1p_)
-                {
-                    cv::putText(debug_img, "BO_RECOVERY:" + std::to_string(static_cast<int>(recovery_total * 100)),
-                                cv::Point(6, gray.rows / 2), cv::FONT_HERSHEY_SIMPLEX, 0.4,
-                                cv::Scalar(0, 200, 255), 1, cv::LINE_AA);
-                    // 1本ゲージ読み取り範囲（recovery_roi）を黄色い平行四辺形でデバッグ描画
-                    // P1 は "\" 向き（左上から右下へ下がる方向）
-                    std::vector<cv::Point> parallelogram_points = {
-                        cv::Point(recovery_roi.x, recovery_roi.y),
-                        cv::Point(recovery_roi.x + recovery_roi.width, recovery_roi.y),
-                        cv::Point(recovery_roi.x + recovery_roi.width + slant, recovery_roi.y + recovery_roi.height),
-                        cv::Point(recovery_roi.x + slant, recovery_roi.y + recovery_roi.height)};
-                    cv::drawContours(debug_img, std::vector<std::vector<cv::Point>>{parallelogram_points}, 0,
-                                     cv::Scalar(0, 255, 255), 2, cv::LINE_AA);
-                }
-
-                // デバッグ ROI 画像の保存 (ブロック境界線入り)
-                if (save_debug_roi_)
-                {
-                    std::string p = is_1p_ ? "p1" : "p2";
-                    std::string path = "C:\\Users\\aquab\\AppData\\Local\\Temp\\st6-trainer\\dg_" + p + "_f" +
-                                       std::to_string(current_frame) + ".png";
-                    cv::imwrite(path, debug_img);
-                }
-#endif
-                return {recovery_total, ratios, true, false, burnout_effect_frames_left_};
+            if (!is_1p_)
+            {
+                cv::putText(debug_img, "BO_RECOVERY:" + std::to_string(static_cast<int>(recovery_total * 100)),
+                            cv::Point(6, gray.rows / 2), cv::FONT_HERSHEY_SIMPLEX, 0.4,
+                            cv::Scalar(0, 200, 255), 1, cv::LINE_AA);
+                // 1本ゲージ読み取り範囲（recovery_roi）を黄色い平行四辺形でデバッグ描画
+                // P1 は "\" 向き（左上から右下へ下がる方向）
+                std::vector<cv::Point> parallelogram_points = {
+                    cv::Point(recovery_roi.x, recovery_roi.y),
+                    cv::Point(recovery_roi.x + recovery_roi.width, recovery_roi.y),
+                    cv::Point(recovery_roi.x + recovery_roi.width + slant, recovery_roi.y + recovery_roi.height),
+                    cv::Point(recovery_roi.x + slant, recovery_roi.y + recovery_roi.height)};
+                cv::drawContours(debug_img, std::vector<std::vector<cv::Point>>{parallelogram_points}, 0,
+                                 cv::Scalar(0, 255, 255), 2, cv::LINE_AA);
             }
+
+            // デバッグ ROI 画像の保存 (ブロック境界線入り)
+            if (save_debug_roi_)
+            {
+                std::string p = is_1p_ ? "p1" : "p2";
+                std::string path = "C:\\Users\\aquab\\AppData\\Local\\Temp\\st6-trainer\\dg_" + p + "_f" +
+                                   std::to_string(current_frame) + ".png";
+                cv::imwrite(path, debug_img);
+            }
+#endif
+            return {recovery_total, ratios, true, false, 0};
+        }
+
+        if (exited_burnout)
+        {
+            return {last_valid_gauge_, last_valid_ratios_, false, false, 0};
         }
 
         if (!masks.valid || masks.size != gray.size())
@@ -481,8 +625,7 @@ namespace st6
         double raw_total = 0.0;
         for (int i = 0; i < num_blocks_; ++i)
         {
-            double r = compute_masked_ratio(
-                gray, masks.block_inner_masks[i], INNER_LIT_THRESH, masks.block_max_pixels[i]);
+            double r = diag_blocks[i];
             if (r < 0.02)
                 r = 0.0;
             else if (r > 0.98)
@@ -490,6 +633,43 @@ namespace st6
             ratios[i] = std::round(r * 100.0) / 100.0;
             raw_total += ratios[i];
         }
+
+        // 遮蔽・構造不整合の検出:
+        // 正常な6ブロック表示は中心側（index 0）から外側へ単調に減少し、
+        // 部分点灯ブロックは最大1個である。キャラ被りでブロックの点灯順が崩れたり
+        // 複数ブロックが中途半端に点灯したフレームは信頼できないものとして前回値を保持する。
+        bool pattern_violation = false;
+        int partial_count = 0;
+        for (int i = 0; i < NUM_DRIVE_BLOCKS; ++i)
+        {
+            if (norm_blocks[i] > 0.12 && norm_blocks[i] < 0.88)
+            {
+                partial_count++;
+            }
+            if (i > 0 && norm_blocks[i] > norm_blocks[i - 1] + 0.15)
+            {
+                pattern_violation = true;
+            }
+        }
+        const bool abrupt_drop =
+            (raw_total < last_valid_gauge_ - 1.5) &&
+            (border_vis < 0.30 || center_bar_ratio < 0.12);
+        const bool unreliable =
+            pattern_violation ||
+            partial_count >= 2 ||
+            (abrupt_drop && occlusion_hold_frames_ < 15);
+
+        if (unreliable)
+        {
+            occlusion_hold_frames_++;
+            if (frames_since_low_gauge_ < 1000000)
+            {
+                frames_since_low_gauge_++;
+            }
+            extra.gauge_history.clear();
+            return {last_valid_gauge_, last_valid_ratios_, false, true, 0};
+        }
+        occlusion_hold_frames_ = 0;
 
         extra.gauge_history.push_back(raw_total);
         if (static_cast<int>(extra.gauge_history.size()) > smoothing_window_)
@@ -512,6 +692,15 @@ namespace st6
 
         last_valid_gauge_ = std::round(smoothed_total * 100.0) / 100.0;
         last_valid_ratios_ = ratios;
+
+        if (last_valid_gauge_ <= 2.0)
+        {
+            frames_since_low_gauge_ = 0;
+        }
+        else if (frames_since_low_gauge_ < 1000000)
+        {
+            frames_since_low_gauge_++;
+        }
 
 #ifdef SCANNER_DEBUG
         {
@@ -573,6 +762,10 @@ namespace st6
         last_valid_ratios_.assign(num_blocks_, initial_gauge / num_blocks_);
         burnout_state_ = BurnoutState::NORMAL;
         burnout_effect_frames_left_ = 0;
+        recovery_estimate_ = -1.0;
+        frames_since_low_gauge_ = 1000000;
+        occlusion_hold_frames_ = 0;
+        prev_border_vis_ = 0.0;
         ImplExtraState &extra = get_extra_state(this);
         extra.gauge_history.clear();
     }

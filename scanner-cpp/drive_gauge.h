@@ -119,6 +119,11 @@ private:
     BurnoutState burnout_state_ = BurnoutState::NORMAL;
     int burnout_effect_frames_left_ = 0;
     static constexpr int BURNOUT_EFFECT_DURATION = 34;
+    // 遮蔽対策・回復バー用の時間的状態
+    double recovery_estimate_ = -1.0;
+    int frames_since_low_gauge_ = 1000000;
+    int occlusion_hold_frames_ = 0;
+    double prev_border_vis_ = 0.0;
 
 #ifdef SCANNER_DEBUG
     // デバッグログ出力フレーム範囲
