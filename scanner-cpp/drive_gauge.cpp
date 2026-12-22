@@ -247,8 +247,8 @@ namespace st6
         (void)get_extra_state(this);
 
 #ifdef SCANNER_DEBUG
-        debug_frame_start_ = 2140;
-        debug_frame_range_ = 1360;
+        debug_frame_start_ = 0;
+        debug_frame_range_ = 0;
 #endif
     }
 
