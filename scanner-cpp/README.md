@@ -198,7 +198,7 @@ Expected directory layout:
 │   ├── final_round.png               # Final round logo
 │   ├── ko.png                        # Round end (KO) logo
 │   ├── time_over.png                 # Round end (time over) logo
-│   └── wins.png                      # Match end logo
+│   └── win.png                       # Match end logo (WIN / WINS)
 ├── num/                              # Digit templates (frame meter)
 │   ├── 0.png ... 9.png
 │   └── ...
@@ -515,7 +515,7 @@ WaitFight  →  RoundActive  →  PostRound  →  (WaitFight | MatchEnded)
 | `RoundActive` | `fight.png` confirmed after `min_round_frames` (missed round-end logo fallback) | `RoundActive` (next round, intro offset applied) |
 | `PostRound` | `round.png` / `final_round.png` confirmed | `WaitFight` (next round) |
 | `PostRound` | `fight.png` confirmed after `min_fight_frames` | `RoundActive` (fallback) |
-| `PostRound` | `wins.png` confirmed or BO3 wins reached | `MatchEnded` (`MatchEnded` event) |
+| `PostRound` | `win.png` confirmed or BO3 wins reached | `MatchEnded` (`MatchEnded` event) |
 
 Transition gates are separate (`min_round_frames`, `min_post_round_frames`, `min_fight_frames`) so that next-round logos are not blocked by the round-end gate. Logos require `logo_confirm_frames` consecutive matches (default 2), and the fight logo is followed by `fight_intro_frames` (default 84) before battle telemetry starts. When the round-end logo is missed, the next round's `fight.png` closes the previous round with `end_reason=2` (unknown/decision) and starts the next round using the last valid HP values. HP-based round transitions are intentionally not used because poison/HUD effects can make the HP gauge read false low/full values mid-round.
 

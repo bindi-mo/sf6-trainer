@@ -32,10 +32,11 @@ namespace hud_offset
     constexpr int ROUND_FIGHT_X = 529;
     constexpr int ROUND_FIGHT_Y = 370;
     constexpr int ROUND_FIGHT_MARGIN = 50;
-    // "WIN" / "WINS" overlay shown at match end (wins.png template top-left
-    // origin; margin 50 => search x 700..800 covers both centered layouts)
-    constexpr int ROUND_WINS_X = 750;
-    constexpr int ROUND_WINS_Y = 800;
+    // "WIN" / "WINS" overlay shown at match end.
+    // A single search ROI centered between both layouts covers WIN (x=781)
+    // and WINS (x=720) within margin 50 (searchable top-left x 700..800).
+    constexpr int ROUND_MATCH_END_X = 750;
+    constexpr int ROUND_MATCH_END_Y = 805;
 }
 
 #endif // HUD_OFFSET_H

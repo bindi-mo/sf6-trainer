@@ -28,8 +28,8 @@ using namespace std;
 using namespace st6;
 
 // Fixed round-logo template identifiers (array index order matches the
-// template files loaded from templates/round_logos/). "win.png" is
-// intentionally excluded (win vs wins is handled separately).
+// template files loaded from templates/round_logos/). "win.png" matches both
+// WIN and WINS match-end banners (WINS contains WIN as its prefix).
 enum class RoundLogo : size_t
 {
     Fight = 0,
@@ -37,17 +37,17 @@ enum class RoundLogo : size_t
     FinalRound,
     Ko,
     TimeOver,
-    Wins,
+    Win,
     Count
 };
 
 constexpr size_t kRoundLogoCount = static_cast<size_t>(RoundLogo::Count);
 
 constexpr const char *kRoundLogoNames[kRoundLogoCount] = {
-    "fight", "round", "final_round", "ko", "time_over", "wins"};
+    "fight", "round", "final_round", "ko", "time_over", "win"};
 
 constexpr const char *kRoundLogoFiles[kRoundLogoCount] = {
-    "fight.png", "round.png", "final_round.png", "ko.png", "time_over.png", "wins.png"};
+    "fight.png", "round.png", "final_round.png", "ko.png", "time_over.png", "win.png"};
 
 static constexpr size_t round_logo_index(RoundLogo logo)
 {
@@ -176,6 +176,8 @@ struct ScannerImpl
     // Round logo templates (fixed enum/array; loaded from templates/round_logos/)
     std::array<TemplateEntry, kRoundLogoCount> round_logos;
     bool round_logos_loaded;
+    // Half-resolution win.png template cached for match-end detection
+    Mat match_end_half_template;
 
     // Round flow state machine (see round_flow.h)
     unique_ptr<RoundFlowController> round_flow;
@@ -479,6 +481,8 @@ struct ScannerImpl
             TemplateEntry &entry = round_logos[i];
             entry.name = kRoundLogoNames[i];
             entry.gray_image = tmpl;
+            if (i == round_logo_index(RoundLogo::Win))
+                resize(tmpl, match_end_half_template, Size(), 0.5, 0.5, INTER_AREA);
             loaded_count++;
             cout << "[Scanner] round logo loaded: " << kRoundLogoNames[i]
                  << " (" << tmpl.cols << "x" << tmpl.rows << ")" << endl;
@@ -713,21 +717,24 @@ struct ScannerImpl
         return RoundLogo::Count;
     }
 
-    // 対戦終了ロゴ（wins.png）を検出（ROI: x=720, y=906、スコアを返す、見つからなければ -1）
-    double detect_wins_logo(const Mat &frame, int roi_x, int roi_y) const
+    // 対戦終了ロゴ（win.png）を検出（0.5 倍解像度、スコアを返す、見つからなければ -1）
+    // win.png は WIN 部分のテンプレートなので、WIN / WINS のどちらにも一致する。
+    double detect_match_end_logo(const Mat &frame) const
     {
         int w = 0, h = 0;
-        if (!get_template_size(RoundLogo::Wins, w, h) || w <= 0 || h <= 0)
+        if (!get_template_size(RoundLogo::Win, w, h) || w <= 0 || h <= 0)
         {
-            cout << "[Scanner] detect_wins_logo: wins template not found or invalid size" << endl;
+            cout << "[Scanner] detect_match_end_logo: win template not found or invalid size" << endl;
             return -1.0;
         }
+        if (match_end_half_template.empty())
+            return -1.0;
 
         const int margin = 50;
-        int x_start = std::max(0, roi_x - margin);
-        int y_start = std::max(0, roi_y - margin);
-        int x_end = std::min(frame.cols, roi_x + w + margin);
-        int y_end = std::min(frame.rows, roi_y + h + margin);
+        int x_start = std::max(0, hud_offset::ROUND_MATCH_END_X - margin);
+        int y_start = std::max(0, hud_offset::ROUND_MATCH_END_Y - margin);
+        int x_end = std::min(frame.cols, hud_offset::ROUND_MATCH_END_X + w + margin);
+        int y_end = std::min(frame.rows, hud_offset::ROUND_MATCH_END_Y + h + margin);
         if (x_start >= x_end || y_start >= y_end)
             return -1.0;
 
@@ -735,10 +742,20 @@ struct ScannerImpl
         if (roi.empty())
             return -1.0;
 
-        Mat gray_roi;
+        Mat gray_roi, half_roi;
         cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
+        resize(gray_roi, half_roi, Size(), 0.5, 0.5, INTER_AREA);
 
-        return match_round_log_template(gray_roi, RoundLogo::Wins);
+        if (match_end_half_template.cols > half_roi.cols ||
+            match_end_half_template.rows > half_roi.rows)
+            return -1.0;
+
+        Mat result;
+        matchTemplate(half_roi, match_end_half_template, result, TM_CCOEFF_NORMED);
+        double min_val, max_val;
+        Point min_loc, max_loc;
+        minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+        return max_val;
     }
 
     // Detect Y offsets from real gauge positions (Phase 5)
@@ -2091,14 +2108,9 @@ extern "C"
 
                         if (impl->round_flow->wants_wins_search(frame_idx))
                         {
-                            double score = impl->detect_wins_logo(frame, hud_offset::ROUND_WINS_X, hud_offset::ROUND_WINS_Y);
-                            signals.wins_logo = score > 0.60;
-                            if (signals.wins_logo)
-                            {
-                                cout << "[Scanner] WINS logo detected at frame " << frame_idx
-                                     << " (score=" << score
-                                     << ", diff_from_round_end=" << diff_from_round_end << ")" << endl;
-                            }
+                            constexpr double kMatchEndLogoThreshold = 0.60;
+                            double score = impl->detect_match_end_logo(frame);
+                            signals.wins_logo = score > kMatchEndLogoThreshold;
                         }
 
                         if (impl->round_flow->wants_round_logo_search(frame_idx))
