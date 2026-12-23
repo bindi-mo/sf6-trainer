@@ -31,12 +31,12 @@ public:
     bool loaded() const { return char_templates_loaded_; }
 
 private:
-    static cv::Mat to_max_channel(const cv::Mat &src);
     static double match_right_aligned(const cv::Mat &feat_roi_p2,
                                       const cv::Mat &feat_tmpl,
                                       double scale,
-                                      int &out_match_x,
-                                      int &out_right_diff);
+                                      int target_right,
+                                      int tolerance_px,
+                                      int &out_match_x);
 
     void detect_p1(const cv::Mat &frame, int char_y_start, int char_y_end,
                    double confidence_threshold,
