@@ -38,15 +38,15 @@ namespace st6
     // SAゲージ設定（輝度ベースなので HSV 範囲は不要）
     struct SaGaugeConfig
     {
-        int occluded_threshold; // ゲージ遮蔽判定閾値 (ピクセル数)
-        double min_confidence;  // 最小信頼度
+        int occluded_threshold = 10; // ゲージ遮蔽判定閾値 (ピクセル数)
+        double min_confidence = 0.3; // 最小信頼度
 
         // 数値テンプレートマッチング設定
-        std::string template_pack_path; // テンプレートパックルート
-        double number_threshold;        // 数値マッチ閾値 (既定 0.75)
-        int number_latch_frames;        // 数値確定に必要な連続フレーム数 (既定 3)
-        int ca_level;                   // CA を表す数値 (既定 4)
-        int number_roi_pad_x;           // 数値 ROI の左右拡張ピクセル (既定 8)
+        std::string template_pack_path;     // テンプレートパックルート
+        double number_threshold = 0.7;      // 数値マッチ閾値 (既定 0.75)
+        int number_latch_frames = 3;        // 数値確定に必要な連続フレーム数 (既定 3)
+        int ca_level = 4;                   // CA を表す数値 (既定 4)
+        int number_roi_pad_x = 8;           // 数値 ROI の左右拡張ピクセル (既定 8)
     };
 
     // 三角形ゲージの幾何パラメータ（内部用）

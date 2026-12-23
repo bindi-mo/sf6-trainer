@@ -3,6 +3,7 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <vector>
 
@@ -27,7 +28,11 @@ namespace st6
         GaugeCalibParams g_p2_calib;
 
         // 指定した傾き slope でグレースケール画像のシアリング縦平均プロファイルを作成
-        std::vector<float> compute_sheared_profile(const cv::Mat &gray, float slope)
+        // out_std を渡すと各列の縦方向輝度ばらつき（標準偏差）も返す。
+        // ゲージ塗りつぶし部分は縦方向に一様（ばらつきが小さい）で、キャラクター等の
+        // 遮蔽が重なるとこの値が大きくなるため、検出結果の妥当性判定に使用する。
+        std::vector<float> compute_sheared_profile(const cv::Mat &gray, float slope,
+                                                   std::vector<float> *out_std = nullptr)
         {
             int h = gray.rows;
             int w = gray.cols;
@@ -36,17 +41,80 @@ namespace st6
             if (prof_w <= 20) return {};
 
             std::vector<float> lum(prof_w, 0.0f);
+            if (out_std)
+                out_std->assign(prof_w, 0.0f);
             for (int x = 0; x < prof_w; ++x)
             {
                 float sum = 0.0f;
+                float sum_sq = 0.0f;
                 for (int y = 0; y < h; ++y)
                 {
                     int sx = x + static_cast<int>(y * slope + 0.5f);
-                    sum += static_cast<float>(gray.at<uchar>(y, sx));
+                    float v = static_cast<float>(gray.at<uchar>(y, sx));
+                    sum += v;
+                    sum_sq += v * v;
                 }
-                lum[x] = sum / static_cast<float>(h);
+                float mean = sum / static_cast<float>(h);
+                lum[x] = mean;
+                if (out_std)
+                {
+                    float var = sum_sq / static_cast<float>(h) - mean * mean;
+                    (*out_std)[x] = std::sqrt(std::max(0.0f, var));
+                }
             }
             return lum;
+        }
+
+        // 現在HP（回復不能な残量）として表示される塗りつぶし色か判定する。
+        // P1: 通常のマゼンタ系、P2: 青/紫系、両者共通で低体力時の明るい黄色。
+        // リカバラブルダメージ（暗い黄色/オリーブ色）や枠線、背景は除外する。
+        bool is_current_hp_fill_pixel(const cv::Vec3b &px, bool is_p1)
+        {
+            float B = static_cast<float>(px[0]);
+            float G = static_cast<float>(px[1]);
+            float R = static_cast<float>(px[2]);
+
+            // 低体力時（25%以下）は明るい黄色になる。枠線の薄い黄色は B が高く
+            // なるため B<=118 で区別する。
+            bool yellow = (R >= 240.0f && G >= 220.0f && B <= 118.0f &&
+                           (R - G) >= -8.0f && (G - B) >= 105.0f);
+            if (is_p1)
+            {
+                bool magenta = (R >= 100.0f && G <= 70.0f &&
+                                (R - G) >= 60.0f && (R - B) >= 25.0f);
+                return magenta || yellow;
+            }
+            bool purple = (B >= 100.0f && (B - G) >= 45.0f &&
+                           (R - G) >= 20.0f && R >= 75.0f);
+            bool blue = (B >= 100.0f && (B - R) >= 50.0f &&
+                         G >= 40.0f && R <= 125.0f);
+            return purple || blue || yellow;
+        }
+
+        // 各シアリング列で現在HPの塗りつぶし色が何割を占めるかを返す。
+        std::vector<float> compute_color_fill_profile(const cv::Mat &roi_bgr,
+                                                      float slope,
+                                                      bool is_p1)
+        {
+            int h = roi_bgr.rows;
+            int w = roi_bgr.cols;
+            int max_shift = static_cast<int>(h * slope) + 2;
+            int prof_w = w - max_shift;
+            if (prof_w <= 20) return {};
+
+            std::vector<float> frac(prof_w, 0.0f);
+            for (int x = 0; x < prof_w; ++x)
+            {
+                int count = 0;
+                for (int y = 0; y < h; ++y)
+                {
+                    int sx = x + static_cast<int>(y * slope + 0.5f);
+                    if (is_current_hp_fill_pixel(roi_bgr.at<cv::Vec3b>(y, sx), is_p1))
+                        ++count;
+                }
+                frac[x] = static_cast<float>(count) / static_cast<float>(h);
+            }
+            return frac;
         }
 
         // ピーク付近のサブピクセル重心位置（放物線/重み付き平均）を算出
@@ -320,13 +388,9 @@ namespace st6
                      p2_full_gray, cv::COLOR_BGR2GRAY);
         const int p1_border_run = gauge_frame_border_run(p1_full_gray);
         const int p2_border_run = gauge_frame_border_run(p2_full_gray);
-        // For reading HP values, require a visible bar border on that player's
-        // gauge; otherwise hold the previous valid value. The border only spans
-        // the remaining HP portion, so a partial bar still passes once it is
-        // wide enough (about 3% HP).
-        constexpr int kGaugeValueMinBorderRunPx = 24;
-        const bool p1_value_valid = p1_border_run >= kGaugeValueMinBorderRunPx;
-        const bool p2_value_valid = p2_border_run >= kGaugeValueMinBorderRunPx;
+        // Border-run is still used for gauge_present (KO winner hint), but HP
+        // value detection must also handle low-health yellow gauges whose
+        // white border has low luminance contrast against the fill.
         // Looser threshold per player for winner hints (which gauge remains
         // visible after a KO even in dimmed KO effects).
         constexpr int kGaugeHintMinBorderRunPx = 8;
@@ -335,17 +399,25 @@ namespace st6
 
         // 色を使わないグレースケール＋傾き補正（シアリング）エッジ検出ロジック
         // 初期化時にマスター画像から自動探索した斜め傾き(skew_slope)と枠線基準位置(full_start_x, full_end_x)を使用
-        auto process_roi = [&](const cv::Mat& roi, const GaugeCalibParams& calib) -> double {
+        auto process_roi = [&](const cv::Mat& roi, const GaugeCalibParams& calib,
+                               int border_run, bool is_p1) -> double {
             if (roi.empty() || roi.cols < 20 || roi.rows < 3) return -1.0;
 
-            // 1. グレースケール変換（色情報を完全に破棄）
+            // 1. グレースケール変換
             cv::Mat gray;
             cv::cvtColor(roi, gray, cv::COLOR_BGR2GRAY);
 
-            // 2. キャリブレーション済み傾きで縦方向の平均輝度プロファイル lum[x] を作成
-            std::vector<float> lum = compute_sheared_profile(gray, calib.skew_slope);
+            // 2. キャリブレーション済み傾きで縦方向の平均輝度プロファイル lum[x] と
+            //    各列の縦方向輝度ばらつき(std)を作成
+            std::vector<float> lum_std;
+            std::vector<float> lum = compute_sheared_profile(gray, calib.skew_slope, &lum_std);
             int prof_w = static_cast<int>(lum.size());
-            if (prof_w <= 20) return -1.0;
+            if (prof_w <= 20 || static_cast<int>(lum_std.size()) != prof_w) return -1.0;
+
+            // 2b. 現在HPの塗りつぶし色プロファイル（リカバラブルダメージ除外）
+            std::vector<float> fill_frac =
+                compute_color_fill_profile(roi, calib.skew_slope, is_p1);
+            if (static_cast<int>(fill_frac.size()) != prof_w) return -1.0;
 
             // 3. 基準となる左右端位置の決定（キャリブレーション済みならそのサブピクセル位置を使用）
             double base_start_x = 0.0;
@@ -395,39 +467,152 @@ namespace st6
                 return -1.0;  // キャラクター等による枠線遮蔽
             }
 
-            // 4. ゲージ内部の「白い斜め境界線」を探索
-            //    満タン時の左端枠線(base_start_x)と区別するため、枠線幅ぶん内側(+6px)から探索開始
-            //    右端の固定枠線に近い位置は枠線自体の肩を境界線と誤認するため -12px までとする
-            int search_begin = static_cast<int>(base_start_x + 6.0);
-            int search_end = static_cast<int>(base_end_x - 12.0);
-            float detected_prominence = 0.0f;
-            int detected_peak_x = -1;
+            // 指定列範囲の縦方向輝度ばらつきが小さいか（ゲージ塗りつぶしが一様か）を評価
+            auto region_vertical_std = [&](int begin_x, int end_x,
+                                           double &out_mean_std,
+                                           double &out_noisy_fraction) -> bool {
+                begin_x = std::max(0, begin_x);
+                end_x = std::min(prof_w - 1, end_x);
+                if (end_x <= begin_x) return false;
+                double sum_std = 0.0;
+                int count = 0;
+                int noisy = 0;
+                for (int x = begin_x; x <= end_x; ++x)
+                {
+                    sum_std += static_cast<double>(lum_std[x]);
+                    if (lum_std[x] > 25.0f) ++noisy;
+                    ++count;
+                }
+                out_mean_std = sum_std / static_cast<double>(count);
+                out_noisy_fraction = static_cast<double>(noisy) / static_cast<double>(count);
+                return true;
+            };
 
+            // 4. ゲージ内部の「白い斜め境界線」を探索
+            //    満タン時の左端枠線(base_start_x)と区別するため、枠線幅ぶん内側(+6px)から探索開始。
+            //    右端は固定枠線の肩を避けつつ、残量が極小のときの境界線も拾える位置まで見る。
+            //    リカバラブルダメージ区間がある場合は外側と内側の2本の境界線が現れるため、
+            //    右側に現在HPの塗りつぶし色が続く境界線を右から順に採用する。
+            int search_begin = static_cast<int>(base_start_x + 6.0);
+            int search_end = std::min(prof_w - 2, static_cast<int>(base_end_x - 5.0));
+
+            struct PeakGroup
+            {
+                int best_x = -1;
+                float best_prominence = 0.0f;
+                int last_x = -1;
+            };
+            std::vector<PeakGroup> groups;
             for (int x = search_begin; x <= search_end; ++x)
             {
+                if (x + 1 >= prof_w) continue;
+                if (lum[x] < 135.0f) continue;
+                if (lum[x] < lum[x + 1]) continue;
+
                 int l_idx = std::max(0, x - 8);
                 int r_idx = std::min(prof_w - 1, x + 8);
                 float base_lum = 0.5f * (lum[l_idx] + lum[r_idx]);
                 float prominence = lum[x] - base_lum;
-
                 int near_l = std::max(0, x - 4);
-                bool is_sharp_line = (lum[x] - lum[near_l]) > 25.0f;
+                float sharp = lum[x] - lum[near_l];
+                if (prominence <= 40.0f || sharp <= 25.0f)
+                    continue;
 
-                if (prominence > 40.0f && lum[x] > 135.0f && is_sharp_line)
+                if (groups.empty() || x - groups.back().last_x > 5)
                 {
-                    if (x + 1 <= search_end && lum[x] >= lum[x + 1] &&
-                        prominence > detected_prominence)
+                    PeakGroup g;
+                    g.best_x = x;
+                    g.best_prominence = prominence;
+                    g.last_x = x;
+                    groups.push_back(g);
+                }
+                else
+                {
+                    PeakGroup &g = groups.back();
+                    g.last_x = x;
+                    if (prominence > g.best_prominence)
                     {
-                        detected_prominence = prominence;
-                        detected_peak_x = x;
+                        g.best_x = x;
+                        g.best_prominence = prominence;
                     }
                 }
             }
 
-            // 明確な白い境界線ピークが見つかった場合 -> 減少中（1%〜99%）
-            if (detected_peak_x >= 0 && detected_prominence > 40.0f)
+            for (int gi = static_cast<int>(groups.size()) - 1; gi >= 0; --gi)
             {
-                double subpixel_peak = refine_peak_subpixel(lum, detected_peak_x);
+                double subpixel_peak = refine_peak_subpixel(lum, groups[gi].best_x);
+
+                // 境界線の直後から現在HPの塗りつぶし色が始まることを確認する。
+                int first_x = static_cast<int>(std::ceil(subpixel_peak));
+                int last_x = std::min(prof_w - 1, first_x + 8);
+                bool has_fill_after = false;
+                for (int cx = std::max(0, first_x); cx <= last_x; ++cx)
+                {
+                    if (fill_frac[cx] >= 0.75f &&
+                        (static_cast<double>(cx) - subpixel_peak) <= 5.0)
+                    {
+                        has_fill_after = true;
+                        break;
+                    }
+                }
+                if (!has_fill_after)
+                    continue;
+
+                // 境界線の左側が現在HPの塗りつぶし色で埋まっていないこと
+                // （塗りつぶし内部の輝線を境界と誤認しない）
+                int left_cf_begin = std::max(0, static_cast<int>(std::ceil(subpixel_peak - 10.0)));
+                int left_cf_end = std::min(prof_w - 1, static_cast<int>(std::floor(subpixel_peak - 3.0)));
+                if (left_cf_end >= left_cf_begin)
+                {
+                    double sum = 0.0;
+                    int cnt = 0;
+                    for (int cx = left_cf_begin; cx <= left_cf_end; ++cx)
+                    {
+                        sum += static_cast<double>(fill_frac[cx]);
+                        ++cnt;
+                    }
+                    if (cnt > 0 && (sum / static_cast<double>(cnt)) > 0.5)
+                        continue;
+                }
+
+                // 境界より左の広い範囲に現在HPの塗りつぶし色が広がっている場合、
+                // 満タンのゲージにキャラクター等が重なった縁を境界と誤認している。
+                int left_fill_begin = static_cast<int>(std::ceil(base_start_x + 10.0));
+                int left_fill_end = static_cast<int>(std::floor(subpixel_peak - 12.0));
+                if (left_fill_end > left_fill_begin)
+                {
+                    double sum = 0.0;
+                    int cnt = 0;
+                    for (int cx = left_fill_begin; cx <= left_fill_end; ++cx)
+                    {
+                        sum += static_cast<double>(fill_frac[cx]);
+                        ++cnt;
+                    }
+                    if (cnt > 0 && (sum / static_cast<double>(cnt)) > 0.30)
+                        continue;
+                }
+
+                // 境界より右（残量側）の塗りつぶしが一様か確認する。
+                double mean_std = 0.0;
+                double noisy_fraction = 0.0;
+                int fill_begin = static_cast<int>(std::ceil(subpixel_peak + 12.0));
+                int fill_end = static_cast<int>(std::floor(base_end_x - 10.0));
+                if (region_vertical_std(fill_begin, fill_end, mean_std, noisy_fraction))
+                {
+                    if (mean_std > 4.5 || noisy_fraction > 0.05)
+                        continue;
+                }
+
+                // 境界より左にキャラクター等の複雑な模様が重なっている場合、
+                // その輪郭を境界線と誤認している可能性が高い。
+                int left_begin = static_cast<int>(std::ceil(base_start_x + 10.0));
+                int left_end = static_cast<int>(std::floor(subpixel_peak - 12.0));
+                if (region_vertical_std(left_begin, left_end, mean_std, noisy_fraction))
+                {
+                    if (mean_std > 20.0)
+                        continue;
+                }
+
                 double fill_ratio = ((base_end_x - subpixel_peak) / effective_w) * calib.calib_scale;
                 return std::clamp(fill_ratio, 0.0, 1.0);
             }
@@ -478,21 +663,58 @@ namespace st6
             }
 
             // 満タン時（P1/P2問わず）は途中に境界線がなく、右端側（タイマー側）が明るい
-            if (right_avg > 55.0f && right_avg > left_avg + 10.0f) {
+            if (right_avg > 55.0f)
+            {
+                if (right_avg <= left_avg + 10.0f)
+                {
+                    // 右端（残量側）は明るいのに左側の方が明るい/同等なのは
+                    // キャラクター等がゲージに重なっているため。0% とは判定しない。
+                    return -1.0;
+                }
+
+                // 枠線の可視幅が満タン時の幅と大きく異なる場合は遮蔽と判断
+                if (border_run < 0.90 * effective_w)
+                    return -1.0;
+
+                // ゲージ内部全体の縦方向ばらつきが小さいことを確認
+                double mean_std = 0.0;
+                double noisy_fraction = 0.0;
+                int fill_begin = static_cast<int>(std::ceil(base_start_x + 12.0));
+                int fill_end = static_cast<int>(std::floor(base_end_x - 10.0));
+                if (region_vertical_std(fill_begin, fill_end, mean_std, noisy_fraction))
+                {
+                    if (mean_std > 4.5 || noisy_fraction > 0.05)
+                        return -1.0;
+                }
+
                 return std::clamp(1.0 * calib.calib_scale, 0.0, 1.0);
             }
+
+            // 境界線がなく右端も暗い場合でも、左側が明るければキャラクター等の
+            // 遮蔽を 0% と誤認しないよう取得不能扱いにする。
+            if (left_avg > 55.0f)
+                return -1.0;
+
+            // ゲージが 0% と判定できるのは、満タン時と同じ位置に枠線が
+            // 全体に渡って見えており、かつ内部が実際に暗い場合のみとする。
+            // 枠線が短い・内部が明るい場合は演出やキャラクターによる部分遮蔽と
+            // 判断し、前回の有効値を保持させる。
+            if (border_run < 0.90 * effective_w)
+                return -1.0;
+            if (total_avg > 45.0f)
+                return -1.0;
 
             // 境界線がなく右端も暗い場合は HP 0%
             return 0.0;
         };
 
         // P1処理（左から右へ充填、右から左へ減少）
-        double p1_value = p1_value_valid ? process_roi(p1_roi, g_p1_calib) : -1.0;
+        double p1_value = process_roi(p1_roi, g_p1_calib, p1_border_run, true);
 
         // P2処理（右から左へ充填、左から右へ減少） - 左右反転して同じロジックを適用
         cv::Mat p2_roi_flipped;
         cv::flip(p2_roi, p2_roi_flipped, 1);
-        double p2_value = p2_value_valid ? process_roi(p2_roi_flipped, g_p2_calib) : -1.0;
+        double p2_value = process_roi(p2_roi_flipped, g_p2_calib, p2_border_run, false);
 
         // 検出結果を生データとしてそのまま出力（後段のデータ分析で平滑化・補正を行う前提）
         // 検出不能（暗転・遮蔽など）のときのみ前回値をフォールバックとして使用

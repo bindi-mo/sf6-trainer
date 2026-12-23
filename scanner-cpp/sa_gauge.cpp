@@ -137,11 +137,18 @@ namespace st6
             return calib;
         }
 
-        // Detect SA gauge fill ratio in [0.0, 1.0] from BGR ROI.
-        double detect_sa_fill_bgr(const cv::Mat &bgr_roi, bool is_p1)
+        struct SaFillDetection
         {
+            double value = 0.0;
+            bool left_occluded = false;
+        };
+
+        // Detect SA gauge fill ratio in [0.0, 1.0] from BGR ROI.
+        SaFillDetection detect_sa_fill_bgr(const cv::Mat &bgr_roi, bool is_p1)
+        {
+            SaFillDetection result;
             if (bgr_roi.empty() || bgr_roi.cols < 20 || bgr_roi.rows < 5)
-                return 0.0;
+                return result;
 
             const SaGaugeCalib &calib = g_sa_calib[is_p1 ? 0 : 1];
 
@@ -157,7 +164,7 @@ namespace st6
             // Guard against an empty profile before indexing start and end columns.
             int prof_w = static_cast<int>(scores.size());
             if (prof_w < 16)
-                return 0.0;
+                return result;
 
             double start_x = calib.calibrated ? calib.full_start_x : 4.0;
             if (!is_p1)
@@ -174,12 +181,40 @@ namespace st6
 
             // Use a slightly higher threshold for P2 to cut faint blue tail pixels.
             const float active_thresh = is_p1 ? 45.0f : 50.0f;
+
+            // The gauge fills from the anchor side (left for P1, right for P2
+            // before mirroring). If fill color only appears well past the start
+            // edge, an overlay (e.g. the KO splash) is covering the anchor side.
+            constexpr int kMaxStartSearchPx = 24;
+            constexpr int kMinVisibleFillRunPx = 8;
+            int first_active_x = -1;
+            for (int x = s_idx; x <= e_idx; ++x)
+            {
+                if (scores[x] >= active_thresh)
+                {
+                    first_active_x = x;
+                    break;
+                }
+            }
+            if (first_active_x < 0)
+                return result;
+
+            if (first_active_x - s_idx > kMaxStartSearchPx)
+            {
+                int active_run = 0;
+                for (int x = first_active_x; x <= e_idx && scores[x] >= active_thresh; ++x)
+                    ++active_run;
+                if (active_run >= kMinVisibleFillRunPx)
+                    result.left_occluded = true;
+                return result;
+            }
+
             const int max_gap = 0;
             const int end_edge_pad = is_p1 ? 0 : 3;
             int last_active_x = -1;
             int gap_count = 0;
 
-            for (int x = s_idx; x <= e_idx; ++x)
+            for (int x = first_active_x; x <= e_idx; ++x)
             {
                 if (scores[x] >= active_thresh)
                 {
@@ -192,14 +227,10 @@ namespace st6
                     if (gap_count > max_gap)
                         break;
                 }
-                else if (x - s_idx > 24)
-                {
-                    break;
-                }
             }
 
             if (last_active_x < s_idx)
-                return 0.0;
+                return result;
 
             // Trim sharp score spikes starting from ~0.818 of inner span.
             int guard_start = s_idx + static_cast<int>(std::lround(SA_INNER_SPAN * 0.818));
@@ -221,7 +252,8 @@ namespace st6
 
             double filled_px = static_cast<double>(end_x - s_idx + 1);
             double ratio = filled_px / SA_INNER_SPAN;
-            return std::clamp(ratio, 0.0, 1.0);
+            result.value = std::clamp(ratio, 0.0, 1.0);
+            return result;
         }
 
     } // namespace
@@ -416,14 +448,10 @@ namespace st6
             return latch_level_[player_index];
         }
 
-        int diff = raw_level - latch_level_[player_index];
-        bool allow_jump_to_two = (latch_level_[player_index] == 0 && raw_level == 2);
-        if (std::abs(diff) > 1 && !allow_jump_to_two)
-        {
-            latch_count_[player_index] = 0;
-            return latch_level_[player_index];
-        }
-
+        // Allow level changes of any magnitude once the new reading is
+        // stable for the configured number of frames. Spending SA1/SA2/SA3
+        // decreases the stored level by 1-3 at once (e.g. SA2: 3 -> 1), so
+        // rejecting jumps larger than one leaves the level stuck forever.
         latch_count_[player_index]++;
         if (latch_count_[player_index] >= config_.number_latch_frames)
         {
@@ -470,8 +498,10 @@ namespace st6
         Mat p1_sa_bgr = bgr.rowRange(p1_ys, p1_ye).colRange(p1_sa_x_start, p1_sa_x_end);
         Mat p2_sa_bgr = bgr.rowRange(p2_ys, p2_ye).colRange(p2_sa_x_start, p2_sa_x_end);
 
-        out_p1.value = detect_sa_fill_bgr(p1_sa_bgr, true);
-        out_p2.value = detect_sa_fill_bgr(p2_sa_bgr, false);
+        const SaFillDetection p1_fill = detect_sa_fill_bgr(p1_sa_bgr, true);
+        const SaFillDetection p2_fill = detect_sa_fill_bgr(p2_sa_bgr, false);
+        out_p1.value = p1_fill.value;
+        out_p2.value = p2_fill.value;
 
         auto estimate_confidence = [&](const Mat &roi) -> double
         {
@@ -494,25 +524,6 @@ namespace st6
         Mat p2_sa_gray = gray.rowRange(p2_ys, p2_ye).colRange(p2_sa_x_start, p2_sa_x_end);
         out_p1.confidence = estimate_confidence(p1_sa_gray);
         out_p2.confidence = estimate_confidence(p2_sa_gray);
-        out_p1.occluded = (out_p1.confidence < config_.min_confidence);
-        out_p2.occluded = (out_p2.confidence < config_.min_confidence);
-
-        if (out_p1.occluded)
-            out_p1.value = prev_value_[0];
-        if (out_p2.occluded)
-            out_p2.value = prev_value_[1];
-
-        // Hold previous value when unoccluded changes fall within the deadband to avoid 1px-scale noise.
-        if (!out_p1.occluded && std::abs(out_p1.value - prev_value_[0]) < SA_VALUE_DEADBAND)
-            out_p1.value = prev_value_[0];
-        if (!out_p2.occluded && std::abs(out_p2.value - prev_value_[1]) < SA_VALUE_DEADBAND)
-            out_p2.value = prev_value_[1];
-
-        double delta_p1 = out_p1.value - prev_value_[0];
-        double delta_p2 = out_p2.value - prev_value_[1];
-
-        prev_value_[0] = out_p1.value;
-        prev_value_[1] = out_p2.value;
 
         // Number ROI starts at bottom_y
         int num_y = bottom_y;
@@ -541,6 +552,67 @@ namespace st6
 
         out_p1.number_conf = num_conf_p1;
         out_p2.number_conf = num_conf_p2;
+
+        const int prev_latch_p1 = latch_level_[0];
+        const int prev_latch_p2 = latch_level_[1];
+
+        // A normal level change (SA spend or level-up) legitimately resets the
+        // bar, but CA promotion (3 -> CA) keeps the bar full. Only hold a
+        // collapse from a substantial fill while the level is unchanged or
+        // promoting to CA, filtering overlay/shine glitches without blocking
+        // real gauge depletion or latching small effect transients.
+        constexpr double kSuddenDropPrevMin = 0.50;
+        constexpr double kSuddenDropDelta = 0.30;
+        auto is_sudden_occlusion_drop = [&](double new_value, double prev_value,
+                                            int raw_num, int latch_level) -> bool
+        {
+            const bool ca_promotion =
+                (raw_num == config_.ca_level && latch_level < config_.ca_level);
+            if (!ca_promotion && raw_num >= 0 && raw_num != latch_level)
+                return false;
+            if (prev_value < kSuddenDropPrevMin)
+                return false;
+            return (prev_value - new_value) >= kSuddenDropDelta;
+        };
+
+        const bool p1_conf_occluded = (out_p1.confidence < config_.min_confidence);
+        const bool p2_conf_occluded = (out_p2.confidence < config_.min_confidence);
+        bool p1_occluded = p1_conf_occluded || p1_fill.left_occluded;
+        bool p2_occluded = p2_conf_occluded || p2_fill.left_occluded;
+
+        if (p1_occluded)
+        {
+            out_p1.value = prev_value_[0];
+        }
+        else if (is_sudden_occlusion_drop(out_p1.value, prev_value_[0], raw_num_p1, prev_latch_p1))
+        {
+            out_p1.value = prev_value_[0];
+            p1_occluded = true;
+        }
+        if (p2_occluded)
+        {
+            out_p2.value = prev_value_[1];
+        }
+        else if (is_sudden_occlusion_drop(out_p2.value, prev_value_[1], raw_num_p2, prev_latch_p2))
+        {
+            out_p2.value = prev_value_[1];
+            p2_occluded = true;
+        }
+
+        out_p1.occluded = p1_occluded;
+        out_p2.occluded = p2_occluded;
+
+        // Hold previous value when unoccluded changes fall within the deadband to avoid 1px-scale noise.
+        if (!out_p1.occluded && std::abs(out_p1.value - prev_value_[0]) < SA_VALUE_DEADBAND)
+            out_p1.value = prev_value_[0];
+        if (!out_p2.occluded && std::abs(out_p2.value - prev_value_[1]) < SA_VALUE_DEADBAND)
+            out_p2.value = prev_value_[1];
+
+        double delta_p1 = out_p1.value - prev_value_[0];
+        double delta_p2 = out_p2.value - prev_value_[1];
+
+        prev_value_[0] = out_p1.value;
+        prev_value_[1] = out_p2.value;
 
         // Arm an 8-frame hold on gauge gain or rollover at level 1/2 so transient zero reads do not reset level.
         if ((latch_level_[0] == 1 || latch_level_[0] == 2) &&
