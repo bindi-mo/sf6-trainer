@@ -69,45 +69,59 @@ namespace st6
 
         // HPゲージ本体（白い上枠・下枠を持つ帯）が画面に表示されているかを判定する。
         // KO演出やカメラワークでHUDのHPバーだけが消えるフレームでは、背景や
-        // エフェクトを誤ってゲージとして解釈してしまうため、上下の白枠の
-        // コントラストが無い場合は「検出不能」として前回有効値を保持させる。
-        // 戻り値は上下の白枠コントラストの小さい方（0以上）。
-        float gauge_frame_contrast(const cv::Mat &full_gray)
+        // エフェクトを誤ってゲージとして解釈してしまうため、上下の白枠が見える
+        // 列が一定幅以上連続することを確認する。残りHPが少ないと白枠はゲージの
+        // 片側（アンカー側）に偏るため、全幅の平均ではなく列ごとに判定する。
+        // 戻り値は上下両方の白枠が背景より明るい列の最大連続幅（px）。
+        int gauge_frame_border_run(const cv::Mat &full_gray)
         {
             if (full_gray.empty() || full_gray.rows < 8 || full_gray.cols < 30)
-                return 0.0f;
+                return 0;
 
             const int h = full_gray.rows;
             const int w = full_gray.cols;
-            const int x0 = w / 6;
-            const int x1 = w - w / 6;
-            if (x1 - x0 < 10)
-                return 0.0f;
-
-            std::vector<float> row_mean(h, 0.0f);
-            for (int y = 0; y < h; ++y)
-            {
-                double sum = 0.0;
-                for (int x = x0; x < x1; ++x)
-                    sum += static_cast<double>(full_gray.at<uchar>(y, x));
-                row_mean[y] = static_cast<float>(sum / static_cast<double>(x1 - x0));
-            }
-
-            const int top_end = std::max(1, h / 6);           // rows 0..h/6-1 (36px -> 0..5)
-            const int bottom_start = h - std::max(1, h / 6);  // rows h-h/6..h-1 (36px -> 30..35)
-            const int mid_begin = h / 4;                      // rows 9..26
+            const int top_end = std::max(1, h / 6);
+            const int bottom_start = h - std::max(1, h / 6);
+            const int mid_begin = h / 4;
             const int mid_end = h - h / 4;
             if (mid_end <= mid_begin || bottom_start <= top_end)
-                return 0.0f;
+                return 0;
 
-            std::vector<float> interior(row_mean.begin() + mid_begin, row_mean.begin() + mid_end);
-            std::nth_element(interior.begin(), interior.begin() + interior.size() / 2, interior.end());
-            const float baseline = interior[interior.size() / 2];
+            const int interior_count = mid_end - mid_begin;
+            std::vector<float> interior(interior_count);
 
-            float top_peak = *std::max_element(row_mean.begin(), row_mean.begin() + top_end);
-            float bottom_peak = *std::max_element(row_mean.begin() + bottom_start, row_mean.end());
+            constexpr float kBorderColumnContrast = 28.0f;
+            int best_run = 0;
+            int current_run = 0;
+            for (int x = 0; x < w; ++x)
+            {
+                float top_peak = 0.0f;
+                for (int y = 0; y < top_end; ++y)
+                    top_peak = std::max(top_peak, static_cast<float>(full_gray.at<uchar>(y, x)));
 
-            return std::min(top_peak - baseline, bottom_peak - baseline);
+                float bottom_peak = 0.0f;
+                for (int y = bottom_start; y < h; ++y)
+                    bottom_peak = std::max(bottom_peak, static_cast<float>(full_gray.at<uchar>(y, x)));
+
+                for (int y = mid_begin; y < mid_end; ++y)
+                    interior[y - mid_begin] = static_cast<float>(full_gray.at<uchar>(y, x));
+                std::nth_element(interior.begin(),
+                                 interior.begin() + interior.size() / 2,
+                                 interior.end());
+                const float baseline = interior[interior.size() / 2];
+
+                const float contrast = std::min(top_peak - baseline, bottom_peak - baseline);
+                if (contrast >= kBorderColumnContrast)
+                {
+                    ++current_run;
+                    best_run = std::max(best_run, current_run);
+                }
+                else
+                {
+                    current_run = 0;
+                }
+            }
+            return best_run;
         }
 
         // 満タンマスター画像から最適な傾き・枠線位置・補正係数を反復探索してキャリブレーションする
@@ -304,18 +318,20 @@ namespace st6
                      p1_full_gray, cv::COLOR_BGR2GRAY);
         cv::cvtColor(normalized_frame(cv::Rect(p2_x, hp_y, p2_hp_w, p2_hp_h)),
                      p2_full_gray, cv::COLOR_BGR2GRAY);
-        const float p1_border = gauge_frame_contrast(p1_full_gray);
-        const float p2_border = gauge_frame_contrast(p2_full_gray);
-        // For reading HP values, require a clear gauge border on that player's
-        // bar; otherwise hold the previous valid value.
-        constexpr float kGaugeValueMinContrast = 28.0f;
-        const bool p1_value_valid = p1_border >= kGaugeValueMinContrast;
-        const bool p2_value_valid = p2_border >= kGaugeValueMinContrast;
+        const int p1_border_run = gauge_frame_border_run(p1_full_gray);
+        const int p2_border_run = gauge_frame_border_run(p2_full_gray);
+        // For reading HP values, require a visible bar border on that player's
+        // gauge; otherwise hold the previous valid value. The border only spans
+        // the remaining HP portion, so a partial bar still passes once it is
+        // wide enough (about 3% HP).
+        constexpr int kGaugeValueMinBorderRunPx = 24;
+        const bool p1_value_valid = p1_border_run >= kGaugeValueMinBorderRunPx;
+        const bool p2_value_valid = p2_border_run >= kGaugeValueMinBorderRunPx;
         // Looser threshold per player for winner hints (which gauge remains
         // visible after a KO even in dimmed KO effects).
-        constexpr float kGaugeHintMinContrast = 8.0f;
-        const bool p1_present = p1_border >= kGaugeHintMinContrast;
-        const bool p2_present = p2_border >= kGaugeHintMinContrast;
+        constexpr int kGaugeHintMinBorderRunPx = 8;
+        const bool p1_present = p1_border_run >= kGaugeHintMinBorderRunPx;
+        const bool p2_present = p2_border_run >= kGaugeHintMinBorderRunPx;
 
         // 色を使わないグレースケール＋傾き補正（シアリング）エッジ検出ロジック
         // 初期化時にマスター画像から自動探索した斜め傾き(skew_slope)と枠線基準位置(full_start_x, full_end_x)を使用
@@ -381,8 +397,9 @@ namespace st6
 
             // 4. ゲージ内部の「白い斜め境界線」を探索
             //    満タン時の左端枠線(base_start_x)と区別するため、枠線幅ぶん内側(+6px)から探索開始
+            //    右端の固定枠線に近い位置は枠線自体の肩を境界線と誤認するため -12px までとする
             int search_begin = static_cast<int>(base_start_x + 6.0);
-            int search_end = static_cast<int>(base_end_x - 6.0);
+            int search_end = static_cast<int>(base_end_x - 12.0);
             float detected_prominence = 0.0f;
             int detected_peak_x = -1;
 
@@ -398,7 +415,8 @@ namespace st6
 
                 if (prominence > 40.0f && lum[x] > 135.0f && is_sharp_line)
                 {
-                    if (x + 1 <= search_end && lum[x] >= lum[x + 1])
+                    if (x + 1 <= search_end && lum[x] >= lum[x + 1] &&
+                        prominence > detected_prominence)
                     {
                         detected_prominence = prominence;
                         detected_peak_x = x;

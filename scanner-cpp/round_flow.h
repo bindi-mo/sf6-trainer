@@ -59,19 +59,19 @@ struct RoundFlowEvent
 
 struct RoundFlowConfig
 {
-    int min_round_frames = 300;          // minimum frames before a round can end
-    int min_post_round_frames = 60;      // gate for round/wins logos after round end
-    int min_fight_frames = 120;          // gate for fight logo after round end
-    int fight_intro_frames = 84;         // fight logo -> actual round start
-    int logo_confirm_frames = 2;         // consecutive checks required for a logo
+    int ko_to_round_logo_delay_frames = 450; // fixed delay after round end before next round logo search (measured: ~500)
+    int ko_to_wins_delay_frames = 150;       // fixed delay after round end before wins logo search (measured: 160-207)
+    int round_logo_timeout_frames = 600;     // no next round logo by this frame => match ended (no more round search)
+    int fight_intro_frames = 84;           // fight logo -> actual round start
+    int logo_confirm_frames = 2;           // consecutive checks required for a logo
     int max_rounds = 5;
-    int wins_needed = 2;                 // BO3
-    int match_end_fallback_frames = 600; // fallback match end if wins logo is missed
+    int wins_needed = 2;                   // BO3
+    int match_end_fallback_frames = 600;   // fallback match end if wins logo is missed
 };
 
 /// Pure state machine for match progression:
 ///   WaitFight -> RoundActive -> PostRound -> (WaitFight | MatchEnded)
-///   PostRound -> RoundActive (fallback when round logo was missed)
+///   WaitFight is only entered after a round/final_round logo has been seen.
 class RoundFlowController
 {
 public:
@@ -103,6 +103,8 @@ public:
     int round_start_frame() const { return round_start_frame_; }
     int round_fight_frame() const { return round_fight_frame_; }
     bool wants_frame_analysis(int frame) const;
+    bool wants_round_logo_search(int frame) const;
+    bool wants_wins_search(int frame) const;
     bool match_ended() const { return state_ == State::MatchEnded; }
     const MatchResult &match_result() const { return match_result_; }
 
@@ -119,6 +121,7 @@ private:
 
     bool logo_confirmed(int streak) const;
     void reset_streaks();
+    bool post_round_match_decided() const;
     RoundResult build_round_result(int end_frame,
                                    double hp_p1, double hp_p2,
                                    double drive_p1, double drive_p2,
@@ -151,6 +154,10 @@ private:
     HpSmoother hp_smoother_p2_;
     double hp_p1_value_ = 1.0;
     double hp_p2_value_ = 1.0;
+    // First frame where the filtered HP reached 0. On KO the player whose
+    // HP reached 0 first is the loser.
+    int p1_zero_frame_ = -1;
+    int p2_zero_frame_ = -1;
     // Deferred round end: when the KO happens during a cinematic where both
     // HP gauges are hidden, the winner cannot be decided immediately. The
     // RoundEnded event is emitted once the next round's win pips are read (or

@@ -59,6 +59,8 @@ void RoundFlowController::reset(int first_round_start_frame)
     hp_smoother_p2_.reset(1.0);
     hp_p1_value_ = 1.0;
     hp_p2_value_ = 1.0;
+    p1_zero_frame_ = -1;
+    p2_zero_frame_ = -1;
     round_end_pending_ = false;
     pending_round_result_ = RoundResult{};
     pending_fallback_winner_ = 0;
@@ -103,6 +105,37 @@ bool RoundFlowController::wants_frame_analysis(int frame) const
     return state_ == State::RoundActive && frame >= round_start_frame_;
 }
 
+bool RoundFlowController::post_round_match_decided() const
+{
+    return p1_wins_ >= config_.wins_needed ||
+           p2_wins_ >= config_.wins_needed ||
+           round_index_ >= config_.max_rounds;
+}
+
+bool RoundFlowController::wants_round_logo_search(int frame) const
+{
+    if (state_ != State::PostRound)
+        return false;
+    if (post_round_match_decided())
+        return false;
+    int since_end = frame - post_round_start_frame_;
+    if (since_end < config_.ko_to_round_logo_delay_frames)
+        return false;
+    if (round_end_pending_)
+        return true;
+    return since_end < config_.round_logo_timeout_frames;
+}
+
+bool RoundFlowController::wants_wins_search(int frame) const
+{
+    if (state_ != State::PostRound)
+        return false;
+    int since_end = frame - post_round_start_frame_;
+    // Search the wins logo from the measured fixed offset after KO/TIME OVER.
+    // This also covers matches that end without reaching wins_needed.
+    return since_end >= config_.ko_to_wins_delay_frames;
+}
+
 RoundFlowEvent RoundFlowController::pop_event()
 {
     if (pending_.empty())
@@ -121,6 +154,8 @@ RoundFlowEvent RoundFlowController::start_next_round(int frame, bool skip_intro)
     hp_smoother_p2_.reset(1.0);
     hp_p1_value_ = 1.0;
     hp_p2_value_ = 1.0;
+    p1_zero_frame_ = -1;
+    p2_zero_frame_ = -1;
     round_end_pending_ = false;
     state_ = State::RoundActive;
     reset_streaks();
@@ -325,9 +360,9 @@ RoundFlowEvent RoundFlowController::update(int frame, const RoundSignals &s)
     {
     case State::WaitFight:
     {
+        // A round/final_round logo has already been seen; wait for FIGHT.
         update_streak(fight_streak_, s.fight_logo);
-        bool gate = (frame - last_round_end_frame_) >= config_.min_fight_frames;
-        if (gate && logo_confirmed(fight_streak_))
+        if (logo_confirmed(fight_streak_))
         {
             return begin_next_round(frame, false, s);
         }
@@ -337,7 +372,6 @@ RoundFlowEvent RoundFlowController::update(int frame, const RoundSignals &s)
     case State::RoundActive:
     {
         bool analyzed = s.analyzed && !s.black_frame;
-        int since_start = frame - round_start_frame_;
 
         // Readings on round-end logo frames are ignored: the HUD can already
         // be fading or glitched by the KO effect, which makes the gauges read
@@ -351,23 +385,34 @@ RoundFlowEvent RoundFlowController::update(int frame, const RoundSignals &s)
         {
             hp_p1_value_ = hp_smoother_p1_.push(s.hp_p1);
             hp_p2_value_ = hp_smoother_p2_.push(s.hp_p2);
+            constexpr double kHpZeroThreshold = 0.001;
+            constexpr double kHpZeroRecoverThreshold = 0.05;
+            // A real KO never recovers HP. If the filtered HP comes back up
+            // after a transient zero (effect/occlusion glitch), discard it.
+            if (p1_zero_frame_ >= 0 && hp_p1_value_ > kHpZeroRecoverThreshold)
+                p1_zero_frame_ = -1;
+            if (p2_zero_frame_ >= 0 && hp_p2_value_ > kHpZeroRecoverThreshold)
+                p2_zero_frame_ = -1;
+            if (p1_zero_frame_ < 0 && hp_p1_value_ <= kHpZeroThreshold)
+                p1_zero_frame_ = frame;
+            if (p2_zero_frame_ < 0 && hp_p2_value_ <= kHpZeroThreshold)
+                p2_zero_frame_ = frame;
         }
 
         if (analyzed)
         {
             update_streak(ko_streak_, s.ko_logo);
             update_streak(time_over_streak_, s.time_over_logo);
-            update_streak(fight_streak_, s.fight_logo);
         }
         else
         {
             ko_streak_ = 0;
             time_over_streak_ = 0;
-            fight_streak_ = 0;
         }
 
-        bool gate = since_start >= config_.min_round_frames;
-        if (gate && (logo_confirmed(ko_streak_) || logo_confirmed(time_over_streak_)))
+        // The scanner only searches KO / TIME OVER when HP <= 0.3 or elapsed
+        // time >= 95s, so no separate minimum-frame gate is needed here.
+        if (logo_confirmed(ko_streak_) || logo_confirmed(time_over_streak_))
         {
             int reason = logo_confirmed(ko_streak_) ? 0 : 1;
             last_round_end_frame_ = frame;
@@ -385,7 +430,26 @@ RoundFlowEvent RoundFlowController::update(int frame, const RoundSignals &s)
                     winner_override = 1;
                 else if (p2_vis && !p1_vis)
                     winner_override = 2;
-                const bool defer_winner = (!p1_vis && !p2_vis);
+                if (winner_override == 0 && (p1_zero_frame_ >= 0 || p2_zero_frame_ >= 0))
+                {
+                    // On KO, the player whose HP reached 0 first is the loser.
+                    if (p1_zero_frame_ >= 0 && p2_zero_frame_ >= 0)
+                    {
+                        if (p1_zero_frame_ < p2_zero_frame_)
+                            winner_override = 2;
+                        else if (p2_zero_frame_ < p1_zero_frame_)
+                            winner_override = 1;
+                    }
+                    else if (p1_zero_frame_ >= 0)
+                    {
+                        winner_override = 2;
+                    }
+                    else
+                    {
+                        winner_override = 1;
+                    }
+                }
+                const bool defer_winner = (winner_override == 0 && !p1_vis && !p2_vis);
 
                 RoundResult r = build_round_result(frame,
                                                    hp_p1_value_, hp_p2_value_,
@@ -420,57 +484,44 @@ RoundFlowEvent RoundFlowController::update(int frame, const RoundSignals &s)
             return ended;
         }
 
-        // Fallback when the previous round's KO/TIME OVER logo was missed:
-        // the next round's FIGHT logo appears. End the previous round with
-        // the last valid HP readings and start the next round with its normal
-        // intro offset.
-        if (gate && logo_confirmed(fight_streak_))
-        {
-            RoundFlowEvent ended = finish_round(frame,
-                                                hp_p1_value_, hp_p2_value_,
-                                                s.drive_p1, s.drive_p2,
-                                                s.sa_p1, s.sa_p2,
-                                                s.remaining_time_sec,
-                                                2 /* unknown / decision */);
-            RoundFlowEvent started = start_next_round(frame, false);
-            pending_.push_back(started);
-            return ended;
-        }
+        // FIGHT is not searched during RoundActive.
         break;
     }
 
     case State::PostRound:
     {
-        update_streak(wins_streak_, s.wins_logo);
-        update_streak(round_logo_streak_, s.round_logo || s.final_round_logo);
-        update_streak(fight_streak_, s.fight_logo);
-
         int since_end = frame - post_round_start_frame_;
+        bool search_wins = wants_wins_search(frame);
+        bool search_round = wants_round_logo_search(frame);
 
-        if (since_end >= config_.min_post_round_frames)
-        {
-            if (logo_confirmed(wins_streak_))
-            {
-                return finalize_match(frame);
-            }
-            if (logo_confirmed(round_logo_streak_))
-            {
-                state_ = State::WaitFight;
-                reset_streaks();
-                return none;
-            }
-        }
+        if (search_wins)
+            update_streak(wins_streak_, s.wins_logo);
+        else
+            wins_streak_ = 0;
 
-        if (since_end >= config_.min_fight_frames && logo_confirmed(fight_streak_))
-        {
-            return begin_next_round(frame, false, s);
-        }
+        if (search_round)
+            update_streak(round_logo_streak_, s.round_logo || s.final_round_logo);
+        else
+            round_logo_streak_ = 0;
 
-        bool wins_needed_reached = p1_wins_ >= config_.wins_needed || p2_wins_ >= config_.wins_needed;
-        if ((wins_needed_reached || round_index_ >= config_.max_rounds) &&
-            since_end >= config_.match_end_fallback_frames)
+        if (search_wins && logo_confirmed(wins_streak_))
         {
             return finalize_match(frame);
+        }
+        if (search_round && logo_confirmed(round_logo_streak_))
+        {
+            state_ = State::WaitFight;
+            reset_streaks();
+            return none;
+        }
+
+        if (search_wins)
+        {
+            const int fallback_start = post_round_match_decided()
+                                           ? config_.ko_to_wins_delay_frames
+                                           : config_.round_logo_timeout_frames;
+            if (since_end >= fallback_start + config_.match_end_fallback_frames)
+                return finalize_match(frame);
         }
         break;
     }

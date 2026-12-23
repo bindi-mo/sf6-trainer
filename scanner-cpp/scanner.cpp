@@ -20,11 +20,39 @@
 #include <sstream>
 #include <memory>
 #include <algorithm>
+#include <array>
 #include <filesystem>
 
 using namespace cv;
 using namespace std;
 using namespace st6;
+
+// Fixed round-logo template identifiers (array index order matches the
+// template files loaded from templates/round_logos/). "win.png" is
+// intentionally excluded (win vs wins is handled separately).
+enum class RoundLogo : size_t
+{
+    Fight = 0,
+    Round,
+    FinalRound,
+    Ko,
+    TimeOver,
+    Wins,
+    Count
+};
+
+constexpr size_t kRoundLogoCount = static_cast<size_t>(RoundLogo::Count);
+
+constexpr const char *kRoundLogoNames[kRoundLogoCount] = {
+    "fight", "round", "final_round", "ko", "time_over", "wins"};
+
+constexpr const char *kRoundLogoFiles[kRoundLogoCount] = {
+    "fight.png", "round.png", "final_round.png", "ko.png", "time_over.png", "wins.png"};
+
+static constexpr size_t round_logo_index(RoundLogo logo)
+{
+    return static_cast<size_t>(logo);
+}
 
 // Thread-local error buffer
 static thread_local string g_last_error;
@@ -66,6 +94,9 @@ struct ScannerConfig
     int min_round_frames = 300;
     int min_post_round_frames = 60;
     int min_fight_frames = 120;
+    int ko_to_round_logo_delay_frames = 450;
+    int ko_to_wins_delay_frames = 150;
+    int round_logo_timeout_frames = 600;
     int fight_intro_frames = 84;
     int logo_confirm_frames = 2;
     int wins_needed = 2;
@@ -142,9 +173,9 @@ struct ScannerImpl
     // Character name detector (Phase 5)
     unique_ptr<CharNames> char_names;
 
-    // Round logo templates (Phase 5)
-    vector<TemplateEntry> round_logo_templates;
-    bool round_logo_templates_loaded;
+    // Round logo templates (fixed enum/array; loaded from templates/round_logos/)
+    std::array<TemplateEntry, kRoundLogoCount> round_logos;
+    bool round_logos_loaded;
 
     // Round flow state machine (see round_flow.h)
     unique_ptr<RoundFlowController> round_flow;
@@ -192,7 +223,7 @@ struct ScannerImpl
                     input_tracker_initialized(false), input_frame_counter(0),
                     gauge_detectors_initialized(false),
                     frame_meter_detector_initialized(false),
-                    round_logo_templates_loaded(false),
+                    round_logos_loaded(false),
                     char_names(make_unique<CharNames>()),
                     round_flow(nullptr),
                     round_index(0),
@@ -381,6 +412,9 @@ struct ScannerImpl
         extract_int("min_round_frames", config.min_round_frames);
         extract_int("min_post_round_frames", config.min_post_round_frames);
         extract_int("min_fight_frames", config.min_fight_frames);
+        extract_int("ko_to_round_logo_delay_frames", config.ko_to_round_logo_delay_frames);
+        extract_int("ko_to_wins_delay_frames", config.ko_to_wins_delay_frames);
+        extract_int("round_logo_timeout_frames", config.round_logo_timeout_frames);
         extract_int("fight_intro_frames", config.fight_intro_frames);
         extract_int("logo_confirm_frames", config.logo_confirm_frames);
         extract_int("wins_needed", config.wins_needed);
@@ -400,13 +434,13 @@ struct ScannerImpl
              << " fps=" << config.fps << endl;
     }
 
-    // Load round-related logo templates from templates/round_logos/ directory (Phase 5)
-    // 対象: round_1.png, round_2.png, final_round.png, ko.png, time_over.png など
-    void load_round_logo_templates()
+    // Load round-related logo templates from templates/round_logos/ directory
+    // into the fixed RoundLogo array. Files are addressed by fixed names (no directory scan).
+    void load_round_logos()
     {
-        if (round_logo_templates_loaded)
+        if (round_logos_loaded)
         {
-            cout << "[Scanner] load_round_logo_templates: already loaded, returning (templates_count=" << round_logo_templates.size() << ")" << endl;
+            cout << "[Scanner] load_round_logos: already loaded, returning" << endl;
             return;
         }
 
@@ -414,137 +448,76 @@ struct ScannerImpl
         fs::path logos_dir = fs::path(template_pack_path) / "round_logos";
         if (!fs::exists(logos_dir))
         {
-            cout << "[Scanner] load_round_logo_templates: Round logos directory not found: " << logos_dir << endl;
-            round_logo_templates_loaded = true;
+            cout << "[Scanner] load_round_logos: Round logos directory not found: " << logos_dir << endl;
+            round_logos_loaded = true;
             return;
         }
 
-        for (const auto &entry : fs::directory_iterator(logos_dir))
+        size_t loaded_count = 0;
+        for (size_t i = 0; i < kRoundLogoCount; ++i)
         {
-            if (entry.path().extension() == ".png")
+            fs::path template_path = logos_dir / kRoundLogoFiles[i];
+            if (!fs::exists(template_path))
             {
-                string full_path = entry.path().string();
-                string stem = entry.path().stem().string();
-                Mat tmpl = imread(full_path, IMREAD_GRAYSCALE);
-                if (!tmpl.empty())
-                {
-                    // Validate template is grayscale (CV_8UC1)
-                    if (tmpl.type() != CV_8UC1)
-                    {
-                        std::cerr << "[Scanner] Template is not grayscale: " << full_path
-                                  << " type=" << tmpl.type() << std::endl;
-                        continue;
-                    }
-                    TemplateEntry ctmpl;
-                    ctmpl.name = stem;
-                    ctmpl.gray_image = tmpl;
-                    round_logo_templates.push_back(move(ctmpl));
-                }
-                else
-                {
-                    cout << "[Scanner] Failed to load image: " << full_path << endl;
-                }
-            }
-        }
-
-        round_logo_templates_loaded = true;
-        cout << "[Scanner] load_round_logo_templates: Loaded " << round_logo_templates.size() << " round logo templates" << endl;
-    }
-
-    // Match round logo against templates (Phase 5)
-    // Returns matched logo name (e.g. "round_1", "round_2", "final_round") or empty string
-    string match_round_logo(const Mat &frame, int x_start, int x_end, int y_start, int y_end)
-    {
-        static int call_count = 0;
-        call_count++;
-        // cout << "[Scanner] match_round_logo #" << call_count << ": called with x=[" << x_start << "," << x_end << "] y=[" << y_start << "," << y_end << "] frame_size=" << frame.cols << "x" << frame.rows << " templates_count=" << round_logo_templates.size() << endl;
-        if (round_logo_templates.empty())
-        {
-            cout << "[Scanner] match_round_logo: no templates loaded!" << endl;
-            return "";
-        }
-
-        Mat roi = frame.rowRange(y_start, y_end).colRange(x_start, x_end);
-        if (roi.empty())
-        {
-            cout << "[Scanner] match_round_logo: ROI is empty!" << endl;
-            return "";
-        }
-
-        Mat gray_roi;
-        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-
-        double best_conf = 0.0;
-        string best_name;
-
-        for (const auto &tmpl : round_logo_templates)
-        {
-            // テンプレートはグレースケールでロード済み
-            const Mat &gray_tmpl = tmpl.gray_image;
-
-            // テンプレートが ROI より大きい場合はスキップ
-            if (gray_tmpl.cols > gray_roi.cols || gray_tmpl.rows > gray_roi.rows)
-            {
+                cout << "[Scanner] round logo template missing: " << template_path.string() << endl;
                 continue;
             }
 
-            Mat result;
-            matchTemplate(gray_roi, gray_tmpl, result, TM_CCOEFF_NORMED);
-            double min_val, max_val;
-            Point min_loc, max_loc;
-            minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
-
-            if (max_val > best_conf)
+            Mat tmpl = imread(template_path.string(), IMREAD_GRAYSCALE);
+            if (tmpl.empty())
             {
-                best_conf = max_val;
-                best_name = tmpl.name;
-            }
-        }
-
-        // 信頼度閾値（0.85 以上でマッチとみなす）
-        if (best_conf > 0.85)
-            return best_name;
-
-        return "";
-    }
-
-    // 指定名テンプレートのサイズを動的に取得（見つからなければ false）
-    bool get_template_size(const string &name, int &w, int &h) const
-    {
-        for (const auto &tmpl : round_logo_templates)
-        {
-            if (tmpl.name == name)
-            {
-                w = static_cast<int>(tmpl.gray_image.cols);
-                h = static_cast<int>(tmpl.gray_image.rows);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    // 指定テンプレートが ROI 内で検出されるか（スコアを返す、見つからなければ -1）
-    double match_single_template(const Mat &gray_roi, const string &name) const
-    {
-        for (const auto &tmpl : round_logo_templates)
-        {
-            if (tmpl.name != name)
+                cout << "[Scanner] Failed to load image: " << template_path.string() << endl;
                 continue;
+            }
+            if (tmpl.type() != CV_8UC1)
+            {
+                std::cerr << "[Scanner] Template is not grayscale: " << template_path.string()
+                          << " type=" << tmpl.type() << std::endl;
+                continue;
+            }
 
-            // テンプレートはグレースケールでロード済み
-            const Mat &gray_tmpl = tmpl.gray_image;
-
-            if (gray_tmpl.cols > gray_roi.cols || gray_tmpl.rows > gray_roi.rows)
-                return -1.0;
-
-            Mat result_mat;
-            matchTemplate(gray_roi, gray_tmpl, result_mat, TM_CCOEFF_NORMED);
-            double min_val, max_val;
-            Point min_loc, max_loc;
-            minMaxLoc(result_mat, &min_val, &max_val, &min_loc, &max_loc);
-            return max_val;
+            TemplateEntry &entry = round_logos[i];
+            entry.name = kRoundLogoNames[i];
+            entry.gray_image = tmpl;
+            loaded_count++;
+            cout << "[Scanner] round logo loaded: " << kRoundLogoNames[i]
+                 << " (" << tmpl.cols << "x" << tmpl.rows << ")" << endl;
         }
-        return -1.0;
+
+        round_logos_loaded = true;
+        cout << "[Scanner] load_round_logos: Loaded " << loaded_count
+             << "/" << kRoundLogoCount << " round logo templates" << endl;
+    }
+
+    // 指定ロゴテンプレートのサイズを取得（未ロードなら false）
+    bool get_template_size(RoundLogo logo, int &w, int &h) const
+    {
+        const TemplateEntry &entry = round_logos[round_logo_index(logo)];
+        if (entry.gray_image.empty())
+            return false;
+
+        w = static_cast<int>(entry.gray_image.cols);
+        h = static_cast<int>(entry.gray_image.rows);
+        return true;
+    }
+
+    // 指定ロゴテンプレートが ROI 内で検出されるか（スコアを返す、見つからなければ -1）
+    double match_round_log_template(const Mat &gray_roi, RoundLogo logo) const
+    {
+        const TemplateEntry &entry = round_logos[round_logo_index(logo)];
+        const Mat &gray_tmpl = entry.gray_image;
+        if (gray_tmpl.empty())
+            return -1.0;
+
+        if (gray_tmpl.cols > gray_roi.cols || gray_tmpl.rows > gray_roi.rows)
+            return -1.0;
+
+        Mat result_mat;
+        matchTemplate(gray_roi, gray_tmpl, result_mat, TM_CCOEFF_NORMED);
+        double min_val, max_val;
+        Point min_loc, max_loc;
+        minMaxLoc(result_mat, &min_val, &max_val, &min_loc, &max_loc);
+        return max_val;
     }
 
     bool skip_black_frame(const Mat &frame) const
@@ -564,20 +537,20 @@ struct ScannerImpl
 
     // ラウンド開始ロゴ（fight.png）を検出（スコアを返す、テンプレ無し/ROI外は -1）
     // ROI サイズはテンプレートファイルから動的に取得する（固定値は使わない）
-    double detect_fight_logo(const Mat &frame, int roi_x, int roi_y) const
+    double detect_fight_logo(const Mat &frame) const
     {
         int w = 0, h = 0;
-        if (!get_template_size("fight", w, h) || w <= 0 || h <= 0)
+        if (!get_template_size(RoundLogo::Fight, w, h) || w <= 0 || h <= 0)
         {
             cout << "[Scanner] detect_fight_logo: fight template not found or invalid size" << endl;
             return -1.0;
         }
 
-        const int margin = 50;
-        int x_start = std::max(0, roi_x - margin);
-        int y_start = std::max(0, roi_y - margin);
-        int x_end = std::min(frame.cols, roi_x + w + margin);
-        int y_end = std::min(frame.rows, roi_y + h + margin);
+        constexpr int margin = hud_offset::ROUND_FIGHT_MARGIN;
+        int x_start = std::max(0, hud_offset::ROUND_FIGHT_X - margin);
+        int y_start = std::max(0, hud_offset::ROUND_FIGHT_Y - margin);
+        int x_end = std::min(frame.cols, hud_offset::ROUND_FIGHT_X + w + margin);
+        int y_end = std::min(frame.rows, hud_offset::ROUND_FIGHT_Y + h + margin);
         if (x_start >= x_end || y_start >= y_end)
             return -1.0;
 
@@ -588,19 +561,19 @@ struct ScannerImpl
         Mat gray_roi;
         cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
 
-        return match_single_template(gray_roi, "fight");
+        return match_round_log_template(gray_roi, RoundLogo::Fight);
     }
 
     // Fast fight-logo check for round transitions (half-resolution ROI).
     bool detect_fight_logo_fast(const Mat &frame) const
     {
         int w = 0, h = 0;
-        if (!get_template_size("fight", w, h) || w <= 0 || h <= 0)
+        if (!get_template_size(RoundLogo::Fight, w, h) || w <= 0 || h <= 0)
             return false;
 
-        const int roi_x = 529;
-        const int roi_y = 370;
-        const int margin = 50;
+        constexpr int roi_x = hud_offset::ROUND_FIGHT_X;
+        constexpr int roi_y = hud_offset::ROUND_FIGHT_Y;
+        constexpr int margin = hud_offset::ROUND_FIGHT_MARGIN;
         int x_start = std::max(0, roi_x - margin);
         int y_start = std::max(0, roi_y - margin);
         int x_end = std::min(frame.cols, roi_x + w + margin);
@@ -616,60 +589,55 @@ struct ScannerImpl
         cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
         resize(gray_roi, half_roi, Size(), 0.5, 0.5, INTER_AREA);
 
-        for (const auto &tmpl : round_logo_templates)
-        {
-            if (tmpl.name != "fight")
-                continue;
-            Mat half_tmpl;
-            resize(tmpl.gray_image, half_tmpl, Size(), 0.5, 0.5, INTER_AREA);
-            if (half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
-                return false;
+        const Mat &fight_tmpl = round_logos[round_logo_index(RoundLogo::Fight)].gray_image;
+        if (fight_tmpl.empty())
+            return false;
 
-            Mat result;
-            matchTemplate(half_roi, half_tmpl, result, TM_CCOEFF_NORMED);
-            double min_val, max_val;
-            Point min_loc, max_loc;
-            minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
-            return max_val > 0.60;
-        }
-        return false;
+        Mat half_tmpl;
+        resize(fight_tmpl, half_tmpl, Size(), 0.5, 0.5, INTER_AREA);
+        if (half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
+            return false;
+
+        Mat result;
+        matchTemplate(half_roi, half_tmpl, result, TM_CCOEFF_NORMED);
+        double min_val, max_val;
+        Point min_loc, max_loc;
+        minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+        return max_val > 0.60;
     }
 
-    // ラウンド番号ロゴ（round.png / final_round.png）を検出（マッチしたテンプレート名を返す、見つからなければ空文字）
-    // 中央 HUD の固定 ROI を半解像度でマッチングする
-    string detect_round_number_logo(const Mat &frame) const
+    // ラウンド開始ロゴ（round.png / final_round.png）を検出
+    // 中央 HUD の固定 ROI を半解像度でマッチングする。未検出時は RoundLogo::Count を返す。
+    RoundLogo detect_round_start_logo(const Mat &frame) const
     {
-        if (round_logo_templates.empty())
-        {
-            return "";
-        }
-
         int x_start = std::max(0, 480);
         int y_start = std::max(0, 300);
         int x_end = std::min(frame.cols, 1380);
         int y_end = std::min(frame.rows, 920);
         if (x_start >= x_end || y_start >= y_end)
-            return "";
+            return RoundLogo::Count;
 
         Mat roi = frame.rowRange(y_start, y_end).colRange(x_start, x_end);
         if (roi.empty())
-            return "";
+            return RoundLogo::Count;
 
         Mat gray_roi, half_roi;
         cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
         resize(gray_roi, half_roi, Size(), 0.5, 0.5, INTER_AREA);
 
+        constexpr double kRoundStartLogoThreshold = 0.60;
+        RoundLogo best_logo = RoundLogo::Count;
         double best_conf = 0.0;
-        string best_name;
 
-        for (const auto &tmpl : round_logo_templates)
+        const RoundLogo targets[] = {RoundLogo::Round, RoundLogo::FinalRound};
+        for (RoundLogo logo : targets)
         {
-            // round と final_round のみ対象（fight, ko, time_over, wins は除外）
-            if (tmpl.name != "round" && tmpl.name != "final_round")
+            const Mat &gray_tmpl = round_logos[round_logo_index(logo)].gray_image;
+            if (gray_tmpl.empty())
                 continue;
 
             Mat half_tmpl;
-            resize(tmpl.gray_image, half_tmpl, Size(), 0.5, 0.5, INTER_AREA);
+            resize(gray_tmpl, half_tmpl, Size(), 0.5, 0.5, INTER_AREA);
             if (half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
                 continue;
 
@@ -679,47 +647,43 @@ struct ScannerImpl
             Point min_loc, max_loc;
             minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
 
-            if (max_val > best_conf && max_val > 0.60)
+            if (max_val > best_conf && max_val > kRoundStartLogoThreshold)
             {
                 best_conf = max_val;
-                best_name = tmpl.name;
+                best_logo = logo;
             }
         }
 
-        return best_name;
+        return best_logo;
     }
 
-    // ラウンド終了ロゴ（ko.png / time_over.png）を検出（マッチしたテンプレート名を返す、見つからなければ空文字）
-    string detect_round_end_logo(const Mat &frame) const
+    // ラウンド終了ロゴ（ko.png / time_over.png）を検出
+    // 検出したロゴを返す。未検出時は RoundLogo::Count を返す。
+    RoundLogo detect_round_end_logo(const Mat &frame) const
     {
-        string best_name;
-
-        for (const auto &tmpl : round_logo_templates)
+        struct EndLogoTarget
         {
-            // ko と time_over のみ対象
-            if (tmpl.name != "ko" && tmpl.name != "time_over")
+            RoundLogo logo;
+            int x;
+            int y;
+        };
+        const EndLogoTarget targets[] = {
+            {RoundLogo::Ko, hud_offset::ROUND_KNOCK_OUT_X, hud_offset::ROUND_KNOCK_OUT_Y},
+            {RoundLogo::TimeOver, hud_offset::ROUND_TIME_OVER_X, hud_offset::ROUND_TIME_OVER_Y},
+        };
+
+        for (const EndLogoTarget &target : targets)
+        {
+            const Mat &gray_tmpl = round_logos[round_logo_index(target.logo)].gray_image;
+            if (gray_tmpl.empty())
                 continue;
 
-            // 事前グレースケール変換済みのテンプレートを使用（cvtColor の繰り返しを回避）
-            // テンプレートはグレースケールでロード済み
-            const Mat &gray_tmpl = tmpl.gray_image;
-
-            int x_start = 0;
-            int y_start = 0;
-
-            if (tmpl.name == "ko")
-            {
-                x_start = hud_offset::ROUND_KNOCK_OUT_X;
-                y_start = hud_offset::ROUND_KNOCK_OUT_Y;
-            }
-            else if (tmpl.name == "time_over")
-            {
-                x_start = hud_offset::ROUND_TIME_OVER_X;
-                y_start = hud_offset::ROUND_TIME_OVER_Y;
-            }
-
+            int x_start = target.x;
+            int y_start = target.y;
             int x_end = x_start + gray_tmpl.cols;
             int y_end = y_start + gray_tmpl.rows;
+            if (x_start < 0 || y_start < 0 || x_end > frame.cols || y_end > frame.rows)
+                continue;
 
             cv::Mat roi = frame.rowRange(y_start, y_end).colRange(x_start, x_end);
             cv::Mat gray_roi;
@@ -743,20 +707,17 @@ struct ScannerImpl
             // gameplay false positives out (measured < 0.40 outside KO).
             constexpr double kRoundEndLogoThreshold = 0.45;
             if (max_val > kRoundEndLogoThreshold)
-            {
-                best_name = tmpl.name;
-                break;
-            }
+                return target.logo;
         }
 
-        return best_name;
+        return RoundLogo::Count;
     }
 
     // 対戦終了ロゴ（wins.png）を検出（ROI: x=720, y=906、スコアを返す、見つからなければ -1）
     double detect_wins_logo(const Mat &frame, int roi_x, int roi_y) const
     {
         int w = 0, h = 0;
-        if (!get_template_size("wins", w, h) || w <= 0 || h <= 0)
+        if (!get_template_size(RoundLogo::Wins, w, h) || w <= 0 || h <= 0)
         {
             cout << "[Scanner] detect_wins_logo: wins template not found or invalid size" << endl;
             return -1.0;
@@ -777,7 +738,7 @@ struct ScannerImpl
         Mat gray_roi;
         cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
 
-        return match_single_template(gray_roi, "wins");
+        return match_round_log_template(gray_roi, RoundLogo::Wins);
     }
 
     // Detect Y offsets from real gauge positions (Phase 5)
@@ -793,7 +754,7 @@ struct ScannerImpl
         if (!has_first_frame)
         {
             // ラウンド開始フレームを動的に検出（fight.png でテンプレートマッチング）
-            // ユーザー指定位置: fight.png x=529, y=370（サイズはテンプレートから動的取得）
+            // 位置は hud_offset::ROUND_FIGHT_X / Y / MARGIN を使用
             // 1000フレーム以内に検出できなければエラー
             Mat frame;
             int max_attempts = 1000;
@@ -801,19 +762,19 @@ struct ScannerImpl
             cap.set(CAP_PROP_POS_FRAMES, 0);
 
             // ラウンドロゴテンプレートを読み込み
-            load_round_logo_templates();
+            load_round_logos();
 
             // fight.png のサイズをテンプレートから動的に取得（固定値は使わない）
             int fight_w = 0, fight_h = 0;
-            if (!get_template_size("fight", fight_w, fight_h) || fight_w <= 0 || fight_h <= 0)
+            if (!get_template_size(RoundLogo::Fight, fight_w, fight_h) || fight_w <= 0 || fight_h <= 0)
             {
                 g_last_error = "fight.png template not found or invalid size";
                 cout << "[Scanner] Error: " << g_last_error << endl;
                 return false;
             }
-            const int fight_x = 529;
-            const int fight_y = 370;
-            const int fight_margin = 50;
+            const int fight_x = hud_offset::ROUND_FIGHT_X;
+            const int fight_y = hud_offset::ROUND_FIGHT_Y;
+            const int fight_margin = hud_offset::ROUND_FIGHT_MARGIN;
             cout << "[Scanner] fight.png template size=" << fight_w << "x" << fight_h
                  << " roi origin=(" << fight_x << "," << fight_y << ")" << endl;
 
@@ -841,7 +802,7 @@ struct ScannerImpl
                 Mat gray_roi;
                 cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
 
-                double conf = match_single_template(gray_roi, "fight");
+                double conf = match_round_log_template(gray_roi, RoundLogo::Fight);
                 if (conf > 0.60)
                 {
                     detected_round_start_frame = i;
@@ -930,7 +891,7 @@ struct ScannerImpl
         char_names->load_templates(template_pack_path);
 
         // Phase 5: Load round logo templates
-        load_round_logo_templates();
+        load_round_logos();
 
         calibration_done = true;
 
@@ -1000,30 +961,31 @@ extern "C"
         }
     }
 
-    // Helper: Find fight.png frame and seek to it
+    // Helper: Find the opening round logo (round / final_round), then FIGHT,
+    // and seek to the round start frame (FIGHT + fight_intro_frames).
     static bool find_fight_frame(ScannerImpl *impl)
     {
         Mat frame;
-        int max_attempts = 1080;
+        int max_attempts = 1800;
 
         impl->cap.set(CAP_PROP_POS_FRAMES, 0);
-        impl->load_round_logo_templates();
+        impl->load_round_logos();
 
         int fight_w = 0, fight_h = 0;
-        if (!impl->get_template_size("fight", fight_w, fight_h) || fight_w <= 0 || fight_h <= 0)
+        if (!impl->get_template_size(RoundLogo::Fight, fight_w, fight_h) || fight_w <= 0 || fight_h <= 0)
         {
             g_last_error = "fight.png template not found or invalid size";
             cout << "[Scanner] Error: " << g_last_error << endl;
             return false;
         }
-        const int fight_x = 529;
-        const int fight_y = 370;
-        const int fight_margin = 50;
         cout << "[Scanner] fight.png template size=" << fight_w << "x" << fight_h
-             << " roi origin=(" << fight_x << "," << fight_y << ")" << endl;
+             << " roi origin=(" << hud_offset::ROUND_FIGHT_X << "," << hud_offset::ROUND_FIGHT_Y << ")" << endl;
 
-        bool found_round_start = false;
-        int detected_round_start_frame = -1;
+        bool round_logo_seen = false;
+        RoundLogo round_logo = RoundLogo::Count;
+        int round_logo_frame = -1;
+        bool found_fight = false;
+        int detected_fight_frame = -1;
         double best_conf = -1.0;
         int best_conf_frame = -1;
 
@@ -1034,21 +996,22 @@ extern "C"
                 break;
             }
 
-            int x_start = std::max(0, fight_x - fight_margin);
-            int y_start = std::max(0, fight_y - fight_margin);
-            int x_end = std::min(frame.cols, fight_x + fight_w + fight_margin);
-            int y_end = std::min(frame.rows, fight_y + fight_h + fight_margin);
-            if (x_start >= x_end || y_start >= y_end)
+            // Match start order: round / final_round logo first, then FIGHT.
+            if (!round_logo_seen)
+            {
+                RoundLogo logo = impl->detect_round_start_logo(frame);
+                if (logo != RoundLogo::Count)
+                {
+                    round_logo_seen = true;
+                    round_logo = logo;
+                    round_logo_frame = i;
+                    cout << "[Scanner] Round start logo detected at frame " << i
+                         << " (logo=" << kRoundLogoNames[round_logo_index(logo)] << ")" << endl;
+                }
                 continue;
+            }
 
-            Mat roi = frame.rowRange(y_start, y_end).colRange(x_start, x_end);
-            if (roi.empty())
-                continue;
-
-            Mat gray_roi;
-            cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-
-            double conf = impl->match_single_template(gray_roi, "fight");
+            double conf = impl->detect_fight_logo(frame);
             if (conf > best_conf)
             {
                 best_conf = conf;
@@ -1056,27 +1019,40 @@ extern "C"
             }
             if (conf > 0.60)
             {
-                detected_round_start_frame = i;
-                found_round_start = true;
-                cout << "[Scanner] Round start detected at frame " << i
-                     << " (logo=fight, conf=" << conf << ")" << endl;
+                found_fight = true;
+                detected_fight_frame = i;
+                cout << "[Scanner] FIGHT logo detected at frame " << i
+                     << " (conf=" << conf
+                     << ", diff_from_round_logo=" << (i - round_logo_frame) << ")" << endl;
                 break;
             }
         }
 
-        if (!found_round_start)
+        if (!round_logo_seen)
         {
-            cout << "[Scanner] find_fight_frame: best fight conf=" << best_conf
+            g_last_error = "Could not detect round/final_round logo before FIGHT after " + to_string(max_attempts) + " attempts";
+            cout << "[Scanner] Error: " << g_last_error << endl;
+            return false;
+        }
+
+        if (!found_fight)
+        {
+            cout << "[Scanner] find_fight_frame: round logo=" << kRoundLogoNames[round_logo_index(round_logo)]
+                 << " at frame " << round_logo_frame
+                 << ", best fight conf=" << best_conf
                  << " at frame " << best_conf_frame << endl;
-            g_last_error = "Could not detect round start frame after " + to_string(max_attempts) + " attempts";
+            g_last_error = "Could not detect FIGHT logo after " + to_string(max_attempts) + " attempts";
             cout << "[Scanner] Error: " << g_last_error << endl;
             return false;
         }
 
         // fight.png 検出後、演出があり実際の開始ではない。
         // 84フレーム進んで実際の開始フレームとする
-        int actual_start_frame = detected_round_start_frame +
+        int actual_start_frame = detected_fight_frame +
                                  std::max(0, impl->config.fight_intro_frames);
+        cout << "[Scanner] Round 1 start frame=" << actual_start_frame
+             << " (fight=" << detected_fight_frame
+             << " + " << impl->config.fight_intro_frames << ")" << endl;
 
         // 実際の開始フレームでキャリブレーションを実行
         impl->cap.set(CAP_PROP_POS_FRAMES, actual_start_frame);
@@ -1412,7 +1388,7 @@ extern "C"
 
         // Load templates needed for detection
         impl->char_names->load_templates(impl->template_pack_path);
-        impl->load_round_logo_templates();
+        impl->load_round_logos();
 
         // Initialize input tracker with calibrated anchor
         if (!impl->input_tracker_initialized)
@@ -1525,9 +1501,9 @@ extern "C"
     static RoundFlowConfig make_round_flow_config(const ScannerConfig &c)
     {
         RoundFlowConfig cfg;
-        cfg.min_round_frames = c.min_round_frames;
-        cfg.min_post_round_frames = c.min_post_round_frames;
-        cfg.min_fight_frames = c.min_fight_frames;
+        cfg.ko_to_round_logo_delay_frames = c.ko_to_round_logo_delay_frames;
+        cfg.ko_to_wins_delay_frames = c.ko_to_wins_delay_frames;
+        cfg.round_logo_timeout_frames = c.round_logo_timeout_frames;
         cfg.fight_intro_frames = c.fight_intro_frames;
         cfg.logo_confirm_frames = c.logo_confirm_frames;
         cfg.wins_needed = c.wins_needed;
@@ -1947,12 +1923,20 @@ extern "C"
             InputEventNew inp;
             MoveEventNew mov;
 
+            // Per-round diagnostics (logged once) and last detected round-end logo frame.
+            int hp_gate_first_frame = -1;
+            int time_gate_first_frame = -1;
+            int last_round_end_logo_frame = -1;
+
             auto handle_event = [&](const RoundFlowEvent &ev) -> bool
             {
                 if (ev.type == RoundFlowEventType::RoundStarted)
                 {
                     impl->round_index = ev.round_index;
                     impl->round_start_frame = ev.round_start_frame;
+                    hp_gate_first_frame = -1;
+                    time_gate_first_frame = -1;
+                    last_round_end_logo_frame = -1;
                     reset_round_detectors(impl);
                     impl->current_calibration_result.round_start_frame = ev.round_start_frame;
                     cout << "[Scanner] Round " << ev.round_index
@@ -2000,8 +1984,18 @@ extern "C"
             cout << "[Scanner] scanner_scan starting from frame " << start_frame << " to " << max_frame << " of " << impl->total_frames << endl;
 
             bool match_finished = false;
+            int pending_seek = -1;
             for (int frame_idx = start_frame; frame_idx < max_frame; frame_idx++)
             {
+                if (pending_seek >= 0)
+                {
+                    frame_idx = pending_seek;
+                    pending_seek = -1;
+                    if (frame_idx >= max_frame)
+                        break;
+                    impl->cap.set(CAP_PROP_POS_FRAMES, frame_idx);
+                }
+
                 if (!impl->cap.read(frame) || frame.empty())
                 {
                     cout << "[Scanner] End of video at frame " << frame_idx << endl;
@@ -2042,29 +2036,83 @@ extern "C"
                     {
                         if (analyzed)
                         {
-                            string round_end_logo = impl->detect_round_end_logo(frame);
-                            signals.ko_logo = (round_end_logo == "ko");
-                            signals.time_over_logo = (round_end_logo == "time_over");
-                            // Fallback for a missed round-end logo: the next
-                            // round's FIGHT logo ends the current round.
-                            signals.fight_logo = impl->detect_fight_logo_fast(frame);
+                            // Only search KO / TIME OVER once a player's raw HP
+                            // drops to 0.3 or below, or elapsed time reaches 95 seconds.
+                            constexpr double kKoGateHpThreshold = 0.3;
+                            const bool hp_gate = (tel.hp_p1 <= kKoGateHpThreshold || tel.hp_p2 <= kKoGateHpThreshold);
+                            const bool time_gate = (tel.remaining_time_sec <= 4);
+                            if (hp_gate && hp_gate_first_frame < 0)
+                            {
+                                hp_gate_first_frame = frame_idx;
+                                cout << "[Scanner] Round " << impl->round_index
+                                     << " HP gate first satisfied at frame " << frame_idx
+                                     << " (HP=" << tel.hp_p1 << "," << tel.hp_p2 << ")" << endl;
+                            }
+                            if (time_gate && time_gate_first_frame < 0)
+                            {
+                                time_gate_first_frame = frame_idx;
+                                int elapsed_sec = std::max(0, frame_idx - impl->round_start_frame) / 60;
+                                cout << "[Scanner] Round " << impl->round_index
+                                     << " time gate first satisfied at frame " << frame_idx
+                                     << " (elapsed=" << elapsed_sec << "s, remaining=" << tel.remaining_time_sec << "s)" << endl;
+                            }
+                            if (hp_gate || time_gate)
+                            {
+                                RoundLogo end_logo = impl->detect_round_end_logo(frame);
+                                signals.ko_logo = (end_logo == RoundLogo::Ko);
+                                signals.time_over_logo = (end_logo == RoundLogo::TimeOver);
+                                if (signals.ko_logo || signals.time_over_logo)
+                                {
+                                    if (last_round_end_logo_frame < 0)
+                                        last_round_end_logo_frame = frame_idx;
+                                    cout << "[Scanner] round end logo detected at frame " << frame_idx
+                                         << " (logo=" << kRoundLogoNames[round_logo_index(end_logo)]
+                                         << ", round=" << impl->round_index << ")" << endl;
+                                }
+                            }
                         }
                     }
                     else if (state == RoundFlowController::State::WaitFight)
                     {
                         signals.fight_logo = impl->detect_fight_logo_fast(frame);
                         if (signals.fight_logo)
+                        {
+                            cout << "[Scanner] FIGHT logo detected at frame " << frame_idx
+                                 << " (diff_from_round_end="
+                                 << (last_round_end_logo_frame >= 0 ? frame_idx - last_round_end_logo_frame : -1)
+                                 << ")" << endl;
                             read_round_win_pips(frame, impl->top_y, signals.p1_round_wins, signals.p2_round_wins);
+                        }
                     }
                     else if (state == RoundFlowController::State::PostRound)
                     {
-                        signals.wins_logo = impl->detect_wins_logo(frame, hud_offset::ROUND_WINS_X, hud_offset::ROUND_WINS_Y) > 0.60;
-                        string round_logo = impl->detect_round_number_logo(frame);
-                        signals.round_logo = (round_logo == "round");
-                        signals.final_round_logo = (round_logo == "final_round");
-                        signals.fight_logo = impl->detect_fight_logo_fast(frame);
-                        if (signals.fight_logo)
-                            read_round_win_pips(frame, impl->top_y, signals.p1_round_wins, signals.p2_round_wins);
+                        const int diff_from_round_end =
+                            (last_round_end_logo_frame >= 0) ? (frame_idx - last_round_end_logo_frame) : -1;
+
+                        if (impl->round_flow->wants_wins_search(frame_idx))
+                        {
+                            double score = impl->detect_wins_logo(frame, hud_offset::ROUND_WINS_X, hud_offset::ROUND_WINS_Y);
+                            signals.wins_logo = score > 0.60;
+                            if (signals.wins_logo)
+                            {
+                                cout << "[Scanner] WINS logo detected at frame " << frame_idx
+                                     << " (score=" << score
+                                     << ", diff_from_round_end=" << diff_from_round_end << ")" << endl;
+                            }
+                        }
+
+                        if (impl->round_flow->wants_round_logo_search(frame_idx))
+                        {
+                            RoundLogo round_logo = impl->detect_round_start_logo(frame);
+                            signals.round_logo = (round_logo == RoundLogo::Round);
+                            signals.final_round_logo = (round_logo == RoundLogo::FinalRound);
+                            if (signals.round_logo || signals.final_round_logo)
+                            {
+                                cout << "[Scanner] Round logo detected at frame " << frame_idx
+                                     << " (logo=" << kRoundLogoNames[round_logo_index(round_logo)]
+                                     << ", diff_from_round_end=" << diff_from_round_end << ")" << endl;
+                            }
+                        }
                     }
                 }
 
@@ -2073,6 +2121,7 @@ extern "C"
                     handlers->on_frame(&tel, &inp, &mov, impl->scan_ctx);
                 }
 
+                const RoundFlowController::State state_before_update = impl->round_flow->state();
                 RoundFlowEvent ev = impl->round_flow->update(frame_idx, signals);
                 while (ev.type != RoundFlowEventType::None)
                 {
@@ -2091,6 +2140,23 @@ extern "C"
                 if (match_finished)
                 {
                     break;
+                }
+
+                // Round ended: skip the fixed delay before searching wins /
+                // next-round logos. Search starts at the earlier of the two
+                // measured offsets (wins offset by default).
+                if (state_before_update == RoundFlowController::State::RoundActive &&
+                    impl->round_flow->state() == RoundFlowController::State::PostRound)
+                {
+                    int skip = std::max(0, std::min(impl->config.ko_to_wins_delay_frames,
+                                                     impl->config.ko_to_round_logo_delay_frames));
+                    int target = frame_idx + skip;
+                    if (skip > 0 && target < max_frame)
+                    {
+                        pending_seek = target;
+                        cout << "[Scanner] PostRound: seek to frame " << target
+                             << " (round_end=" << frame_idx << " + " << skip << ")" << endl;
+                    }
                 }
             }
 

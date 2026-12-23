@@ -10,8 +10,9 @@
  *   - Round 1 -> Round 2 progression
  *   - KO / TIME OVER round end results
  *   - wins logo match end and accumulated MatchResult
- *   - fallback when round.png is missed (next FIGHT logo / round logo)
- *   - fallback when a round-end logo is missed (next FIGHT logo in RoundActive)
+ *   - round / final_round logo required before the next FIGHT logo
+ *   - FIGHT alone in PostRound does not start the next round
+ *   - KO winner from the first filtered HP reaching 0
  *   - HP glitch immunity (poison overlay dips do not flip winners or reset rounds)
  *   - winner hint from remaining HP gauge visibility after KO
  *   - deferred KO winner resolved by next round's win pips / match end fallback
@@ -32,9 +33,9 @@ static void check(bool condition, const std::string &message)
 static RoundFlowConfig test_config()
 {
     RoundFlowConfig cfg;
-    cfg.min_round_frames = 100;
-    cfg.min_post_round_frames = 10;
-    cfg.min_fight_frames = 20;
+    cfg.ko_to_round_logo_delay_frames = 0;
+    cfg.ko_to_wins_delay_frames = 0;
+    cfg.round_logo_timeout_frames = 1000;
     cfg.fight_intro_frames = 10;
     cfg.logo_confirm_frames = 2;
     cfg.wins_needed = 2;
@@ -173,7 +174,7 @@ static void test_two_round_match()
     check(flow.match_ended(), "controller reports match ended");
 }
 
-static void test_round_logo_fallback()
+static void test_round_logo_required_before_fight()
 {
     RoundFlowController flow(test_config());
     flow.start_first_round(100);
@@ -187,19 +188,32 @@ static void test_round_logo_fallback()
     }
     flow.update(200, ko);
     ev = flow.update(201, ko);
-    check(ev.type == RoundFlowEventType::RoundEnded, "round 1 ends before fallback test");
+    check(ev.type == RoundFlowEventType::RoundEnded, "round 1 ends before round-logo test");
 
-    // Skip round.png; FIGHT logo appears directly.
+    // Skip round.png; FIGHT logo appears directly and must not advance the flow.
     RoundSignals fight;
     fight.fight_logo = true;
     for (int f = 202; f < 221; ++f)
         flow.update(f, RoundSignals{});
     ev = flow.update(221, fight);
-    check(ev.type == RoundFlowEventType::None, "fight logo debounce in post round");
+    check(ev.type == RoundFlowEventType::None, "fight without round logo is ignored (1)");
     ev = flow.update(222, fight);
-    check(ev.type == RoundFlowEventType::RoundStarted, "fight logo alone starts next round");
-    check(ev.round_index == 2, "fallback round index is 2");
-    check(flow.round_index() == 2, "fallback controller round index");
+    check(ev.type == RoundFlowEventType::None, "fight without round logo is ignored (2)");
+    check(flow.state() == RoundFlowController::State::PostRound, "still waiting for round logo");
+
+    RoundSignals round_logo;
+    round_logo.round_logo = true;
+    ev = flow.update(223, round_logo);
+    check(ev.type == RoundFlowEventType::None, "round logo debounce");
+    ev = flow.update(224, round_logo);
+    check(flow.state() == RoundFlowController::State::WaitFight, "round logo moves to WaitFight");
+
+    ev = flow.update(225, fight);
+    check(ev.type == RoundFlowEventType::None, "fight logo after round logo debounce");
+    ev = flow.update(226, fight);
+    check(ev.type == RoundFlowEventType::RoundStarted, "fight after round logo starts next round");
+    check(ev.round_index == 2, "round index is 2");
+    check(ev.round_start_frame == 236, "next round applies intro offset");
 }
 
 static void test_sustained_hp_glitch_does_not_reset_round()
@@ -236,40 +250,6 @@ static void test_sustained_hp_glitch_does_not_reset_round()
     ev = flow.update(216, ko);
     check(ev.type == RoundFlowEventType::RoundEnded, "KO after HP glitch ends round");
     check(ev.round.round_index == 1, "KO after HP glitch keeps round index");
-}
-
-static void test_fight_logo_fallback_in_round_active()
-{
-    RoundFlowController flow(test_config());
-    flow.start_first_round(100);
-
-    RoundFlowEvent ev;
-    for (int f = 100; f < 218; ++f)
-    {
-        ev = flow.update(f, analyzed_signals(0.8, 0.8));
-    }
-    for (int f = 218; f < 241; ++f)
-    {
-        ev = flow.update(f, analyzed_signals(0.8, 0.2));
-        check(ev.type == RoundFlowEventType::None, "no round end before fight fallback");
-    }
-
-    // KO logo was missed; the next round's FIGHT logo appears.
-    RoundSignals fight = analyzed_signals(0.8, 0.2);
-    fight.fight_logo = true;
-    ev = flow.update(241, fight);
-    check(ev.type == RoundFlowEventType::None, "single fight logo frame is debounced in active round");
-    ev = flow.update(242, fight);
-    check(ev.type == RoundFlowEventType::RoundEnded, "fight logo closes previous round when KO logo missed");
-    check(ev.round.end_reason == 2, "fight fallback uses unknown end reason");
-    check(ev.round.winner == 1, "fight fallback winner from last valid HP");
-    check(std::fabs(ev.round.final_hp_p1 - 0.8) < 1e-9, "fight fallback HP p1");
-    check(std::fabs(ev.round.final_hp_p2 - 0.2) < 1e-9, "fight fallback HP p2");
-    check(flow.has_pending_event(), "fight fallback queues next round start");
-    RoundFlowEvent started = flow.pop_event();
-    check(started.type == RoundFlowEventType::RoundStarted, "fight fallback starts next round");
-    check(started.round_index == 2, "fight fallback round index");
-    check(started.round_start_frame == 252, "fight fallback applies intro offset");
 }
 
 static void test_hp_transient_dip_ignored()
@@ -317,6 +297,80 @@ static void test_ko_winner_from_remaining_gauge()
     ev = flow.update(200, ko);
     check(ev.type == RoundFlowEventType::RoundEnded, "remaining-gauge KO ends round");
     check(ev.round.winner == 1, "winner is the player whose HP gauge remains visible");
+}
+
+static void test_post_round_search_windows()
+{
+    RoundFlowConfig cfg = test_config();
+    cfg.ko_to_wins_delay_frames = 10;
+    cfg.ko_to_round_logo_delay_frames = 20;
+    cfg.round_logo_timeout_frames = 30;
+    RoundFlowController flow(cfg);
+    flow.start_first_round(100);
+
+    RoundFlowEvent ev;
+    for (int f = 100; f < 200; ++f)
+        ev = flow.update(f, analyzed_signals(0.8, 0.8));
+
+    RoundSignals ko = analyzed_signals(0.8, 0.8);
+    ko.ko_logo = true;
+    ev = flow.update(200, ko);
+    check(ev.type == RoundFlowEventType::None, "KO debounce before search window test");
+    ev = flow.update(201, ko);
+    check(ev.type == RoundFlowEventType::RoundEnded, "KO ends round on confirmation frame");
+
+    check(!flow.wants_wins_search(205), "wins search waits for wins delay");
+    check(flow.wants_wins_search(212), "wins search enabled after wins delay");
+    check(!flow.wants_round_logo_search(218), "round logo search waits for round delay");
+    check(flow.wants_round_logo_search(223), "round logo search enabled after round delay");
+    check(!flow.wants_round_logo_search(232), "round logo search stops after timeout");
+    check(flow.wants_wins_search(232), "wins search remains enabled after timeout");
+}
+
+static void test_ko_zero_glitch_recovery_is_ignored()
+{
+    RoundFlowController flow(test_config());
+    flow.start_first_round(100);
+
+    RoundFlowEvent ev;
+    for (int f = 100; f < 150; ++f)
+        ev = flow.update(f, analyzed_signals(0.8, 0.8));
+    // Transient false zero on P1, then the gauge recovers (impossible for real HP).
+    for (int f = 150; f < 153; ++f)
+        ev = flow.update(f, analyzed_signals(0.0, 0.8));
+    for (int f = 153; f < 161; ++f)
+        ev = flow.update(f, analyzed_signals(0.8, 0.5));
+
+    RoundSignals ko = analyzed_signals(0.8, 0.5);
+    ko.ko_logo = true;
+    ev = flow.update(161, ko);
+    check(ev.type == RoundFlowEventType::None, "zero-glitch KO debounce");
+    ev = flow.update(162, ko);
+    check(ev.type == RoundFlowEventType::RoundEnded, "zero-glitch KO ends round");
+    check(ev.round.winner == 1, "recovered transient zero does not decide the loser");
+}
+
+static void test_ko_first_zero_is_loser()
+{
+    RoundFlowController flow(test_config());
+    flow.start_first_round(100);
+
+    RoundFlowEvent ev;
+    for (int f = 100; f < 150; ++f)
+        ev = flow.update(f, analyzed_signals(0.8, 0.8));
+    // P2 reaches 0 first (frames 150-152), then P1 (frames 153+).
+    for (int f = 150; f < 153; ++f)
+        ev = flow.update(f, analyzed_signals(0.8, 0.0));
+    for (int f = 153; f < 159; ++f)
+        ev = flow.update(f, analyzed_signals(0.0, 0.0));
+
+    RoundSignals ko = analyzed_signals(0.0, 0.0);
+    ko.ko_logo = true;
+    ev = flow.update(159, ko);
+    check(ev.type == RoundFlowEventType::None, "first-zero KO debounce");
+    ev = flow.update(160, ko);
+    check(ev.type == RoundFlowEventType::RoundEnded, "first-zero KO ends round");
+    check(ev.round.winner == 1, "player whose HP reached 0 first is the loser");
 }
 
 static void test_deferred_ko_winner_resolved_by_next_round_pips()
@@ -473,11 +527,13 @@ static void test_finalize_excludes_in_progress_round()
 int main()
 {
     test_two_round_match();
-    test_round_logo_fallback();
+    test_round_logo_required_before_fight();
     test_sustained_hp_glitch_does_not_reset_round();
-    test_fight_logo_fallback_in_round_active();
     test_hp_transient_dip_ignored();
     test_ko_winner_from_remaining_gauge();
+    test_ko_zero_glitch_recovery_is_ignored();
+    test_ko_first_zero_is_loser();
+    test_post_round_search_windows();
     test_deferred_ko_winner_resolved_by_next_round_pips();
     test_deferred_ko_resolved_at_match_end();
     test_black_frame_and_single_frame_rejection();

@@ -28,6 +28,10 @@ namespace hud_offset
     constexpr int ROUND_KNOCK_OUT_Y = 345;
     constexpr int ROUND_TIME_OVER_X = 489;
     constexpr int ROUND_TIME_OVER_Y = 427;
+    // FIGHT logo template origin and search margin (used for the round-start logo)
+    constexpr int ROUND_FIGHT_X = 529;
+    constexpr int ROUND_FIGHT_Y = 370;
+    constexpr int ROUND_FIGHT_MARGIN = 50;
     // "WIN" / "WINS" overlay shown at match end (wins.png template top-left
     // origin; margin 50 => search x 700..800 covers both centered layouts)
     constexpr int ROUND_WINS_X = 750;
