@@ -399,6 +399,11 @@ public:
         std::unique_lock<std::mutex> lk(mtx_);
         if (prefetch_enabled_ || prefetch_active_ || read_in_progress_)
         {
+            if (discard_mode_)
+            {
+                discard_mode_ = false;
+                req_cv_.notify_all();
+            }
             if (consumer_slot_ >= 0)
             {
                 frame.release();
@@ -431,6 +436,48 @@ public:
         return !frame.empty();
     }
 
+    // Advance one frame without retrieving/converting its pixels. Frames already
+    // decoded ahead by the prefetch worker are consumed in order first; the
+    // remaining frames use grab() on the worker thread.
+    bool skip(cv::Mat &frame)
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        if (!prefetch_enabled_ && !prefetch_active_ && !read_in_progress_)
+        {
+            frame.release();
+            waitCommandReady(lk);
+            cmd_ = Cmd::Grab;
+            req_cv_.notify_all();
+            done_cv_.wait(lk, [&] { return cmd_ == Cmd::None; });
+            return result_bool_;
+        }
+
+        discard_mode_ = true;
+        if (consumer_slot_ >= 0)
+        {
+            frame.release();
+            consumer_slot_ = -1;
+        }
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return !read_in_progress_; });
+
+        if (!ready_slots_.empty())
+        {
+            const int idx = ready_slots_.front();
+            ready_slots_.pop_front();
+            slot_ready_[idx] = false;
+            return true;
+        }
+        if (prefetch_failed_ || !prefetch_enabled_)
+            return false;
+
+        waitCommandReady(lk);
+        cmd_ = Cmd::Grab;
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None; });
+        return result_bool_;
+    }
+
     void start_prefetch()
     {
         std::unique_lock<std::mutex> lk(mtx_);
@@ -442,6 +489,7 @@ public:
         slot_ready_.fill(false);
         ready_slots_.clear();
         consumer_slot_ = -1;
+        discard_mode_ = false;
         prefetch_failed_ = false;
         prefetch_enabled_ = true;
         prefetch_active_ = true;
@@ -459,6 +507,7 @@ public:
         for (auto &m : slots_)
             m.release();
         consumer_slot_ = -1;
+        discard_mode_ = false;
         prefetch_failed_ = false;
     }
 
@@ -472,6 +521,7 @@ private:
         GetProperty,
         SetProperty,
         ReadSync,
+        Grab,
         Release,
         Stop
     };
@@ -501,8 +551,9 @@ private:
         std::unique_lock<std::mutex> lk(mtx_);
         for (;;)
         {
-            if (cmd_ == Cmd::None && prefetch_enabled_ && !prefetch_failed_)
+            if (cmd_ == Cmd::None && prefetch_enabled_ && !prefetch_failed_ && !discard_mode_)
             {
+                prefetch_active_ = true;
                 const int idx = findFreeSlotLocked();
                 if (idx >= 0)
                 {
@@ -525,7 +576,7 @@ private:
                 }
                 req_cv_.wait(lk, [&] {
                     return cmd_ != Cmd::None || !prefetch_enabled_ || prefetch_failed_ ||
-                           findFreeSlotLocked() >= 0;
+                           discard_mode_ || findFreeSlotLocked() >= 0;
                 });
                 continue;
             }
@@ -538,7 +589,8 @@ private:
                     done_cv_.notify_all();
                 }
                 req_cv_.wait(lk, [&] {
-                    return cmd_ != Cmd::None || (prefetch_enabled_ && !prefetch_failed_);
+                    return cmd_ != Cmd::None ||
+                           (prefetch_enabled_ && !prefetch_failed_ && !discard_mode_);
                 });
                 continue;
             }
@@ -564,6 +616,9 @@ private:
                 break;
             case Cmd::ReadSync:
                 result_bool_ = cap_.read(sync_frame_);
+                break;
+            case Cmd::Grab:
+                result_bool_ = cap_.grab();
                 break;
             case Cmd::Release:
                 cap_.release();
@@ -613,6 +668,7 @@ private:
     bool prefetch_enabled_ = false;
     bool prefetch_active_ = false;
     bool prefetch_failed_ = false;
+    bool discard_mode_ = false;
     bool read_in_progress_ = false;
     std::array<cv::Mat, kPrefetchSlots> slots_;
     std::array<bool, kPrefetchSlots> slot_ready_{};
@@ -1776,9 +1832,19 @@ extern "C"
              << " + " << impl->config.fight_intro_frames << ")" << endl;
 
         // The capture is positioned at detected_fight_frame + 1 here, so
-        // reading sequentially through actual_start_frame reaches the round
-        // start without an expensive forward seek.
-        for (int next_frame = detected_fight_frame + 1; next_frame <= actual_start_frame; next_frame++)
+        // advancing sequentially through actual_start_frame reaches the round
+        // start without an expensive forward seek. Only the final frame is
+        // retrieved; the intro frames in between are grab-only skipped.
+        const int intro_discard_frames = actual_start_frame - detected_fight_frame - 1;
+        for (int next_frame = 0; next_frame < intro_discard_frames; next_frame++)
+        {
+            if (!impl->cap.skip(frame))
+            {
+                g_last_error = "Failed to read round start frame";
+                return false;
+            }
+        }
+        if (actual_start_frame > detected_fight_frame)
         {
             if (!impl->cap.read(frame) || frame.empty())
             {
@@ -2734,9 +2800,9 @@ extern "C"
                     if (frame_idx < discard_until)
                     {
                         SCANNER_PROF_BEGIN(t_discard);
-                        const bool discard_ok = impl->cap.read(frame);
+                        const bool discard_ok = impl->cap.skip(frame);
                         SCANNER_PROF_END(scanner_profile::Stage::ScanDiscard, t_discard);
-                        if (!discard_ok || frame.empty())
+                        if (!discard_ok)
                         {
                             cout << "[Scanner] End of video at frame " << frame_idx << endl;
                             break;
