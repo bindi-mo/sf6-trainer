@@ -24,7 +24,9 @@ public:
     // - Check aspect ratio (16:9 ± 0.010)
     // - Check isotropy (± 0.005)
     // - Scale to canonical size
-    NormalizationResult normalize(const cv::Mat& input_frame);
+    // skip_black_check: set true when the caller already verified the input
+    // frame is not black (avoids a duplicate full-frame grayscale pass).
+    NormalizationResult normalize(const cv::Mat& input_frame, bool skip_black_check = false);
     
     // Get canonical dimensions
     int get_canonical_width() const { return canonical_width_; }

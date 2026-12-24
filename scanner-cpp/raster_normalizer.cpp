@@ -12,10 +12,6 @@ RasterNormalizer::RasterNormalizer(int canonical_width, int canonical_height)
 bool RasterNormalizer::detect_content_region(const cv::Mat& frame,
                                             int& x_offset, int& y_offset,
                                             int& width, int& height) {
-    // Convert to grayscale for analysis
-    cv::Mat gray;
-    cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
-    
     // For now, assume the entire frame is content (no letterboxing)
     // This is a simplification - in production, we would detect actual borders
     x_offset = 0;
@@ -56,7 +52,7 @@ bool RasterNormalizer::check_isotropy(int src_width, int src_height, std::string
     return true;
 }
 
-NormalizationResult RasterNormalizer::normalize(const cv::Mat& input_frame) {
+NormalizationResult RasterNormalizer::normalize(const cv::Mat& input_frame, bool skip_black_check) {
     NormalizationResult result;
     result.success = false;
     result.content_x_offset = 0;
@@ -71,16 +67,18 @@ NormalizationResult RasterNormalizer::normalize(const cv::Mat& input_frame) {
     }
     
     // Check input frame for black frame detection (grayscale conversion done once)
-    double input_min, input_max;
-    cv::Mat input_gray;
-    cv::cvtColor(input_frame, input_gray, cv::COLOR_BGR2GRAY);
-    cv::minMaxLoc(input_gray, &input_min, &input_max);
-    
-    if (input_max < 10.0) {
-        result.error_code = "E_BLACK_FRAME";
-        result.error_message = "Input frame is black (max_val=" + std::to_string(input_max) + ")";
-        std::cerr << "[RasterNormalizer] " << result.error_message << std::endl;
-        return result;
+    if (!skip_black_check) {
+        double input_min, input_max;
+        cv::Mat input_gray;
+        cv::cvtColor(input_frame, input_gray, cv::COLOR_BGR2GRAY);
+        cv::minMaxLoc(input_gray, &input_min, &input_max);
+        
+        if (input_max < 10.0) {
+            result.error_code = "E_BLACK_FRAME";
+            result.error_message = "Input frame is black (max_val=" + std::to_string(input_max) + ")";
+            std::cerr << "[RasterNormalizer] " << result.error_message << std::endl;
+            return result;
+        }
     }
     
     // Step 1: Detect content region (crop letterbox/pillarbox)
@@ -132,10 +130,14 @@ NormalizationResult RasterNormalizer::normalize(const cv::Mat& input_frame) {
     
     // Step 5: Scale to canonical raster (INTER_AREA for downscaling, INTER_LINEAR otherwise)
     cv::Mat normalized;
-    int interpolation = (input_frame.cols > canonical_width_ || input_frame.rows > canonical_height_)
-                        ? cv::INTER_AREA : cv::INTER_LINEAR;
-    cv::resize(cropped, normalized, cv::Size(canonical_width_, canonical_height_), 
-               0, 0, interpolation);
+    if (cropped.cols == canonical_width_ && cropped.rows == canonical_height_) {
+        normalized = cropped;
+    } else {
+        int interpolation = (input_frame.cols > canonical_width_ || input_frame.rows > canonical_height_)
+                            ? cv::INTER_AREA : cv::INTER_LINEAR;
+        cv::resize(cropped, normalized, cv::Size(canonical_width_, canonical_height_), 
+                   0, 0, interpolation);
+    }
     
     result.success = true;
     result.normalized_frame = normalized;

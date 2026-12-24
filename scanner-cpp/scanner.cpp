@@ -1692,9 +1692,9 @@ extern "C"
     static bool analyze_battle_frame(ScannerImpl *impl, const Mat &frame, FrameTelemetryNew *tel, InputEventNew *inp, MoveEventNew *mov,
                                      bool *hp_gauge_p1_visible = nullptr, bool *hp_gauge_p2_visible = nullptr)
     {
-        // Normalize
+        // Normalize (the scan loop already verified !black via skip_black_frame)
         SCANNER_PROF_BEGIN(t_normalize);
-        NormalizationResult norm_result = impl->normalizer->normalize(frame);
+        NormalizationResult norm_result = impl->normalizer->normalize(frame, true);
         SCANNER_PROF_END(scanner_profile::Stage::AnalyzeNormalize, t_normalize);
         if (!norm_result.success)
         {
