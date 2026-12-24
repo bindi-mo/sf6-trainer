@@ -1,3 +1,6 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include "scanner_api.h"
 #include "round_flow.h"
 #include "calibration.h"
@@ -21,7 +24,15 @@
 #include <memory>
 #include <algorithm>
 #include <array>
+#include <condition_variable>
+#include <deque>
 #include <filesystem>
+#include <mutex>
+#include <thread>
+#include <vector>
+#ifdef _WIN32
+#include <objbase.h>
+#endif
 #ifdef SCANNER_PROFILE
 #include <chrono>
 #include <iomanip>
@@ -281,10 +292,332 @@ struct ScannerConfig
     string extractor_version = "0.1.0";
 };
 
+// Sequential video capture wrapper with a dedicated worker thread.
+// Media Foundation capture is created and accessed only on the worker thread.
+// During the main scan loop, prefetch keeps up to kPrefetchSlots frames
+// decoded ahead so cap.read() overlaps frame processing in the scan loop.
+class VideoReader
+{
+public:
+    VideoReader()
+    {
+        worker_ = std::thread(&VideoReader::workerMain, this);
+    }
+
+    ~VideoReader()
+    {
+        {
+            std::lock_guard<std::mutex> lk(mtx_);
+            exit_ = true;
+            cmd_ = Cmd::Stop;
+        }
+        req_cv_.notify_all();
+        if (worker_.joinable())
+            worker_.join();
+    }
+
+    VideoReader(const VideoReader &) = delete;
+    VideoReader &operator=(const VideoReader &) = delete;
+
+    bool open(const cv::String &filename)
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        waitCommandReady(lk);
+        open_path_ = filename;
+        cmd_ = Cmd::Open;
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None; });
+        opened_ = result_bool_;
+        return result_bool_;
+    }
+
+    bool open(const cv::String &filename, int apiPreference, const std::vector<int> &params)
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        waitCommandReady(lk);
+        open_path_ = filename;
+        open_api_ = apiPreference;
+        open_params_ = params;
+        cmd_ = Cmd::OpenWithParams;
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None; });
+        opened_ = result_bool_;
+        return result_bool_;
+    }
+
+    bool isOpened() const { return opened_; }
+
+    cv::String getBackendName()
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        waitCommandReady(lk);
+        cmd_ = Cmd::GetBackendName;
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None; });
+        return result_string_;
+    }
+
+    double get(int property_id)
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        waitCommandReady(lk);
+        arg_prop_ = property_id;
+        cmd_ = Cmd::GetProperty;
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None; });
+        return result_double_;
+    }
+
+    bool set(int property_id, double value)
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        waitCommandReady(lk);
+        arg_prop_ = property_id;
+        arg_value_ = value;
+        cmd_ = Cmd::SetProperty;
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None; });
+        return result_bool_;
+    }
+
+    void release()
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        waitCommandReady(lk);
+        cmd_ = Cmd::Release;
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None; });
+        opened_ = false;
+    }
+
+    bool read(cv::Mat &frame)
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        if (prefetch_enabled_ || prefetch_active_ || read_in_progress_)
+        {
+            if (consumer_slot_ >= 0)
+            {
+                frame.release();
+                consumer_slot_ = -1;
+                req_cv_.notify_all();
+            }
+            done_cv_.wait(lk, [&] {
+                return !ready_slots_.empty() || prefetch_failed_ || !prefetch_enabled_;
+            });
+            if (ready_slots_.empty())
+                return false;
+            const int idx = ready_slots_.front();
+            ready_slots_.pop_front();
+            consumer_slot_ = idx;
+            slot_ready_[idx] = false;
+            frame = slots_[idx];
+            return !frame.empty();
+        }
+
+        lk.unlock();
+        frame.release();
+        lk.lock();
+        waitCommandReady(lk);
+        cmd_ = Cmd::ReadSync;
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None; });
+        if (!result_bool_)
+            return false;
+        frame = sync_frame_;
+        return !frame.empty();
+    }
+
+    void start_prefetch()
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None && !read_in_progress_; });
+        for (auto &m : slots_)
+            m.release();
+        slot_ready_.fill(false);
+        ready_slots_.clear();
+        consumer_slot_ = -1;
+        prefetch_failed_ = false;
+        prefetch_enabled_ = true;
+        prefetch_active_ = true;
+        req_cv_.notify_all();
+    }
+
+    void stop_prefetch()
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        prefetch_enabled_ = false;
+        req_cv_.notify_all();
+        done_cv_.wait(lk, [&] { return !prefetch_active_ && !read_in_progress_; });
+        ready_slots_.clear();
+        slot_ready_.fill(false);
+        for (auto &m : slots_)
+            m.release();
+        consumer_slot_ = -1;
+        prefetch_failed_ = false;
+    }
+
+private:
+    enum class Cmd
+    {
+        None,
+        Open,
+        OpenWithParams,
+        GetBackendName,
+        GetProperty,
+        SetProperty,
+        ReadSync,
+        Release,
+        Stop
+    };
+
+    static constexpr int kPrefetchSlots = 3;
+
+    void waitCommandReady(std::unique_lock<std::mutex> &lk)
+    {
+        done_cv_.wait(lk, [&] { return cmd_ == Cmd::None && !read_in_progress_; });
+    }
+
+    int findFreeSlotLocked() const
+    {
+        for (int i = 0; i < kPrefetchSlots; ++i)
+        {
+            if (!slot_ready_[i] && i != consumer_slot_)
+                return i;
+        }
+        return -1;
+    }
+
+    void workerMain()
+    {
+#ifdef _WIN32
+        const HRESULT co_hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+#endif
+        std::unique_lock<std::mutex> lk(mtx_);
+        for (;;)
+        {
+            if (cmd_ == Cmd::None && prefetch_enabled_ && !prefetch_failed_)
+            {
+                const int idx = findFreeSlotLocked();
+                if (idx >= 0)
+                {
+                    read_in_progress_ = true;
+                    lk.unlock();
+                    const bool ok = cap_.read(slots_[idx]);
+                    lk.lock();
+                    read_in_progress_ = false;
+                    if (prefetch_enabled_ && ok && !slots_[idx].empty())
+                    {
+                        slot_ready_[idx] = true;
+                        ready_slots_.push_back(idx);
+                    }
+                    else if (prefetch_enabled_)
+                    {
+                        prefetch_failed_ = true;
+                    }
+                    done_cv_.notify_all();
+                    continue;
+                }
+                req_cv_.wait(lk, [&] {
+                    return cmd_ != Cmd::None || !prefetch_enabled_ || prefetch_failed_ ||
+                           findFreeSlotLocked() >= 0;
+                });
+                continue;
+            }
+
+            if (cmd_ == Cmd::None)
+            {
+                if (prefetch_active_)
+                {
+                    prefetch_active_ = false;
+                    done_cv_.notify_all();
+                }
+                req_cv_.wait(lk, [&] {
+                    return cmd_ != Cmd::None || (prefetch_enabled_ && !prefetch_failed_);
+                });
+                continue;
+            }
+
+            const Cmd c = cmd_;
+            lk.unlock();
+            switch (c)
+            {
+            case Cmd::Open:
+                result_bool_ = cap_.open(open_path_);
+                break;
+            case Cmd::OpenWithParams:
+                result_bool_ = cap_.open(open_path_, open_api_, open_params_);
+                break;
+            case Cmd::GetBackendName:
+                result_string_ = cap_.getBackendName();
+                break;
+            case Cmd::GetProperty:
+                result_double_ = cap_.get(arg_prop_);
+                break;
+            case Cmd::SetProperty:
+                result_bool_ = cap_.set(arg_prop_, arg_value_);
+                break;
+            case Cmd::ReadSync:
+                result_bool_ = cap_.read(sync_frame_);
+                break;
+            case Cmd::Release:
+                cap_.release();
+                result_bool_ = true;
+                break;
+            case Cmd::Stop:
+                cap_.release();
+                result_bool_ = true;
+                break;
+            default:
+                break;
+            }
+            lk.lock();
+            cmd_ = Cmd::None;
+            done_cv_.notify_all();
+            if (c == Cmd::Stop)
+                break;
+        }
+        lk.unlock();
+#ifdef _WIN32
+        if (SUCCEEDED(co_hr))
+            CoUninitialize();
+#endif
+    }
+
+    std::mutex mtx_;
+    std::condition_variable req_cv_;
+    std::condition_variable done_cv_;
+    std::thread worker_;
+    cv::VideoCapture cap_;
+
+    Cmd cmd_ = Cmd::None;
+    bool exit_ = false;
+    bool opened_ = false;
+
+    cv::String open_path_;
+    int open_api_ = cv::CAP_ANY;
+    std::vector<int> open_params_;
+    int arg_prop_ = 0;
+    double arg_value_ = 0.0;
+
+    bool result_bool_ = false;
+    double result_double_ = 0.0;
+    cv::String result_string_;
+    cv::Mat sync_frame_;
+
+    bool prefetch_enabled_ = false;
+    bool prefetch_active_ = false;
+    bool prefetch_failed_ = false;
+    bool read_in_progress_ = false;
+    std::array<cv::Mat, kPrefetchSlots> slots_;
+    std::array<bool, kPrefetchSlots> slot_ready_{};
+    std::deque<int> ready_slots_;
+    int consumer_slot_ = -1;
+};
+
 // Internal scanner state
 struct ScannerImpl
 {
-    VideoCapture cap;
+    VideoReader cap;
     double fps;
     int total_frames;
     int current_frame;
@@ -2175,8 +2508,15 @@ extern "C"
 
             bool match_finished = false;
             int discard_until = -1;
-            for (int frame_idx = start_frame; frame_idx < max_frame; frame_idx++)
             {
+                struct PrefetchScope
+                {
+                    VideoReader &reader;
+                    explicit PrefetchScope(VideoReader &r) : reader(r) { reader.start_prefetch(); }
+                    ~PrefetchScope() { reader.stop_prefetch(); }
+                } prefetch_scope(impl->cap);
+                for (int frame_idx = start_frame; frame_idx < max_frame; frame_idx++)
+                {
                 if (discard_until >= 0)
                 {
                     if (frame_idx < discard_until)
@@ -2371,6 +2711,7 @@ extern "C"
                              << " (round_end=" << frame_idx << " + " << skip << ")" << endl;
                     }
                 }
+            }
             }
 
             if (!match_finished && !impl->round_flow->match_ended() && impl->round_flow->round_index() > 0)
