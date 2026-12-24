@@ -658,6 +658,8 @@ struct ScannerImpl
     Mat first_frame;
     bool has_first_frame;
     int round_start_frame; // Frame number when fight.png was detected (round start)
+    // Scratch buffer for band-wise grayscale black-frame detection
+    mutable Mat black_check_band;
 
     // Character name detector (Phase 5)
     unique_ptr<CharNames> char_names;
@@ -1015,17 +1017,27 @@ struct ScannerImpl
 
     bool skip_black_frame(const Mat &frame) const
     {
-        Mat gray;
-        cvtColor(frame, gray, COLOR_BGR2GRAY);
-
-        double min_val, max_val;
-        minMaxLoc(gray, &min_val, &max_val);
-        if (max_val < 10.0)
+        // A frame is black when every grayscale value is below 10. Scan
+        // horizontal bands and stop as soon as a bright band is found; the
+        // threshold and grayscale conversion are identical to a full-frame
+        // check, but normal gameplay frames exit in the first (HUD) band.
+        constexpr int kBandRows = 128;
+        constexpr double kBlackMaxThreshold = 10.0;
+        for (int y = 0; y < frame.rows; y += kBandRows)
         {
-            return true;
+            const int rows = std::min(kBandRows, frame.rows - y);
+            const Mat band = frame.rowRange(y, y + rows);
+            cvtColor(band, black_check_band, COLOR_BGR2GRAY);
+
+            double min_val, max_val;
+            minMaxLoc(black_check_band, &min_val, &max_val);
+            if (max_val >= kBlackMaxThreshold)
+            {
+                return false;
+            }
         }
 
-        return false;
+        return true;
     }
 
     // ラウンド開始ロゴ（fight.png）を検出（スコアを返す、テンプレ無し/ROI外は -1）
