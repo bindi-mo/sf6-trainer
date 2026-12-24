@@ -3,9 +3,13 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <algorithm>
+#include <cfloat>
 #include <filesystem>
 #include <iostream>
 #include <cmath>
+#if defined(_M_X64) || defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 using namespace cv;
 
@@ -14,6 +18,50 @@ namespace st6
 
     namespace
     {
+        // Sum of products of two uint8 rows. The 76x67 SA number templates keep
+        // the total below INT_MAX (76*67*255*255 < 2^31).
+#if defined(_M_X64) || defined(__SSE2__)
+        inline int dot_u8_row(const uchar *a, const uchar *b, int n)
+        {
+            __m128i acc = _mm_setzero_si128();
+            const __m128i zero = _mm_setzero_si128();
+            int c = 0;
+            for (; c + 16 <= n; c += 16)
+            {
+                const __m128i va = _mm_loadu_si128(reinterpret_cast<const __m128i *>(a + c));
+                const __m128i vb = _mm_loadu_si128(reinterpret_cast<const __m128i *>(b + c));
+                const __m128i alo = _mm_unpacklo_epi8(va, zero);
+                const __m128i ahi = _mm_unpackhi_epi8(va, zero);
+                const __m128i blo = _mm_unpacklo_epi8(vb, zero);
+                const __m128i bhi = _mm_unpackhi_epi8(vb, zero);
+                acc = _mm_add_epi32(acc, _mm_madd_epi16(alo, blo));
+                acc = _mm_add_epi32(acc, _mm_madd_epi16(ahi, bhi));
+            }
+            for (; c + 8 <= n; c += 8)
+            {
+                const __m128i va = _mm_loadl_epi64(reinterpret_cast<const __m128i *>(a + c));
+                const __m128i vb = _mm_loadl_epi64(reinterpret_cast<const __m128i *>(b + c));
+                const __m128i alo = _mm_unpacklo_epi8(va, zero);
+                const __m128i blo = _mm_unpacklo_epi8(vb, zero);
+                acc = _mm_add_epi32(acc, _mm_madd_epi16(alo, blo));
+            }
+            acc = _mm_add_epi32(acc, _mm_srli_si128(acc, 8));
+            acc = _mm_add_epi32(acc, _mm_srli_si128(acc, 4));
+            int sum = _mm_cvtsi128_si32(acc);
+            for (; c < n; ++c)
+                sum += static_cast<int>(a[c]) * static_cast<int>(b[c]);
+            return sum;
+        }
+#else
+        inline int dot_u8_row(const uchar *a, const uchar *b, int n)
+        {
+            int sum = 0;
+            for (int c = 0; c < n; ++c)
+                sum += static_cast<int>(a[c]) * static_cast<int>(b[c]);
+            return sum;
+        }
+#endif
+
         constexpr int SA_DEFAULT_WIDTH = 259;
         constexpr int SA_DEFAULT_HEIGHT = 50;
         constexpr float SA_SKEW_SLOPE = 0.727f;
@@ -54,51 +102,64 @@ namespace st6
             }
         }
 
-        std::vector<float> compute_sa_color_profile(const cv::Mat &bgr, float slope, bool is_p1)
+        std::vector<float> compute_sa_color_profile(const cv::Mat &bgr_roi, float slope, bool is_p1)
         {
-            int h = bgr.rows;
-            int w = bgr.cols;
-            int max_shift = static_cast<int>(std::ceil(h * std::abs(slope))) + 2;
-            int prof_w = w - max_shift;
+            const int h = SA_INNER_H;
+            const int w = bgr_roi.cols;
+            if (bgr_roi.rows < SA_PAD_Y + h)
+                return {};
+
+            const int max_shift = static_cast<int>(std::ceil(h * std::abs(slope))) + 2;
+            const int prof_w = w - max_shift;
             if (prof_w <= 16)
                 return {};
 
+            int row_shift[SA_INNER_H];
+            for (int y = 0; y < h; ++y)
+                row_shift[y] = static_cast<int>(std::lround(y * slope));
+
+            std::vector<int> score_sum(prof_w, 0);
+            for (int y = 0; y < h; ++y)
+            {
+                const cv::Vec3b *row = bgr_roi.ptr<cv::Vec3b>(SA_PAD_Y + y);
+                const int shift = row_shift[y];
+                if (is_p1)
+                {
+                    for (int x = 0; x < prof_w; ++x)
+                    {
+                        const int sx = std::clamp(x + shift, 0, w - 1);
+                        const cv::Vec3b &px = row[sx];
+                        const int b = px[0];
+                        const int g = px[1];
+                        const int r = px[2];
+                        const int rg = r - g;
+                        const bool washed_out = (b >= 150 && b >= r - 10);
+                        if (r >= 85 && rg >= 25 && !washed_out)
+                            score_sum[x] += rg;
+                    }
+                }
+                else
+                {
+                    for (int x = 0; x < prof_w; ++x)
+                    {
+                        const int sx = std::clamp(x + shift, 0, w - 1);
+                        // Equivalent to horizontally flipping the ROI first.
+                        const cv::Vec3b &px = row[w - 1 - sx];
+                        const int b = px[0];
+                        const int g = px[1];
+                        const int r = px[2];
+                        const int br = b - r;
+                        const int bg = b - g;
+                        const bool washed_out = (r >= 145 && g >= 145);
+                        if (b >= 90 && br >= 26 && bg >= 6 && !washed_out)
+                            score_sum[x] += br;
+                    }
+                }
+            }
+
             std::vector<float> score_prof(prof_w, 0.0f);
             for (int x = 0; x < prof_w; ++x)
-            {
-                float sum = 0.0f;
-                for (int y = 0; y < h; ++y)
-                {
-                    int sx = std::clamp(x + static_cast<int>(std::lround(y * slope)), 0, w - 1);
-                    const cv::Vec3b &px = bgr.at<cv::Vec3b>(y, sx);
-                    float b = static_cast<float>(px[0]);
-                    float g = static_cast<float>(px[1]);
-                    float r = static_cast<float>(px[2]);
-
-                    float fill_score = 0.0f;
-                    if (is_p1)
-                    {
-                        float rg = r - g;
-                        bool washed_out = (b >= 150.0f && b >= r - 10.0f);
-                        if (r >= 85.0f && rg >= 25.0f && !washed_out)
-                        {
-                            fill_score = rg;
-                        }
-                    }
-                    else
-                    {
-                        float br = b - r;
-                        float bg = b - g;
-                        bool washed_out = (r >= 145.0f && g >= 145.0f);
-                        if (b >= 90.0f && br >= 26.0f && bg >= 6.0f && !washed_out)
-                        {
-                            fill_score = br;
-                        }
-                    }
-                    sum += fill_score;
-                }
-                score_prof[x] = sum / static_cast<float>(h);
-            }
+                score_prof[x] = static_cast<float>(score_sum[x]) / static_cast<float>(h);
 
             std::vector<float> smoothed(prof_w, 0.0f);
             for (int x = 0; x < prof_w; ++x)
@@ -151,15 +212,7 @@ namespace st6
                 return result;
 
             const SaGaugeCalib &calib = g_sa_calib[is_p1 ? 0 : 1];
-
-            cv::Mat work = bgr_roi;
-            if (!is_p1)
-            {
-                cv::flip(bgr_roi, work, 1);
-            }
-
-            cv::Mat inner = work(cv::Rect(0, SA_PAD_Y, work.cols, SA_INNER_H));
-            std::vector<float> scores = compute_sa_color_profile(inner, calib.skew_slope, is_p1);
+            std::vector<float> scores = compute_sa_color_profile(bgr_roi, calib.skew_slope, is_p1);
 
             // Guard against an empty profile before indexing start and end columns.
             int prof_w = static_cast<int>(scores.size());
@@ -291,6 +344,23 @@ namespace st6
     {
         config_.template_pack_path = template_pack_path;
         number_templates_.clear();
+        number_template_stats_.clear();
+
+        auto compute_template_stats = [](const cv::Mat &templ) -> NumberTemplateStats
+        {
+            NumberTemplateStats stats;
+            cv::Scalar tmean, tsdv;
+            cv::meanStdDev(templ, tmean, tsdv);
+            stats.mean = tmean[0];
+            double templNorm = tsdv[0] * tsdv[0];
+            stats.flat = templNorm < DBL_EPSILON;
+            const double invArea =
+                1.0 / (static_cast<double>(templ.rows) * static_cast<double>(templ.cols));
+            templNorm = std::sqrt(templNorm);
+            templNorm /= std::sqrt(invArea);
+            stats.norm = templNorm;
+            return stats;
+        };
 
         namespace fs = std::filesystem;
         fs::path anchor_dir = fs::path(template_pack_path) / "anchor";
@@ -330,6 +400,7 @@ namespace st6
                           << " type=" << entry.gray_image.type() << std::endl;
                 continue;
             }
+            number_template_stats_[level] = compute_template_stats(entry.gray_image);
             number_templates_[level] = std::move(entry);
         }
 
@@ -352,6 +423,7 @@ namespace st6
                 }
                 else
                 {
+                    number_template_stats_[config_.ca_level] = compute_template_stats(entry.gray_image);
                     number_templates_[config_.ca_level] = std::move(entry);
                 }
             }
@@ -385,6 +457,10 @@ namespace st6
         if (!templates_initialized_ || roi_gray.empty() || number_templates_.empty())
             return -1;
 
+        const bool use_row_ncc = (roi_gray.type() == CV_8UC1);
+        if (use_row_ncc)
+            prepare_number_roi_stats(roi_gray);
+
         // The SA number is rendered at a nearly fixed horizontal offset in the
         // padded ROI. Search a narrow band around the last successful offset
         // instead of all pad_x*2+1 positions, falling back to the full ROI
@@ -405,7 +481,7 @@ namespace st6
             out_x = -1;
             out_edge = false;
 
-            auto match_one = [&](const Mat &tmpl, int &match_x, double &match_val, bool &is_edge) -> bool
+            auto match_one = [&](int level, const Mat &tmpl, int &match_x, double &match_val, bool &is_edge) -> bool
             {
                 if (tmpl.empty() || tmpl.cols > roi_gray.cols || tmpl.rows > roi_gray.rows)
                     return false;
@@ -418,6 +494,19 @@ namespace st6
                     lo = std::max(0, center - kSearchRadiusPx);
                     hi = std::min(max_offset, center + kSearchRadiusPx);
                 }
+
+                if (use_row_ncc && tmpl.type() == CV_8UC1 && tmpl.rows == roi_gray.rows &&
+                    static_cast<long long>(tmpl.rows) * tmpl.cols <= 32000)
+                {
+                    auto sit = number_template_stats_.find(level);
+                    if (sit != number_template_stats_.end() &&
+                        match_number_template_row(roi_gray, tmpl, sit->second, lo, hi, match_x, match_val))
+                    {
+                        is_edge = (!full) && ((match_x == lo && lo > 0) || (match_x == hi && hi < max_offset));
+                        return true;
+                    }
+                }
+
                 Mat used_roi = (lo == 0 && hi == max_offset)
                                    ? roi_gray
                                    : roi_gray.colRange(lo, hi + tmpl.cols);
@@ -440,7 +529,7 @@ namespace st6
                 int match_x = -1;
                 double match_val = 0.0;
                 bool is_edge = false;
-                if (!match_one(it->second.gray_image, match_x, match_val, is_edge))
+                if (!match_one(level, it->second.gray_image, match_x, match_val, is_edge))
                     continue;
                 if (match_val > out_best)
                 {
@@ -457,7 +546,8 @@ namespace st6
                 int match_x = -1;
                 double match_val = 0.0;
                 bool is_edge = false;
-                if (match_one(it_ca->second.gray_image, match_x, match_val, is_edge) && match_val > out_best)
+                if (match_one(config_.ca_level, it_ca->second.gray_image, match_x, match_val, is_edge) &&
+                    match_val > out_best)
                 {
                     out_best = match_val;
                     out_level = config_.ca_level;
@@ -482,6 +572,121 @@ namespace st6
 
         last_x = best_x;
         return best_level;
+    }
+
+    void SaGaugeDetector::prepare_number_roi_stats(const cv::Mat &roi_gray)
+    {
+        const int h = roi_gray.rows;
+        const int w = roi_gray.cols;
+        ncc_col_sum_.assign(w, 0.0);
+        ncc_col_sq_.assign(w, 0.0);
+        for (int y = 0; y < h; ++y)
+        {
+            const uchar *row = roi_gray.ptr<uchar>(y);
+            for (int x = 0; x < w; ++x)
+            {
+                const double v = static_cast<double>(row[x]);
+                ncc_col_sum_[x] += v;
+                ncc_col_sq_[x] += v * v;
+            }
+        }
+
+        ncc_pref_sum_.resize(w + 1);
+        ncc_pref_sq_.resize(w + 1);
+        ncc_pref_sum_[0] = 0.0;
+        ncc_pref_sq_[0] = 0.0;
+        double sum = 0.0;
+        double sq = 0.0;
+        for (int x = 0; x < w; ++x)
+        {
+            sum += ncc_col_sum_[x];
+            sq += ncc_col_sq_[x];
+            ncc_pref_sum_[x + 1] = sum;
+            ncc_pref_sq_[x + 1] = sq;
+        }
+    }
+
+    bool SaGaugeDetector::match_number_template_row(const cv::Mat &roi_gray,
+                                                    const cv::Mat &tmpl,
+                                                    const NumberTemplateStats &stats,
+                                                    int lo, int hi,
+                                                    int &match_x,
+                                                    double &match_val) const
+    {
+        if (roi_gray.empty() || tmpl.empty() || roi_gray.type() != CV_8UC1 || tmpl.type() != CV_8UC1 ||
+            tmpl.rows != roi_gray.rows || tmpl.cols > roi_gray.cols)
+            return false;
+
+        const int max_offset = roi_gray.cols - tmpl.cols;
+        if (lo < 0 || hi > max_offset || lo > hi ||
+            ncc_pref_sum_.size() != static_cast<size_t>(roi_gray.cols + 1) ||
+            ncc_pref_sq_.size() != static_cast<size_t>(roi_gray.cols + 1))
+            return false;
+
+        if (stats.flat)
+        {
+            match_x = lo;
+            match_val = 1.0;
+            return true;
+        }
+
+        const int tw = tmpl.cols;
+        const int th = tmpl.rows;
+        const int area = tw * th;
+        const double inv_area = 1.0 / static_cast<double>(area);
+        const double mean_t = stats.mean;
+        const double templ_norm = stats.norm;
+        const size_t img_step = roi_gray.step;
+        const size_t tpl_step = tmpl.step;
+        const uchar *img_base = roi_gray.ptr<uchar>(0);
+        const uchar *tpl_base = tmpl.ptr<uchar>(0);
+
+        float best_val = -FLT_MAX;
+        int best_x = lo;
+
+        for (int x = lo; x <= hi; ++x)
+        {
+            int cross = 0;
+            const uchar *ir = img_base + x;
+            const uchar *tr = tpl_base;
+            for (int y = 0; y < th; ++y)
+            {
+                cross += dot_u8_row(ir, tr, tw);
+                ir += img_step;
+                tr += tpl_step;
+            }
+
+            const double sum_i = ncc_pref_sum_[x + tw] - ncc_pref_sum_[x];
+            const double sum_i2 = ncc_pref_sq_[x + tw] - ncc_pref_sq_[x];
+            double num = static_cast<double>(cross) - sum_i * mean_t;
+            const double wnd_mean2 = sum_i * sum_i * inv_area;
+            const double diff2 = std::max(sum_i2 - wnd_mean2, 0.0);
+            double norm;
+            if (diff2 <= std::min(0.5, 10.0 * static_cast<double>(FLT_EPSILON) * sum_i2))
+                norm = 0.0;
+            else
+                norm = std::sqrt(diff2) * templ_norm;
+
+            const double abs_num = std::abs(num);
+            double value;
+            if (abs_num < norm)
+                value = num / norm;
+            else if (abs_num < norm * 1.125)
+                value = (num > 0.0) ? 1.0 : -1.0;
+            else
+                value = 0.0;
+
+            const float fvalue = static_cast<float>(value);
+            if (fvalue > best_val)
+            {
+                best_val = fvalue;
+                best_x = x;
+            }
+        }
+
+        match_x = best_x;
+        match_val = static_cast<double>(best_val);
+        return true;
     }
 
     int SaGaugeDetector::apply_latch(int player_index, int raw_level)

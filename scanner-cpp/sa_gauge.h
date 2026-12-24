@@ -7,6 +7,7 @@
 #include <opencv2/core.hpp>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace st6
 {
@@ -117,12 +118,26 @@ namespace st6
                     SaGaugeReading &out_p2);
 
     private:
+        struct NumberTemplateStats
+        {
+            double mean = 0.0;
+            double norm = 0.0;
+            bool flat = false;
+        };
+
         SaGaugeConfig config_;
 
         // 数値テンプレートキャッシュ (level -> テンプレートエントリ)
         // level: 0,1,2,3 と CA(=config_.ca_level)
         std::map<int, TemplateEntry> number_templates_;
+        std::map<int, NumberTemplateStats> number_template_stats_;
         bool templates_initialized_;
+
+        // Scratch buffers for single-row NCC matching of SA number ROIs
+        std::vector<double> ncc_col_sum_;
+        std::vector<double> ncc_col_sq_;
+        std::vector<double> ncc_pref_sum_;
+        std::vector<double> ncc_pref_sq_;
 
         // ラッチ用状態 (P1/P2)
         int latch_level_[2];
@@ -147,6 +162,19 @@ namespace st6
         // 数値 ROI からテンプレートマッチングで level を読み取る
         // 戻り値: 確定 level (0-4)、-1 は未検出
         int read_number(const cv::Mat &roi_gray, double &out_conf, int player_index);
+
+        // Build column sum/sq prefix arrays for the current grayscale ROI.
+        void prepare_number_roi_stats(const cv::Mat &roi_gray);
+
+        // Specialized TM_CCOEFF_NORMED for templates whose height equals the
+        // ROI height (result matrix has one row). Returns the best offset in
+        // [lo, hi] and its normalized score.
+        bool match_number_template_row(const cv::Mat &roi_gray,
+                                       const cv::Mat &tmpl,
+                                       const NumberTemplateStats &stats,
+                                       int lo, int hi,
+                                       int &match_x,
+                                       double &match_val) const;
 
         // 数値 level をラッチして確定値を返す
         int apply_latch(int player_index, int raw_level);
