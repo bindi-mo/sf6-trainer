@@ -975,8 +975,6 @@ struct ScannerImpl
             if (i == round_logo_index(RoundLogo::Win))
                 resize(tmpl, match_end_half_template, Size(), 0.5, 0.5, INTER_AREA);
             loaded_count++;
-            cout << "[Scanner] round logo loaded: " << kRoundLogoNames[i]
-                 << " (" << tmpl.cols << "x" << tmpl.rows << ")" << endl;
         }
 
         round_logos_loaded = true;
@@ -1259,172 +1257,6 @@ struct ScannerImpl
         return max_val;
     }
 
-    // Detect Y offsets from real gauge positions (Phase 5)
-    // Scans the first valid frame to find the actual Y positions of HP and SA gauges
-    // Perform calibration on first frame
-    bool perform_calibration()
-    {
-        if (calibration_done)
-        {
-            return true;
-        }
-
-        if (!has_first_frame)
-        {
-            // ラウンド開始フレームを動的に検出（fight.png でテンプレートマッチング）
-            // 位置は hud_offset::ROUND_FIGHT_X / Y / MARGIN を使用
-            // 1000フレーム以内に検出できなければエラー
-            Mat frame;
-            int max_attempts = 1000;
-
-            cap.set(CAP_PROP_POS_FRAMES, 0);
-
-            // ラウンドロゴテンプレートを読み込み
-            load_round_logos();
-
-            // fight.png のサイズをテンプレートから動的に取得（固定値は使わない）
-            int fight_w = 0, fight_h = 0;
-            if (!get_template_size(RoundLogo::Fight, fight_w, fight_h) || fight_w <= 0 || fight_h <= 0)
-            {
-                g_last_error = "fight.png template not found or invalid size";
-                cout << "[Scanner] Error: " << g_last_error << endl;
-                return false;
-            }
-            const int fight_x = hud_offset::ROUND_FIGHT_X;
-            const int fight_y = hud_offset::ROUND_FIGHT_Y;
-            const int fight_margin = hud_offset::ROUND_FIGHT_MARGIN;
-            cout << "[Scanner] fight.png template size=" << fight_w << "x" << fight_h
-                 << " roi origin=(" << fight_x << "," << fight_y << ")" << endl;
-
-            bool found_round_start = false;
-            int detected_round_start_frame = -1;
-
-            for (int i = 0; i < max_attempts; i++)
-            {
-                if (!cap.read(frame) || frame.empty())
-                {
-                    break;
-                }
-
-                int x_start = std::max(0, fight_x - fight_margin);
-                int y_start = std::max(0, fight_y - fight_margin);
-                int x_end = std::min(frame.cols, fight_x + fight_w + fight_margin);
-                int y_end = std::min(frame.rows, fight_y + fight_h + fight_margin);
-                if (x_start >= x_end || y_start >= y_end)
-                    continue;
-
-                Mat roi = frame.rowRange(y_start, y_end).colRange(x_start, x_end);
-                if (roi.empty())
-                    continue;
-
-                Mat gray_roi;
-                cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-
-                double conf = match_round_log_template(gray_roi, RoundLogo::Fight);
-                if (conf > 0.60)
-                {
-                    detected_round_start_frame = i;
-                    found_round_start = true;
-                    cout << "[Scanner] Round start detected at frame " << i
-                         << " (logo=fight, conf=" << conf << ")" << endl;
-                    break;
-                }
-            }
-
-            if (!found_round_start)
-            {
-                g_last_error = "Could not detect round start frame after " + to_string(max_attempts) + " attempts";
-                cout << "[Scanner] Error: " << g_last_error << endl;
-                return false;
-            }
-
-            // ラウンド開始フレームを first_frame として保存
-            cap.set(CAP_PROP_POS_FRAMES, detected_round_start_frame);
-            if (!cap.read(frame) || frame.empty())
-            {
-                g_last_error = "Failed to read round start frame";
-                return false;
-            }
-
-            first_frame = frame.clone();
-            has_first_frame = true;
-
-            // 実際のスキャンはラウンド開始フレーム（fight.png検出フレーム）から継続
-            current_frame = detected_round_start_frame;
-            round_start_frame = detected_round_start_frame; // Store the fight.png detection frame
-
-            // ラウンド1開始として状態マシンを初期化（fight.pngは既に検出済み）
-            round_index = 1;
-            cout << "[Scanner] Round state initialized at frame " << detected_round_start_frame
-                 << " (round_index=" << round_index << ")" << endl;
-        }
-
-        cout << "[Scanner] Starting anchor-based calibration..." << endl;
-
-        // Initialize Calibration class with template pack path and config
-        if (!calibration)
-        {
-            calibration = make_unique<Calibration>(template_pack_path, config.calib_config);
-        }
-
-        // Load anchor templates
-        if (!calibration->load_templates())
-        {
-            g_last_error = "Failed to load calibration anchor templates";
-            cout << "[Scanner] Error: " << g_last_error << endl;
-            return false;
-        }
-
-        // Calibrate upper HUD (HP/Drive/Timer/Names)
-        CalibrationAnchorResult upper_result = calibration->calibrate_upper(first_frame);
-        if (!upper_result.upper_success)
-        {
-            g_last_error = "E_CALIB_UPPER_FAILED: " + upper_result.error_message;
-            cout << "[Scanner] Error: " << g_last_error << endl;
-            return false;
-        }
-
-        // Calibrate lower HUD (SA/FrameMeter)
-        CalibrationAnchorResult lower_result = calibration->calibrate_lower(first_frame);
-        if (!lower_result.lower_success)
-        {
-            g_last_error = "E_CALIB_LOWER_FAILED: " + lower_result.error_message;
-            cout << "[Scanner] Error: " << g_last_error << endl;
-            return false;
-        }
-
-        // キャリブレーション中のログを完了後にまとめて出力
-        for (const auto &note : upper_result.notes)
-            calib_notes.push_back(note);
-        for (const auto &note : lower_result.notes)
-            calib_notes.push_back(note);
-
-        // Store calibration results
-        top_y = upper_result.top_y;
-        bottom_y = lower_result.bottom_y;
-        upper_confidence = upper_result.upper_confidence;
-        lower_confidence = lower_result.lower_confidence;
-
-        // Phase 5: Load character name templates
-        char_names->load_templates(template_pack_path);
-
-        // Phase 5: Load round logo templates
-        load_round_logos();
-
-        calibration_done = true;
-
-        // キャリブレーション中のログを完了後にまとめて出力
-        for (const auto &note : calib_notes)
-            cout << note << endl;
-        calib_notes.clear();
-
-        cout << "[Scanner] Anchor-based calibration complete: top_y=" << top_y
-             << " bottom_y=" << bottom_y
-             << " (upper_conf=" << upper_confidence << ", lower_conf=" << lower_confidence << ")" << endl;
-
-        return true;
-    }
-
     string last_error;
 };
 
@@ -1496,8 +1328,6 @@ extern "C"
             cout << "[Scanner] Error: " << g_last_error << endl;
             return false;
         }
-        cout << "[Scanner] fight.png template size=" << fight_w << "x" << fight_h
-             << " roi origin=(" << hud_offset::ROUND_FIGHT_X << "," << hud_offset::ROUND_FIGHT_Y << ")" << endl;
 
         bool round_logo_seen = false;
         RoundLogo round_logo = RoundLogo::Count;
@@ -1910,7 +1740,6 @@ extern "C"
 
         // Load templates needed for detection
         impl->char_names->load_templates(impl->template_pack_path);
-        impl->load_round_logos();
 
         // Initialize input tracker with calibrated anchor
         if (!impl->input_tracker_initialized)
@@ -1998,11 +1827,6 @@ extern "C"
             impl->frame_meter_detector->init_templates();
             impl->frame_meter_detector_initialized = true;
         }
-
-        cout << "[Scanner] Calibration complete: timer_y=" << impl->current_calibration_result.timer_y
-             << " sa_number_y=" << impl->current_calibration_result.sa_number_y
-             << ", top_y=" << impl->top_y
-             << ", bottom_y=" << impl->bottom_y << ")" << endl;
 
         return true;
     }
