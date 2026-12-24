@@ -4,6 +4,7 @@
 #include "scanner_api.h"
 #include <opencv2/core.hpp>
 #include <string>
+#include <vector>
 
 namespace st6
 {
@@ -15,6 +16,19 @@ namespace st6
         double confidence; // 検出信頼度 (0.0-1.0)
         bool occluded;     // 遮蔽判定
         bool gauge_present = false; // プレイヤーのHPゲージ枠が画面に表示されているか
+    };
+
+    // フレームごとの一時バッファ再利用用
+    struct HpGaugeScratch
+    {
+        std::vector<float> lum;
+        std::vector<float> lum_std;
+        std::vector<float> fill_frac;
+        std::vector<float> sum;
+        std::vector<float> sum_sq;
+        std::vector<int> fill_count;
+        std::vector<int> top_peak;
+        std::vector<int> bottom_peak;
     };
 
     // HPゲージ設定
@@ -67,6 +81,7 @@ namespace st6
         double p2_prev_value_ = -1.0;
 
         HpGaugeConfig config_;
+        HpGaugeScratch scratch_;
     };
 
 } // namespace st6

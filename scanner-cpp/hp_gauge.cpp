@@ -68,53 +68,111 @@ namespace st6
         // 現在HP（回復不能な残量）として表示される塗りつぶし色か判定する。
         // P1: 通常のマゼンタ系、P2: 青/紫系、両者共通で低体力時の明るい黄色。
         // リカバラブルダメージ（暗い黄色/オリーブ色）や枠線、背景は除外する。
-        bool is_current_hp_fill_pixel(const cv::Vec3b &px, bool is_p1)
+        bool is_current_hp_fill_pixel(int B, int G, int R, bool is_p1)
         {
-            float B = static_cast<float>(px[0]);
-            float G = static_cast<float>(px[1]);
-            float R = static_cast<float>(px[2]);
-
+            // 入力は 0..255 の整数で float でも正確に表現できるため、整数比較と等価。
             // 低体力時（25%以下）は明るい黄色になる。枠線の薄い黄色は B が高く
             // なるため B<=118 で区別する。
-            bool yellow = (R >= 240.0f && G >= 220.0f && B <= 118.0f &&
-                           (R - G) >= -8.0f && (G - B) >= 105.0f);
+            const bool yellow = (R >= 240 && G >= 220 && B <= 118 &&
+                                 (R - G) >= -8 && (G - B) >= 105);
             if (is_p1)
             {
-                bool magenta = (R >= 100.0f && G <= 70.0f &&
-                                (R - G) >= 60.0f && (R - B) >= 25.0f);
+                const bool magenta = (R >= 100 && G <= 70 &&
+                                      (R - G) >= 60 && (R - B) >= 25);
                 return magenta || yellow;
             }
-            bool purple = (B >= 100.0f && (B - G) >= 45.0f &&
-                           (R - G) >= 20.0f && R >= 75.0f);
-            bool blue = (B >= 100.0f && (B - R) >= 50.0f &&
-                         G >= 40.0f && R <= 125.0f);
+            const bool purple = (B >= 100 && (B - G) >= 45 &&
+                                 (R - G) >= 20 && R >= 75);
+            const bool blue = (B >= 100 && (B - R) >= 50 &&
+                               G >= 40 && R <= 125);
             return purple || blue || yellow;
         }
 
-        // 各シアリング列で現在HPの塗りつぶし色が何割を占めるかを返す。
-        std::vector<float> compute_color_fill_profile(const cv::Mat &roi_bgr,
-                                                      float slope,
-                                                      bool is_p1)
+        // 現在HPの塗りつぶし色プロファイルと、シアリング縦平均/ばらつきプロファイルを
+        // 1回の行優先パスで同時に計算する。
+        void compute_hp_profiles(const cv::Mat &gray,
+                                 const cv::Mat &roi_bgr,
+                                 float slope,
+                                 bool is_p1,
+                                 bool mirrored,
+                                 HpGaugeScratch &scratch)
         {
-            int h = roi_bgr.rows;
-            int w = roi_bgr.cols;
-            int max_shift = static_cast<int>(h * slope) + 2;
-            int prof_w = w - max_shift;
-            if (prof_w <= 20) return {};
+            if (gray.empty() || roi_bgr.empty())
+            {
+                scratch.lum.clear();
+                scratch.lum_std.clear();
+                scratch.fill_frac.clear();
+                return;
+            }
 
-            std::vector<float> frac(prof_w, 0.0f);
+            const int h = gray.rows;
+            const int w = gray.cols;
+            const int max_shift = static_cast<int>(h * slope) + 2;
+            const int prof_w = w - max_shift;
+            if (prof_w <= 20 || roi_bgr.rows != h || roi_bgr.cols != w)
+            {
+                scratch.lum.clear();
+                scratch.lum_std.clear();
+                scratch.fill_frac.clear();
+                return;
+            }
+
+            scratch.lum.resize(prof_w);
+            scratch.lum_std.resize(prof_w);
+            scratch.fill_frac.resize(prof_w);
+            scratch.sum.assign(prof_w, 0.0f);
+            scratch.sum_sq.assign(prof_w, 0.0f);
+            scratch.fill_count.assign(prof_w, 0);
+
+            std::vector<float> &sum = scratch.sum;
+            std::vector<float> &sum_sq = scratch.sum_sq;
+            std::vector<int> &fill_count = scratch.fill_count;
+
+            for (int y = 0; y < h; ++y)
+            {
+                const int shift = static_cast<int>(y * slope + 0.5f);
+                const uchar *grow = gray.ptr<uchar>(y);
+                const uchar *brow = roi_bgr.ptr<uchar>(y);
+                if (!mirrored)
+                {
+                    for (int x = 0; x < prof_w; ++x)
+                    {
+                        const int sx = x + shift;
+                        const float v = static_cast<float>(grow[sx]);
+                        sum[x] += v;
+                        sum_sq[x] += v * v;
+
+                        const uchar *px = brow + sx * 3;
+                        if (is_current_hp_fill_pixel(px[0], px[1], px[2], is_p1))
+                            ++fill_count[x];
+                    }
+                }
+                else
+                {
+                    for (int x = 0; x < prof_w; ++x)
+                    {
+                        // 左右反転画像の列 (x + shift) は元画像のこの列に対応する。
+                        const int sx = w - 1 - (x + shift);
+                        const float v = static_cast<float>(grow[sx]);
+                        sum[x] += v;
+                        sum_sq[x] += v * v;
+
+                        const uchar *px = brow + sx * 3;
+                        if (is_current_hp_fill_pixel(px[0], px[1], px[2], is_p1))
+                            ++fill_count[x];
+                    }
+                }
+            }
+
+            const float hf = static_cast<float>(h);
             for (int x = 0; x < prof_w; ++x)
             {
-                int count = 0;
-                for (int y = 0; y < h; ++y)
-                {
-                    int sx = x + static_cast<int>(y * slope + 0.5f);
-                    if (is_current_hp_fill_pixel(roi_bgr.at<cv::Vec3b>(y, sx), is_p1))
-                        ++count;
-                }
-                frac[x] = static_cast<float>(count) / static_cast<float>(h);
+                const float mean = sum[x] / hf;
+                const float var = sum_sq[x] / hf - mean * mean;
+                scratch.lum[x] = mean;
+                scratch.lum_std[x] = std::sqrt(std::max(0.0f, var));
+                scratch.fill_frac[x] = static_cast<float>(fill_count[x]) / hf;
             }
-            return frac;
         }
 
         // ピーク付近のサブピクセル重心位置（放物線/重み付き平均）を算出
@@ -141,7 +199,7 @@ namespace st6
         // 列が一定幅以上連続することを確認する。残りHPが少ないと白枠はゲージの
         // 片側（アンカー側）に偏るため、全幅の平均ではなく列ごとに判定する。
         // 戻り値は上下両方の白枠が背景より明るい列の最大連続幅（px）。
-        int gauge_frame_border_run(const cv::Mat &full_gray)
+        int gauge_frame_border_run(const cv::Mat &full_gray, HpGaugeScratch &scratch)
         {
             if (full_gray.empty() || full_gray.rows < 8 || full_gray.cols < 30)
                 return 0;
@@ -156,30 +214,53 @@ namespace st6
                 return 0;
 
             const int interior_count = mid_end - mid_begin;
-            std::vector<float> interior(interior_count);
+            const int required_count = interior_count / 2 + 1;
 
-            constexpr float kBorderColumnContrast = 28.0f;
+            scratch.top_peak.assign(w, 0);
+            scratch.bottom_peak.assign(w, 0);
+            std::vector<int> &top_peak = scratch.top_peak;
+            std::vector<int> &bottom_peak = scratch.bottom_peak;
+
+            for (int y = 0; y < top_end; ++y)
+            {
+                const uchar *row = full_gray.ptr<uchar>(y);
+                for (int x = 0; x < w; ++x)
+                {
+                    const int v = row[x];
+                    if (v > top_peak[x]) top_peak[x] = v;
+                }
+            }
+            for (int y = bottom_start; y < h; ++y)
+            {
+                const uchar *row = full_gray.ptr<uchar>(y);
+                for (int x = 0; x < w; ++x)
+                {
+                    const int v = row[x];
+                    if (v > bottom_peak[x]) bottom_peak[x] = v;
+                }
+            }
+
+            // 中央値 baseline に対する contrast >= 28 判定は、
+            // baseline <= min(top_peak, bottom_peak) - 28 と等価。
+            // 中央値（nth_element の size/2 位置）が閾値以下になるのは、
+            // 閾値以下の要素が size/2 + 1 個以上ある場合と同値。
+            constexpr int kBorderColumnContrast = 28;
             int best_run = 0;
             int current_run = 0;
             for (int x = 0; x < w; ++x)
             {
-                float top_peak = 0.0f;
-                for (int y = 0; y < top_end; ++y)
-                    top_peak = std::max(top_peak, static_cast<float>(full_gray.at<uchar>(y, x)));
-
-                float bottom_peak = 0.0f;
-                for (int y = bottom_start; y < h; ++y)
-                    bottom_peak = std::max(bottom_peak, static_cast<float>(full_gray.at<uchar>(y, x)));
-
+                const int threshold = std::min(top_peak[x], bottom_peak[x]) - kBorderColumnContrast;
+                int count = 0;
                 for (int y = mid_begin; y < mid_end; ++y)
-                    interior[y - mid_begin] = static_cast<float>(full_gray.at<uchar>(y, x));
-                std::nth_element(interior.begin(),
-                                 interior.begin() + interior.size() / 2,
-                                 interior.end());
-                const float baseline = interior[interior.size() / 2];
+                {
+                    if (full_gray.ptr<uchar>(y)[x] <= threshold)
+                    {
+                        if (++count >= required_count)
+                            break;
+                    }
+                }
 
-                const float contrast = std::min(top_peak - baseline, bottom_peak - baseline);
-                if (contrast >= kBorderColumnContrast)
+                if (count >= required_count)
                 {
                     ++current_run;
                     best_run = std::max(best_run, current_run);
@@ -375,19 +456,19 @@ namespace st6
         int p1_inner_h = std::max(1, p1_hp_h - 2 * border_pad_y);
         int p2_inner_h = std::max(1, p2_hp_h - 2 * border_pad_y);
 
-        cv::Mat p1_roi = normalized_frame(cv::Rect(p1_x, hp_y + border_pad_y, p1_hp_w, p1_inner_h));
-        cv::Mat p2_roi = normalized_frame(cv::Rect(p2_x, hp_y + border_pad_y, p2_hp_w, p2_inner_h));
+        cv::Mat p1_full_roi = normalized_frame(cv::Rect(p1_x, hp_y, p1_hp_w, p1_hp_h));
+        cv::Mat p2_full_roi = normalized_frame(cv::Rect(p2_x, hp_y, p2_hp_w, p2_hp_h));
+        cv::Mat p1_roi = p1_full_roi.rowRange(border_pad_y, border_pad_y + p1_inner_h);
+        cv::Mat p2_roi = p2_full_roi.rowRange(border_pad_y, border_pad_y + p2_inner_h);
 
         // Verify that the HP gauge frame itself is actually displayed. During KO
         // cinematics the HP bars fade out while the rest of the HUD remains, and
         // the background/effects can otherwise be misread as gauge values.
         cv::Mat p1_full_gray, p2_full_gray;
-        cv::cvtColor(normalized_frame(cv::Rect(p1_x, hp_y, p1_hp_w, p1_hp_h)),
-                     p1_full_gray, cv::COLOR_BGR2GRAY);
-        cv::cvtColor(normalized_frame(cv::Rect(p2_x, hp_y, p2_hp_w, p2_hp_h)),
-                     p2_full_gray, cv::COLOR_BGR2GRAY);
-        const int p1_border_run = gauge_frame_border_run(p1_full_gray);
-        const int p2_border_run = gauge_frame_border_run(p2_full_gray);
+        cv::cvtColor(p1_full_roi, p1_full_gray, cv::COLOR_BGR2GRAY);
+        cv::cvtColor(p2_full_roi, p2_full_gray, cv::COLOR_BGR2GRAY);
+        const int p1_border_run = gauge_frame_border_run(p1_full_gray, scratch_);
+        const int p2_border_run = gauge_frame_border_run(p2_full_gray, scratch_);
         // Border-run is still used for gauge_present (KO winner hint), but HP
         // value detection must also handle low-health yellow gauges whose
         // white border has low luminance contrast against the fill.
@@ -399,24 +480,19 @@ namespace st6
 
         // 色を使わないグレースケール＋傾き補正（シアリング）エッジ検出ロジック
         // 初期化時にマスター画像から自動探索した斜め傾き(skew_slope)と枠線基準位置(full_start_x, full_end_x)を使用
-        auto process_roi = [&](const cv::Mat& roi, const GaugeCalibParams& calib,
+        auto process_roi = [&](const cv::Mat& gray_roi, const cv::Mat& roi, bool mirrored,
+                               const GaugeCalibParams& calib,
                                int border_run, bool is_p1) -> double {
-            if (roi.empty() || roi.cols < 20 || roi.rows < 3) return -1.0;
-
-            // 1. グレースケール変換
-            cv::Mat gray;
-            cv::cvtColor(roi, gray, cv::COLOR_BGR2GRAY);
+            if (gray_roi.empty() || roi.empty() || roi.cols < 20 || roi.rows < 3) return -1.0;
 
             // 2. キャリブレーション済み傾きで縦方向の平均輝度プロファイル lum[x] と
-            //    各列の縦方向輝度ばらつき(std)を作成
-            std::vector<float> lum_std;
-            std::vector<float> lum = compute_sheared_profile(gray, calib.skew_slope, &lum_std);
+            //    各列の縦方向輝度ばらつき(std)、現在HPの塗りつぶし色プロファイルを同時に作成
+            compute_hp_profiles(gray_roi, roi, calib.skew_slope, is_p1, mirrored, scratch_);
+            const std::vector<float> &lum = scratch_.lum;
+            const std::vector<float> &lum_std = scratch_.lum_std;
+            const std::vector<float> &fill_frac = scratch_.fill_frac;
             int prof_w = static_cast<int>(lum.size());
             if (prof_w <= 20 || static_cast<int>(lum_std.size()) != prof_w) return -1.0;
-
-            // 2b. 現在HPの塗りつぶし色プロファイル（リカバラブルダメージ除外）
-            std::vector<float> fill_frac =
-                compute_color_fill_profile(roi, calib.skew_slope, is_p1);
             if (static_cast<int>(fill_frac.size()) != prof_w) return -1.0;
 
             // 3. 基準となる左右端位置の決定（キャリブレーション済みならそのサブピクセル位置を使用）
@@ -709,12 +785,12 @@ namespace st6
         };
 
         // P1処理（左から右へ充填、右から左へ減少）
-        double p1_value = process_roi(p1_roi, g_p1_calib, p1_border_run, true);
+        cv::Mat p1_inner_gray = p1_full_gray.rowRange(border_pad_y, border_pad_y + p1_inner_h);
+        double p1_value = process_roi(p1_inner_gray, p1_roi, false, g_p1_calib, p1_border_run, true);
 
-        // P2処理（右から左へ充填、左から右へ減少） - 左右反転して同じロジックを適用
-        cv::Mat p2_roi_flipped;
-        cv::flip(p2_roi, p2_roi_flipped, 1);
-        double p2_value = process_roi(p2_roi_flipped, g_p2_calib, p2_border_run, false);
+        // P2処理（右から左へ充填、左から右へ減少） - 元画像の鏡像座標で同じロジックを適用
+        cv::Mat p2_inner_gray = p2_full_gray.rowRange(border_pad_y, border_pad_y + p2_inner_h);
+        double p2_value = process_roi(p2_inner_gray, p2_roi, true, g_p2_calib, p2_border_run, false);
 
         // 検出結果を生データとしてそのまま出力（後段のデータ分析で平滑化・補正を行う前提）
         // 検出不能（暗転・遮蔽など）のときのみ前回値をフォールバックとして使用
