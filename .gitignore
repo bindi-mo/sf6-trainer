@@ -14,6 +14,7 @@ dist-ssr
 
 # LLM worker
 st6_llm_worker/target
+st6_llm_worker.exe
 
 # scanner dll
 scanner-cpp/opencv-*
@@ -32,6 +33,8 @@ scanner-cpp/build-profile
 *.njsproj
 *.sln
 *.sw?
+*bak.*
+*bk[0-9].*
 
 # cache
 src-tauri/scripts/html_cache
