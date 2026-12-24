@@ -16,6 +16,7 @@
 #include <opencv2/imgcodecs.hpp>
 #include <string>
 #include <cstring>
+#include <cfloat>
 #include <ctime>
 #include <cstdlib>
 #include <cmath>
@@ -30,6 +31,9 @@
 #include <mutex>
 #include <thread>
 #include <vector>
+#if defined(_M_X64) || defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 #ifdef _WIN32
 #include <objbase.h>
 #endif
@@ -614,6 +618,133 @@ private:
     int consumer_slot_ = -1;
 };
 
+// Precomputed statistics for same-size TM_CCOEFF_NORMED equivalent scoring.
+struct LogoTemplateNccStats
+{
+    double mean = 0.0;
+    double norm = 0.0;
+    bool flat = false;
+};
+
+#if defined(_M_X64) || defined(__SSE2__)
+// Accumulate row sums and return the row dot product. Values are uint8 and
+// each row is narrow enough that per-row sums fit in 32-bit SIMD lanes.
+inline long long row_ncc_stats(const uchar *a, const uchar *b, int n,
+                               long long &sum_i, long long &sum_i2)
+{
+    __m128i acc_cross = _mm_setzero_si128();
+    __m128i acc_sq = _mm_setzero_si128();
+    __m128i acc_sum = _mm_setzero_si128();
+    const __m128i zero = _mm_setzero_si128();
+    int c = 0;
+    for (; c + 16 <= n; c += 16)
+    {
+        const __m128i va = _mm_loadu_si128(reinterpret_cast<const __m128i *>(a + c));
+        const __m128i vb = _mm_loadu_si128(reinterpret_cast<const __m128i *>(b + c));
+        acc_sum = _mm_add_epi64(acc_sum, _mm_sad_epu8(va, zero));
+
+        const __m128i alo = _mm_unpacklo_epi8(va, zero);
+        const __m128i ahi = _mm_unpackhi_epi8(va, zero);
+        const __m128i blo = _mm_unpacklo_epi8(vb, zero);
+        const __m128i bhi = _mm_unpackhi_epi8(vb, zero);
+        acc_cross = _mm_add_epi32(acc_cross, _mm_madd_epi16(alo, blo));
+        acc_cross = _mm_add_epi32(acc_cross, _mm_madd_epi16(ahi, bhi));
+        acc_sq = _mm_add_epi32(acc_sq, _mm_madd_epi16(alo, alo));
+        acc_sq = _mm_add_epi32(acc_sq, _mm_madd_epi16(ahi, ahi));
+    }
+
+    int cross_lanes[4];
+    int sq_lanes[4];
+    long long sum_lanes[2];
+    _mm_storeu_si128(reinterpret_cast<__m128i *>(cross_lanes), acc_cross);
+    _mm_storeu_si128(reinterpret_cast<__m128i *>(sq_lanes), acc_sq);
+    _mm_storeu_si128(reinterpret_cast<__m128i *>(sum_lanes), acc_sum);
+
+    long long cross = static_cast<long long>(cross_lanes[0]) + cross_lanes[1] +
+                      cross_lanes[2] + cross_lanes[3];
+    long long sq = static_cast<long long>(sq_lanes[0]) + sq_lanes[1] +
+                   sq_lanes[2] + sq_lanes[3];
+    sum_i += sum_lanes[0] + sum_lanes[1];
+    sum_i2 += sq;
+    for (; c < n; ++c)
+    {
+        const int av = a[c];
+        const int bv = b[c];
+        sum_i += av;
+        sum_i2 += static_cast<long long>(av) * av;
+        cross += static_cast<long long>(av) * bv;
+    }
+    return cross;
+}
+#else
+inline long long row_ncc_stats(const uchar *a, const uchar *b, int n,
+                               long long &sum_i, long long &sum_i2)
+{
+    long long cross = 0;
+    for (int c = 0; c < n; ++c)
+    {
+        const int av = a[c];
+        const int bv = b[c];
+        sum_i += av;
+        sum_i2 += static_cast<long long>(av) * av;
+        cross += static_cast<long long>(av) * bv;
+    }
+    return cross;
+}
+#endif
+
+// Direct same-size equivalent of matchTemplate(TM_CCOEFF_NORMED) for two
+// single-channel 8-bit images. Returns the scalar correlation score.
+double match_same_size_ncc(const Mat &image, const Mat &tmpl,
+                           const LogoTemplateNccStats &stats)
+{
+    if (image.empty() || tmpl.empty() || image.size() != tmpl.size() ||
+        image.type() != CV_8UC1 || tmpl.type() != CV_8UC1)
+        return -1.0;
+    if (stats.flat)
+        return 1.0;
+
+    const int h = image.rows;
+    const int w = image.cols;
+    long long cross = 0;
+    long long sum_i = 0;
+    long long sum_i2 = 0;
+    const size_t img_step = image.step[0];
+    const size_t tpl_step = tmpl.step[0];
+    const uchar *ir = image.ptr<uchar>(0);
+    const uchar *tr = tmpl.ptr<uchar>(0);
+    for (int y = 0; y < h; ++y)
+    {
+        cross += row_ncc_stats(ir, tr, w, sum_i, sum_i2);
+        ir += img_step;
+        tr += tpl_step;
+    }
+
+    const double area = static_cast<double>(h) * static_cast<double>(w);
+    const double inv_area = 1.0 / area;
+    const double mean_t = stats.mean;
+    const double templ_norm = stats.norm;
+
+    const double num = static_cast<double>(cross) - static_cast<double>(sum_i) * mean_t;
+    const double wnd_mean2 = static_cast<double>(sum_i) * static_cast<double>(sum_i) * inv_area;
+    const double diff2 = std::max(static_cast<double>(sum_i2) - wnd_mean2, 0.0);
+    double norm;
+    if (diff2 <= std::min(0.5, 10.0 * static_cast<double>(FLT_EPSILON) * static_cast<double>(sum_i2)))
+        norm = 0.0;
+    else
+        norm = std::sqrt(diff2) * templ_norm;
+
+    const double abs_num = std::abs(num);
+    float value;
+    if (abs_num < norm)
+        value = static_cast<float>(num / norm);
+    else if (abs_num < norm * 1.125)
+        value = (num > 0.0) ? 1.0f : -1.0f;
+    else
+        value = 0.0f;
+    return static_cast<double>(value);
+}
+
 // Internal scanner state
 struct ScannerImpl
 {
@@ -667,8 +798,9 @@ struct ScannerImpl
     // Round logo templates (fixed enum/array; loaded from templates/round_logos/)
     std::array<TemplateEntry, kRoundLogoCount> round_logos;
     bool round_logos_loaded;
-    // Half-resolution win.png template cached for match-end detection
-    Mat match_end_half_template;
+    // Half-resolution templates and NCC statistics cached at load time
+    std::array<Mat, kRoundLogoCount> round_logos_half;
+    std::array<LogoTemplateNccStats, kRoundLogoCount> round_logo_half_stats;
 
     // Round flow state machine (see round_flow.h)
     unique_ptr<RoundFlowController> round_flow;
@@ -972,8 +1104,23 @@ struct ScannerImpl
             TemplateEntry &entry = round_logos[i];
             entry.name = kRoundLogoNames[i];
             entry.gray_image = tmpl;
-            if (i == round_logo_index(RoundLogo::Win))
-                resize(tmpl, match_end_half_template, Size(), 0.5, 0.5, INTER_AREA);
+
+            Mat half;
+            resize(tmpl, half, Size(), 0.5, 0.5, INTER_AREA);
+            round_logos_half[i] = half;
+
+            LogoTemplateNccStats stats;
+            Scalar tmean, tsdv;
+            meanStdDev(half, tmean, tsdv);
+            stats.mean = tmean[0];
+            double templNorm = tsdv[0] * tsdv[0];
+            stats.flat = templNorm < DBL_EPSILON;
+            const double invArea =
+                1.0 / (static_cast<double>(half.rows) * static_cast<double>(half.cols));
+            templNorm = std::sqrt(templNorm);
+            templNorm /= std::sqrt(invArea);
+            stats.norm = templNorm;
+            round_logo_half_stats[i] = stats;
             loaded_count++;
         }
 
@@ -1096,9 +1243,9 @@ struct ScannerImpl
         if (fight_tmpl.empty())
             return false;
 
-        Mat half_tmpl;
-        resize(fight_tmpl, half_tmpl, Size(), 0.5, 0.5, INTER_AREA);
-        if (half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
+        const Mat &half_tmpl = round_logos_half[round_logo_index(RoundLogo::Fight)];
+        if (half_tmpl.empty() ||
+            half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
             return false;
 
         Mat result;
@@ -1139,9 +1286,9 @@ struct ScannerImpl
             if (gray_tmpl.empty())
                 continue;
 
-            Mat half_tmpl;
-            resize(gray_tmpl, half_tmpl, Size(), 0.5, 0.5, INTER_AREA);
-            if (half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
+            const Mat &half_tmpl = round_logos_half[round_logo_index(logo)];
+            if (half_tmpl.empty() ||
+                half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
                 continue;
 
             Mat result;
@@ -1177,7 +1324,8 @@ struct ScannerImpl
 
         for (const EndLogoTarget &target : targets)
         {
-            const Mat &gray_tmpl = round_logos[round_logo_index(target.logo)].gray_image;
+            const size_t logo_idx = round_logo_index(target.logo);
+            const Mat &gray_tmpl = round_logos[logo_idx].gray_image;
             if (gray_tmpl.empty())
                 continue;
 
@@ -1192,17 +1340,27 @@ struct ScannerImpl
             cv::Mat gray_roi;
             cv::cvtColor(roi, gray_roi, cv::COLOR_BGR2GRAY);
 
-            Mat gray_tmpl_half;
-            resize(gray_tmpl, gray_tmpl_half, Size(), 0.5, 0.5, INTER_AREA);
+            const Mat &gray_tmpl_half = round_logos_half[logo_idx];
+            if (gray_tmpl_half.empty())
+                continue;
 
             Mat gray_roi_half;
             resize(gray_roi, gray_roi_half, Size(), 0.5, 0.5, INTER_AREA);
 
-            Mat result;
-            matchTemplate(gray_roi_half, gray_tmpl_half, result, TM_CCOEFF_NORMED);
-            double min_val, max_val;
-            Point min_loc, max_loc;
-            minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+            double max_val = -1.0;
+            if (gray_roi_half.size() == gray_tmpl_half.size())
+            {
+                max_val = match_same_size_ncc(gray_roi_half, gray_tmpl_half,
+                                              round_logo_half_stats[logo_idx]);
+            }
+            else
+            {
+                Mat result;
+                matchTemplate(gray_roi_half, gray_tmpl_half, result, TM_CCOEFF_NORMED);
+                double min_val;
+                Point min_loc, max_loc;
+                minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+            }
 
             // The KO logo animates in ("K" -> "O"), so early frames only score
             // around 0.45-0.60 against the full template. Two consecutive
@@ -1226,7 +1384,8 @@ struct ScannerImpl
             cout << "[Scanner] detect_match_end_logo: win template not found or invalid size" << endl;
             return -1.0;
         }
-        if (match_end_half_template.empty())
+        const Mat &half_tmpl = round_logos_half[round_logo_index(RoundLogo::Win)];
+        if (half_tmpl.empty())
             return -1.0;
 
         const int margin = 50;
@@ -1245,12 +1404,12 @@ struct ScannerImpl
         cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
         resize(gray_roi, half_roi, Size(), 0.5, 0.5, INTER_AREA);
 
-        if (match_end_half_template.cols > half_roi.cols ||
-            match_end_half_template.rows > half_roi.rows)
+        if (half_tmpl.cols > half_roi.cols ||
+            half_tmpl.rows > half_roi.rows)
             return -1.0;
 
         Mat result;
-        matchTemplate(half_roi, match_end_half_template, result, TM_CCOEFF_NORMED);
+        matchTemplate(half_roi, half_tmpl, result, TM_CCOEFF_NORMED);
         double min_val, max_val;
         Point min_loc, max_loc;
         minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
