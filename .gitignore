@@ -18,6 +18,7 @@ st6_llm_worker/target
 # scanner dll
 scanner-cpp/opencv-*
 scanner-cpp/build
+scanner-cpp/build-profile
 *.dll
 
 # Editor directories and files

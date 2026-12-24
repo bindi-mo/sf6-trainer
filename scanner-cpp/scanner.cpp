@@ -22,10 +22,164 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#ifdef SCANNER_PROFILE
+#include <chrono>
+#include <iomanip>
+#endif
 
 using namespace cv;
 using namespace std;
 using namespace st6;
+
+// Stage-level profiling, enabled only when the build defines SCANNER_PROFILE
+// (e.g. -DSCANNER_PROFILE). Without it, the instrumentation macros below
+// expand to no-ops and scanner behavior is unchanged.
+#ifdef SCANNER_PROFILE
+namespace scanner_profile
+{
+enum Stage : size_t
+{
+    Total = 0,
+    OpenFindFight,
+    ScanRead,
+    ScanSeek,
+    ScanSkipBlack,
+    ScanAnalyzeFrame,
+    AnalyzeNormalize,
+    AnalyzeHpDetect,
+    AnalyzeDriveDetect,
+    AnalyzeSaDetect,
+    ScanOnFrameCallback,
+    ScanRoundFlowUpdate,
+    ScanDetectRoundEndLogo,
+    ScanDetectFightLogoFast,
+    ScanDetectMatchEndLogo,
+    ScanDetectRoundStartLogo,
+    StageCount
+};
+
+struct StageStats
+{
+    long long ns = 0;
+    long long calls = 0;
+};
+
+class Profiler
+{
+public:
+    static Profiler &instance()
+    {
+        static Profiler p;
+        return p;
+    }
+
+    void reset()
+    {
+        for (size_t i = 0; i < StageCount; ++i)
+            stages_[i] = StageStats{};
+    }
+
+    void add(Stage stage, long long elapsed_ns)
+    {
+        stages_[stage].ns += elapsed_ns;
+        stages_[stage].calls += 1;
+    }
+
+    void record(Stage stage, std::chrono::steady_clock::time_point start)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        add(stage, std::chrono::duration_cast<std::chrono::nanoseconds>(now - start).count());
+    }
+
+    void print() const
+    {
+        static const char *const kNames[StageCount] = {
+            "total (scanner_scan)",
+            "open.find_fight_frame",
+            "scan.cap.read",
+            "scan.cap.set (seek)",
+            "scan.skip_black_frame",
+            "scan.analyze_battle_frame (incl. below)",
+            "  analyze.normalize",
+            "  analyze.hp_detect",
+            "  analyze.drive_detect",
+            "  analyze.sa_detect",
+            "scan.on_frame_callback",
+            "scan.round_flow.update",
+            "scan.detect_round_end_logo",
+            "scan.detect_fight_logo_fast",
+            "scan.detect_match_end_logo",
+            "scan.detect_round_start_logo",
+        };
+
+        const double total_ms = static_cast<double>(stages_[Total].ns) / 1e6;
+        cout << "[Profile] Stage timing summary (SCANNER_PROFILE build)" << endl;
+        cout << "[Profile] " << left << setw(40) << "stage" << right
+             << setw(14) << "total ms" << setw(10) << "calls"
+             << setw(14) << "avg us/call" << setw(10) << "of total" << endl;
+        for (size_t i = 0; i < StageCount; ++i)
+        {
+            const StageStats &s = stages_[i];
+            const double ms = static_cast<double>(s.ns) / 1e6;
+            const double avg_us = s.calls > 0 ? (static_cast<double>(s.ns) / 1000.0 / static_cast<double>(s.calls)) : 0.0;
+            const double pct = total_ms > 0.0 ? (ms / total_ms * 100.0) : 0.0;
+            cout << "[Profile] " << left << setw(40) << kNames[i] << right << fixed << setprecision(2)
+                 << setw(14) << ms << setw(10) << s.calls << setw(14) << avg_us
+                 << setw(9) << pct << "%" << endl;
+        }
+        cout << defaultfloat << setprecision(6);
+        cout << "[Profile] Note: analyze.* stages are nested inside analyze_battle_frame; other stages are disjoint." << endl;
+    }
+
+private:
+    Profiler() { reset(); }
+    StageStats stages_[StageCount];
+};
+
+struct ScopeTimer
+{
+    Stage stage;
+    std::chrono::steady_clock::time_point start;
+
+    explicit ScopeTimer(Stage st)
+        : stage(st), start(std::chrono::steady_clock::now()) {}
+
+    ~ScopeTimer()
+    {
+        Profiler::instance().record(stage, start);
+    }
+};
+
+// Records the total duration of scanner_scan and prints the summary on every
+// exit path (normal return or thrown exceptions).
+struct SummaryGuard
+{
+    std::chrono::steady_clock::time_point start;
+
+    SummaryGuard() : start(std::chrono::steady_clock::now()) {}
+
+    ~SummaryGuard()
+    {
+        Profiler::instance().record(Total, start);
+        Profiler::instance().print();
+    }
+};
+} // namespace scanner_profile
+
+#define SCANNER_PROF_CONCAT_(a, b) a##b
+#define SCANNER_PROF_CONCAT(a, b) SCANNER_PROF_CONCAT_(a, b)
+#define SCANNER_PROF_RESET() scanner_profile::Profiler::instance().reset()
+#define SCANNER_PROF_BEGIN(var) const auto var = std::chrono::steady_clock::now()
+#define SCANNER_PROF_END(stage, var) scanner_profile::Profiler::instance().record((stage), (var))
+#define SCANNER_PROF_SCOPE(stage) scanner_profile::ScopeTimer SCANNER_PROF_CONCAT(_scanner_profile_scope_, __LINE__)((stage))
+#define SCANNER_PROF_GUARD() scanner_profile::SummaryGuard _scanner_profile_summary
+#else
+#define SCANNER_PROF_RESET() ((void)0)
+#define SCANNER_PROF_BEGIN(var) ((void)0)
+#define SCANNER_PROF_END(stage, var) ((void)0)
+#define SCANNER_PROF_SCOPE(stage) ((void)0)
+#define SCANNER_PROF_GUARD() ((void)0)
+#endif
 
 // Fixed round-logo template identifiers (array index order matches the
 // template files loaded from templates/round_logos/). "win.png" matches both
@@ -1533,7 +1687,9 @@ extern "C"
                                      bool *hp_gauge_p1_visible = nullptr, bool *hp_gauge_p2_visible = nullptr)
     {
         // Normalize
+        SCANNER_PROF_BEGIN(t_normalize);
         NormalizationResult norm_result = impl->normalizer->normalize(frame);
+        SCANNER_PROF_END(scanner_profile::Stage::AnalyzeNormalize, t_normalize);
         if (!norm_result.success)
         {
             return false;
@@ -1611,9 +1767,11 @@ extern "C"
         {
             // Detect HP gauge
             HpGaugeReading hp_p1, hp_p2;
+            SCANNER_PROF_BEGIN(t_hp_detect);
             impl->hp_gauge_detector->detect(norm_result.normalized_frame,
                                             impl->top_y,
                                             hp_p1, hp_p2);
+            SCANNER_PROF_END(scanner_profile::Stage::AnalyzeHpDetect, t_hp_detect);
             if (hp_gauge_p1_visible)
                 *hp_gauge_p1_visible = hp_p1.gauge_present;
             if (hp_gauge_p2_visible)
@@ -1623,10 +1781,12 @@ extern "C"
 
             // Detect Drive gauge
             DriveGaugeReading dg_p1, dg_p2;
+            SCANNER_PROF_BEGIN(t_drive_detect);
             impl->drive_gauge_detector->detect(norm_result.normalized_frame,
                                                impl->current_frame,
                                                impl->top_y,
                                                dg_p1, dg_p2);
+            SCANNER_PROF_END(scanner_profile::Stage::AnalyzeDriveDetect, t_drive_detect);
             tel->drive_p1 = dg_p1.total_value;
             tel->drive_p2 = dg_p2.total_value;
             tel->burnout_p1 = dg_p1.burnout ? 1 : 0;
@@ -1636,9 +1796,11 @@ extern "C"
 
             // Detect SA gauge
             SaGaugeReading sa_p1, sa_p2;
+            SCANNER_PROF_BEGIN(t_sa_detect);
             impl->sa_gauge_detector->detect(norm_result.normalized_frame,
                                             impl->bottom_y,
                                             sa_p1, sa_p2);
+            SCANNER_PROF_END(scanner_profile::Stage::AnalyzeSaDetect, t_sa_detect);
 
             // SA gauge values (0-4, 4=CA)
             tel->sa_p1 = sa_p1.level;
@@ -1840,7 +2002,11 @@ extern "C"
             }
 
             // Find fight.png and seek to it
-            if (!find_fight_frame(impl))
+            SCANNER_PROF_RESET();
+            SCANNER_PROF_BEGIN(t_find_fight);
+            const bool find_fight_ok = find_fight_frame(impl);
+            SCANNER_PROF_END(scanner_profile::Stage::OpenFindFight, t_find_fight);
+            if (!find_fight_ok)
             {
                 g_last_error = impl->last_error;
                 delete impl;
@@ -1894,6 +2060,7 @@ extern "C"
             auto *impl = static_cast<ScannerImpl *>(h);
             impl->scan_handlers = const_cast<ScanHandlers *>(handlers);
             impl->scan_ctx = handlers->ctx;
+            SCANNER_PROF_GUARD();
 
             if (!impl->round_flow)
             {
@@ -2010,10 +2177,15 @@ extern "C"
                     pending_seek = -1;
                     if (frame_idx >= max_frame)
                         break;
+                    SCANNER_PROF_BEGIN(t_seek);
                     impl->cap.set(CAP_PROP_POS_FRAMES, frame_idx);
+                    SCANNER_PROF_END(scanner_profile::Stage::ScanSeek, t_seek);
                 }
 
-                if (!impl->cap.read(frame) || frame.empty())
+                SCANNER_PROF_BEGIN(t_read);
+                const bool read_ok = impl->cap.read(frame);
+                SCANNER_PROF_END(scanner_profile::Stage::ScanRead, t_read);
+                if (!read_ok || frame.empty())
                 {
                     cout << "[Scanner] End of video at frame " << frame_idx << endl;
                     break;
@@ -2021,7 +2193,9 @@ extern "C"
 
                 impl->current_frame = frame_idx;
 
+                SCANNER_PROF_BEGIN(t_skip_black);
                 bool black = impl->skip_black_frame(frame);
+                SCANNER_PROF_END(scanner_profile::Stage::ScanSkipBlack, t_skip_black);
                 RoundSignals signals;
                 signals.black_frame = black;
 
@@ -2030,7 +2204,10 @@ extern "C"
                 bool hp_p2_visible = false;
                 if (!black && impl->round_flow->wants_frame_analysis(frame_idx))
                 {
-                    if (analyze_battle_frame(impl, frame, &tel, &inp, &mov, &hp_p1_visible, &hp_p2_visible))
+                    SCANNER_PROF_BEGIN(t_analyze);
+                    const bool analyze_ok = analyze_battle_frame(impl, frame, &tel, &inp, &mov, &hp_p1_visible, &hp_p2_visible);
+                    SCANNER_PROF_END(scanner_profile::Stage::ScanAnalyzeFrame, t_analyze);
+                    if (analyze_ok)
                     {
                         analyzed = true;
                         signals.analyzed = true;
@@ -2075,7 +2252,9 @@ extern "C"
                             }
                             if (hp_gate || time_gate)
                             {
+                                SCANNER_PROF_BEGIN(t_end_logo);
                                 RoundLogo end_logo = impl->detect_round_end_logo(frame);
+                                SCANNER_PROF_END(scanner_profile::Stage::ScanDetectRoundEndLogo, t_end_logo);
                                 signals.ko_logo = (end_logo == RoundLogo::Ko);
                                 signals.time_over_logo = (end_logo == RoundLogo::TimeOver);
                                 if (signals.ko_logo || signals.time_over_logo)
@@ -2091,7 +2270,9 @@ extern "C"
                     }
                     else if (state == RoundFlowController::State::WaitFight)
                     {
+                        SCANNER_PROF_BEGIN(t_fight_logo);
                         signals.fight_logo = impl->detect_fight_logo_fast(frame);
+                        SCANNER_PROF_END(scanner_profile::Stage::ScanDetectFightLogoFast, t_fight_logo);
                         if (signals.fight_logo)
                         {
                             cout << "[Scanner] FIGHT logo detected at frame " << frame_idx
@@ -2109,13 +2290,17 @@ extern "C"
                         if (impl->round_flow->wants_wins_search(frame_idx))
                         {
                             constexpr double kMatchEndLogoThreshold = 0.60;
+                            SCANNER_PROF_BEGIN(t_match_end_logo);
                             double score = impl->detect_match_end_logo(frame);
+                            SCANNER_PROF_END(scanner_profile::Stage::ScanDetectMatchEndLogo, t_match_end_logo);
                             signals.wins_logo = score > kMatchEndLogoThreshold;
                         }
 
                         if (impl->round_flow->wants_round_logo_search(frame_idx))
                         {
+                            SCANNER_PROF_BEGIN(t_round_start_logo);
                             RoundLogo round_logo = impl->detect_round_start_logo(frame);
+                            SCANNER_PROF_END(scanner_profile::Stage::ScanDetectRoundStartLogo, t_round_start_logo);
                             signals.round_logo = (round_logo == RoundLogo::Round);
                             signals.final_round_logo = (round_logo == RoundLogo::FinalRound);
                             if (signals.round_logo || signals.final_round_logo)
@@ -2130,11 +2315,15 @@ extern "C"
 
                 if (analyzed && handlers->on_frame)
                 {
+                    SCANNER_PROF_BEGIN(t_on_frame);
                     handlers->on_frame(&tel, &inp, &mov, impl->scan_ctx);
+                    SCANNER_PROF_END(scanner_profile::Stage::ScanOnFrameCallback, t_on_frame);
                 }
 
                 const RoundFlowController::State state_before_update = impl->round_flow->state();
+                SCANNER_PROF_BEGIN(t_flow_update);
                 RoundFlowEvent ev = impl->round_flow->update(frame_idx, signals);
+                SCANNER_PROF_END(scanner_profile::Stage::ScanRoundFlowUpdate, t_flow_update);
                 while (ev.type != RoundFlowEventType::None)
                 {
                     if (handle_event(ev))

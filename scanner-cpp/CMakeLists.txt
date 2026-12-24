@@ -45,8 +45,8 @@ target_link_libraries(test_smoke PRIVATE st6_scanner)
 add_executable(test_calibration test_calibration.cpp)
 target_link_libraries(test_calibration PRIVATE st6_scanner)
 
-add_executable(test_in_battle_gauge test_in_battle_gauge.cpp)
-target_link_libraries(test_in_battle_gauge PRIVATE st6_scanner)
+add_executable(test_in_battle test_in_battle.cpp)
+target_link_libraries(test_in_battle PRIVATE st6_scanner)
 
 add_executable(test_round_flow test_round_flow.cpp round_flow.cpp)
 target_include_directories(test_round_flow PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

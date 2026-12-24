@@ -66,7 +66,7 @@ scanner-cpp/
 ├── frame_meter.cpp / .h        # Frame meter detection
 ├── test_smoke.cpp              # Callback API smoke test
 ├── test_calibration.cpp        # Calibration test
-├── test_in_battle_gauge.cpp    # Gauge test (full video scan)
+├── test_in_battle.cpp          # Gauge test (full video scan)
 ├── test_round_flow.cpp         # Unit tests for round flow state machine
 ├── test_match_flow.cpp         # End-to-end round/match callback test
 ├── opencv-4.12.0/              # OpenCV source
@@ -168,7 +168,7 @@ All test executables are built into `build/Release/`. Run them from the `scanner
 |------|---------|-------------|
 | `test_smoke.exe` | Smoke test — verifies the scanner opens a video and streams basic telemetry (HP, Drive, SA gauges) via the callback API | 200 frames |
 | `test_calibration.exe` | Calibration test — verifies anchor-based HUD calibration completes with detected character names and control types | 1 frame (round start only) |
-| `test_in_battle.exe` | In-battle test — validates gauge value ranges (HP 0.0–1.0, Drive 0.0–6.0, SA 0–3) during active battle frames | 500 frames |
+| `test_in_battle.exe` | Gauge test — scans the full video and prints HP/Drive/SA gauge state every 60 frames, along with the wall-clock processing time per 60-frame block | All frames |
 
 Example:
 

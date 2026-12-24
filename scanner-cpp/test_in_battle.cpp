@@ -5,7 +5,7 @@
 #include <chrono>
 
 /**
- * test_in_battle_gauge.cpp - Gauge validation test for the st6_scanner library.
+ * test_in_battle.cpp - Gauge validation test for the st6_scanner library.
  *
  * Purpose: Validates gauge values (HP, Drive, SA) during a full video scan.
  * Outputs gauge state every 60 frames (1 second @ 60fps) in a human-readable
@@ -13,7 +13,7 @@
  * block_elapsed_sec is the wall-clock processing time of each 60-frame block.
  *
  * Usage (from scanner-cpp/ directory):
- *   .\build\Release\test_in_battle_gauge.exe <template_pack_path> <video_path>
+ *   .\build\Release\test_in_battle.exe <template_pack_path> <video_path>
  */
 
 // Global state for callbacks (avoid lambda capture issues with C function pointers)
@@ -101,7 +101,7 @@ int main(int argc, char *argv[])
 {
     if (argc < 3)
     {
-        std::cerr << "Usage: test_in_battle_gauge <template_pack_path> <video_path>" << std::endl;
+        std::cerr << "Usage: test_in_battle <template_pack_path> <video_path>" << std::endl;
         return 1;
     }
 
