@@ -55,12 +55,13 @@ namespace st6
 
             for (int y = 0; y < roi.rows; ++y)
             {
-                const cv::Vec3b *row = roi.ptr<cv::Vec3b>(y);
+                const uchar *row = roi.ptr<uchar>(y);
                 for (int x = 0; x < roi.cols; ++x)
                 {
-                    const int b = row[x][0];
-                    const int g = row[x][1];
-                    const int r = row[x][2];
+                    const uchar *px = row + x * 3;
+                    const int b = px[0];
+                    const int g = px[1];
+                    const int r = px[2];
                     // High-luminance yellow/amber mask to separate EMPTY from white flash.
                     if (r >= 200 && g >= 150 && b <= 90 && (r - b) >= 120)
                     {
@@ -96,12 +97,22 @@ namespace st6
             std::array<int, NUM_DRIVE_BLOCKS> block_max_pixels{};
             int border_pixels = 0;
             int total_max_pixels = 0;
+            // 事前計算した非ゼロ画素オフセット（行優先のフラット番号）
+            std::vector<int> border_pixel_offsets;
+            std::vector<int> top_border_pixel_offsets;
+            int top_border_pixels = 0;
+            std::array<std::vector<int>, NUM_DRIVE_BLOCKS> block_inner_pixel_offsets;
         };
 
         struct ImplExtraState
         {
             GaugeMaskSet masks;
             std::vector<double> gauge_history;
+            cv::Mat gray;
+            cv::Mat p2_gray_flipped;
+            cv::Mat recovery_mask;
+            cv::Size recovery_mask_size;
+            int recovery_mask_pixels = 0;
         };
 
         std::mutex g_state_mutex;
@@ -199,19 +210,73 @@ namespace st6
 
             masks.border_pixels = cv::countNonZero(masks.border_mask);
             masks.valid = (masks.border_pixels > 0 && masks.total_max_pixels > 0);
+
+            auto collect_pixel_offsets = [](const cv::Mat &mask, int max_rows,
+                                            std::vector<int> &out) {
+                out.clear();
+                const int width = mask.cols;
+                const int rows = std::min(mask.rows, max_rows);
+                for (int y = 0; y < rows; ++y)
+                {
+                    const uchar *row = mask.ptr<uchar>(y);
+                    for (int x = 0; x < width; ++x)
+                    {
+                        if (row[x] != 0)
+                            out.push_back(y * width + x);
+                    }
+                }
+            };
+
+            collect_pixel_offsets(masks.border_mask, masks.border_mask.rows,
+                                  masks.border_pixel_offsets);
+            const int top_rows = std::max(1, static_cast<int>(work.rows * 0.40));
+            collect_pixel_offsets(masks.border_mask, top_rows,
+                                  masks.top_border_pixel_offsets);
+            masks.top_border_pixels = static_cast<int>(masks.top_border_pixel_offsets.size());
+            for (int i = 0; i < NUM_DRIVE_BLOCKS; ++i)
+            {
+                collect_pixel_offsets(masks.block_inner_masks[i], masks.block_inner_masks[i].rows,
+                                      masks.block_inner_pixel_offsets[i]);
+            }
             return masks;
         }
 
-        double compute_masked_ratio(const cv::Mat &gray, const cv::Mat &mask, float thresh, int denom)
+        int count_lit_pixels(const cv::Mat &gray, const std::vector<int> &offsets, int threshold)
         {
-            if (gray.empty() || mask.empty() || denom <= 0 || gray.size() != mask.size())
+            if (gray.empty() || offsets.empty())
+                return 0;
+            int count = 0;
+            if (gray.isContinuous())
             {
-                return 0.0;
+                const uchar *base = gray.ptr<uchar>(0);
+                for (int idx : offsets)
+                {
+                    if (base[idx] > threshold)
+                        ++count;
+                }
             }
-            cv::Mat lit;
-            cv::threshold(gray, lit, thresh, 255, cv::THRESH_BINARY);
-            cv::bitwise_and(lit, mask, lit);
-            int count = cv::countNonZero(lit);
+            else
+            {
+                const int width = gray.cols;
+                for (int idx : offsets)
+                {
+                    const int y = idx / width;
+                    const int x = idx - y * width;
+                    if (gray.ptr<uchar>(y)[x] > threshold)
+                        ++count;
+                }
+            }
+            return count;
+        }
+
+        double compute_masked_ratio_pixels(const cv::Mat &gray,
+                                           const std::vector<int> &offsets,
+                                           int denom,
+                                           int threshold)
+        {
+            if (gray.empty() || offsets.empty() || denom <= 0)
+                return 0.0;
+            const int count = count_lit_pixels(gray, offsets, threshold);
             return std::clamp(static_cast<double>(count) / static_cast<double>(denom), 0.0, 1.0);
         }
     } // namespace
@@ -259,44 +324,51 @@ namespace st6
             throw std::invalid_argument("Input ROI is empty.");
         }
 
-        cv::Mat working_bgr;
+        ImplExtraState &extra = get_extra_state(this);
+        const GaugeMaskSet &masks = extra.masks;
+
+        cv::Mat gray;
+        cv::cvtColor(roi_bgr, extra.gray, cv::COLOR_BGR2GRAY);
         if (is_1p_)
         {
-            working_bgr = roi_bgr;
+            gray = extra.gray;
         }
         else
         {
-            cv::flip(roi_bgr, working_bgr, 1); // P2はP1と同じ向きに揃える（マスクも反転済み）
+            // P2はP1と同じ向きに揃える（マスクも反転済み）
+            cv::flip(extra.gray, extra.p2_gray_flipped, 1);
+            gray = extra.p2_gray_flipped;
         }
-
-        cv::Mat gray;
-        cv::cvtColor(working_bgr, gray, cv::COLOR_BGR2GRAY);
         cv::GaussianBlur(gray, gray, cv::Size(3, 3), 0);
 
 #ifdef SCANNER_DEBUG
-        cv::Mat debug_img = working_bgr.clone();
+        cv::Mat debug_img;
+        if (is_1p_)
+            debug_img = roi_bgr.clone();
+        else
+            cv::flip(roi_bgr, debug_img, 1);
 #endif
 
-        ImplExtraState &extra = get_extra_state(this);
-        const GaugeMaskSet &masks = extra.masks;
-        const EmptyDetection empty_detection = detect_empty_roi(working_bgr, !is_1p_);
+        // 黄色画素数と水平スパンは左右反転で不変のため、元のROIをそのまま走査する
+        const EmptyDetection empty_detection = detect_empty_roi(roi_bgr, !is_1p_);
 
         // 枠線の視認性を先に計算（バーンアウト判定の基準に使用）
-        double border_vis = compute_masked_ratio(gray, masks.border_mask, BORDER_LIT_THRESH, masks.border_pixels);
+        double border_vis = 0.0;
+        if (masks.size == gray.size() && !masks.border_pixel_offsets.empty() &&
+            masks.border_pixels > 0)
+        {
+            border_vis = compute_masked_ratio_pixels(
+                gray, masks.border_pixel_offsets, masks.border_pixels,
+                static_cast<int>(BORDER_LIT_THRESH));
+        }
 
         // 診断用: 上部枠のみの可視率（通常6ブロックは上部まで点灯、回復バーは下部のみ）
         double top_border_vis = 0.0;
+        if (masks.size == gray.size() && masks.top_border_pixels > 0)
         {
-            int top_rows = std::max(1, static_cast<int>(gray.rows * 0.40));
-            cv::Mat top_mask = masks.border_mask.rowRange(0, std::min(top_rows, masks.border_mask.rows));
-            int top_px = cv::countNonZero(top_mask);
-            if (top_px > 0)
-            {
-                cv::Mat lit;
-                cv::threshold(gray.rowRange(0, top_mask.rows), lit, BORDER_LIT_THRESH, 255, cv::THRESH_BINARY);
-                cv::bitwise_and(lit, top_mask, lit);
-                top_border_vis = static_cast<double>(cv::countNonZero(lit)) / static_cast<double>(top_px);
-            }
+            const int count = count_lit_pixels(gray, masks.top_border_pixel_offsets,
+                                               static_cast<int>(BORDER_LIT_THRESH));
+            top_border_vis = static_cast<double>(count) / static_cast<double>(masks.top_border_pixels);
         }
 
         // 診断用: 通常6ブロックの各充填率
@@ -305,7 +377,9 @@ namespace st6
         {
             for (int i = 0; i < NUM_DRIVE_BLOCKS; ++i)
             {
-                diag_blocks[i] = compute_masked_ratio(gray, masks.block_inner_masks[i], INNER_LIT_THRESH, masks.block_max_pixels[i]);
+                diag_blocks[i] = compute_masked_ratio_pixels(
+                    gray, masks.block_inner_pixel_offsets[i], masks.block_max_pixels[i],
+                    static_cast<int>(INNER_LIT_THRESH));
             }
         }
 
@@ -315,9 +389,23 @@ namespace st6
             static_cast<int>(gray.rows * 0.42),
             std::max(1, static_cast<int>(gray.cols * 0.80)),
             std::max(1, static_cast<int>(gray.rows * 0.16)));
-        cv::Mat center_lit;
-        cv::threshold(gray(center_roi), center_lit, CENTER_BAR_LIT_THRESH, 255, cv::THRESH_BINARY);
-        double center_bar_ratio = static_cast<double>(cv::countNonZero(center_lit)) /
+        int center_lit_pixels = 0;
+        if (center_roi.x >= 0 && center_roi.y >= 0 &&
+            center_roi.x + center_roi.width <= gray.cols &&
+            center_roi.y + center_roi.height <= gray.rows)
+        {
+            const int center_thresh = static_cast<int>(CENTER_BAR_LIT_THRESH);
+            for (int y = 0; y < center_roi.height; ++y)
+            {
+                const uchar *row = gray.ptr<uchar>(center_roi.y + y) + center_roi.x;
+                for (int x = 0; x < center_roi.width; ++x)
+                {
+                    if (row[x] > center_thresh)
+                        ++center_lit_pixels;
+                }
+            }
+        }
+        double center_bar_ratio = static_cast<double>(center_lit_pixels) /
                                   static_cast<double>(std::max(1, center_roi.area()));
 
         // バーンアウト中の1本ゲージ用ROI（平行四辺形マスク適用）
@@ -329,37 +417,46 @@ namespace st6
             recovery_roi_w,
             recovery_roi_h);
 
-        // 平行四辺形マスク（\」向き、左上から右下へ下がる）
-        int slant = 9;
-        std::vector<cv::Point> parallelogram_mask_pts = {
-            cv::Point(0, 0),
-            cv::Point(recovery_roi_w, 0),
-            cv::Point(recovery_roi_w + slant, recovery_roi_h),
-            cv::Point(slant, recovery_roi_h)};
-        cv::Mat mask = cv::Mat::zeros(recovery_roi_h, recovery_roi_w, CV_8U);
-        cv::fillPoly(mask, std::vector<std::vector<cv::Point>>{parallelogram_mask_pts}, cv::Scalar(255));
+        // 平行四辺形マスク（\」向き、左上から右下へ下がる）をサイズごとにキャッシュ
+        constexpr int slant = 9;
+        if (extra.recovery_mask.empty() ||
+            extra.recovery_mask_size != cv::Size(recovery_roi_w, recovery_roi_h))
+        {
+            std::vector<cv::Point> parallelogram_mask_pts = {
+                cv::Point(0, 0),
+                cv::Point(recovery_roi_w, 0),
+                cv::Point(recovery_roi_w + slant, recovery_roi_h),
+                cv::Point(slant, recovery_roi_h)};
+            extra.recovery_mask = cv::Mat::zeros(recovery_roi_h, recovery_roi_w, CV_8U);
+            cv::fillPoly(extra.recovery_mask,
+                         std::vector<std::vector<cv::Point>>{parallelogram_mask_pts},
+                         cv::Scalar(255));
+            extra.recovery_mask_size = cv::Size(recovery_roi_w, recovery_roi_h);
+            extra.recovery_mask_pixels = cv::countNonZero(extra.recovery_mask);
+        }
+        const cv::Mat &mask = extra.recovery_mask;
 
         // ROI内を2値化し、平行四辺形マスクを適用
         // バーンアウトゲージは白枠で中が #7f7f7f（グレー127）のため、127 付近を検出（白枠255を除外）
-        cv::Mat recovery_lit;
-        cv::inRange(gray(recovery_roi), cv::Scalar(80), cv::Scalar(180), recovery_lit);
-        cv::bitwise_and(recovery_lit, mask, recovery_lit);
-
         // 塗りつぶし率を測定（白ピクセル数 / マスク領域の総ピクセル数）
         int total_white_pixels = 0;
-        int total_mask_pixels = 0;
-        for (int y = 0; y < recovery_lit.rows; y += 1)
+        const int total_mask_pixels = extra.recovery_mask_pixels;
+        if (recovery_roi.x >= 0 && recovery_roi.y >= 0 &&
+            recovery_roi.x + recovery_roi.width <= gray.cols &&
+            recovery_roi.y + recovery_roi.height <= gray.rows &&
+            mask.cols == recovery_roi.width && mask.rows == recovery_roi.height)
         {
-            const uchar *row = recovery_lit.ptr<uchar>(y);
-            const uchar *mask_row = mask.ptr<uchar>(y);
-            for (int x = 0; x < recovery_lit.cols; x += 1)
+            for (int y = 0; y < recovery_roi_h; ++y)
             {
-                if (mask_row[x] != 0)
+                const uchar *row = gray.ptr<uchar>(recovery_roi.y + y) + recovery_roi.x;
+                const uchar *mask_row = mask.ptr<uchar>(y);
+                for (int x = 0; x < recovery_roi_w; ++x)
                 {
-                    total_mask_pixels++;
-                    if (row[x] != 0)
+                    if (mask_row[x] != 0)
                     {
-                        total_white_pixels++;
+                        const int v = row[x];
+                        if (v >= 80 && v <= 180)
+                            ++total_white_pixels;
                     }
                 }
             }
@@ -369,25 +466,32 @@ namespace st6
                                               static_cast<double>(total_mask_pixels)
                                         : 0.0;
 
+#ifdef SCANNER_DEBUG
         // 診断/改善用: 右端（中央側）から連続して塗られている幅の比率
         double recov_contig_ratio = 0.0;
         {
-            int w = recovery_lit.cols;
-            int h = recovery_lit.rows;
+            const int w = recovery_roi.width;
+            const int h = recovery_roi.height;
             std::vector<double> col_ratio(w, 0.0);
-            for (int x = 0; x < w; ++x)
+            if (mask.cols == w && mask.rows == h &&
+                recovery_roi.x >= 0 && recovery_roi.y >= 0 &&
+                recovery_roi.x + w <= gray.cols && recovery_roi.y + h <= gray.rows)
             {
-                int m = 0, l = 0;
-                for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x)
                 {
-                    if (mask.at<uchar>(y, x) != 0)
+                    int m = 0, l = 0;
+                    for (int y = 0; y < h; ++y)
                     {
-                        ++m;
-                        if (recovery_lit.at<uchar>(y, x) != 0)
-                            ++l;
+                        if (mask.at<uchar>(y, x) != 0)
+                        {
+                            ++m;
+                            const int v = gray.at<uchar>(recovery_roi.y + y, recovery_roi.x + x);
+                            if (v >= 80 && v <= 180)
+                                ++l;
+                        }
                     }
+                    col_ratio[x] = (m > 0) ? static_cast<double>(l) / static_cast<double>(m) : 0.0;
                 }
-                col_ratio[x] = (m > 0) ? static_cast<double>(l) / static_cast<double>(m) : 0.0;
             }
             int right = w - 1;
             while (right >= 0 && col_ratio[right] < 0.35)
@@ -422,6 +526,7 @@ namespace st6
 
         // 枠線が見えなくなっているか（デバッグ表示用）
         const bool border_lost = border_vis < OCCLUDED_BORDER_THRESH;
+#endif
 
         // ブロック比率の正規化（構造整合性チェック用）
         auto normalize_block = [](double v) -> double
