@@ -137,13 +137,16 @@ namespace st6
         // 数値マッチング継続フレーム数
         int number_match_frames_[2];
 
+        // Last successful horizontal match offset of the SA number template.
+        int number_match_x_[2];
+
         // レベル遷移時に、信頼度の低い「ゼロ」の読み取り値が
         // 影響しないようにするための、残りのフレーム数。
         int transition_hold_[2];
 
         // 数値 ROI からテンプレートマッチングで level を読み取る
         // 戻り値: 確定 level (0-4)、-1 は未検出
-        int read_number(const cv::Mat &roi_gray, double &out_conf);
+        int read_number(const cv::Mat &roi_gray, double &out_conf, int player_index);
 
         // 数値 level をラッチして確定値を返す
         int apply_latch(int player_index, int raw_level);

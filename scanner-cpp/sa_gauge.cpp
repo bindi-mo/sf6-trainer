@@ -276,6 +276,7 @@ namespace st6
             need_number_match_[i] = false;
             number_match_frames_[i] = 0;
             transition_hold_[i] = 0;
+            number_match_x_[i] = -1;
         }
     }
 
@@ -374,66 +375,112 @@ namespace st6
             need_number_match_[i] = false;
             number_match_frames_[i] = 0;
             transition_hold_[i] = 0;
+            number_match_x_[i] = -1;
         }
     }
 
-    int SaGaugeDetector::read_number(const Mat &roi_gray, double &out_conf)
+    int SaGaugeDetector::read_number(const Mat &roi_gray, double &out_conf, int player_index)
     {
         out_conf = 0.0;
         if (!templates_initialized_ || roi_gray.empty() || number_templates_.empty())
             return -1;
 
+        // The SA number is rendered at a nearly fixed horizontal offset in the
+        // padded ROI. Search a narrow band around the last successful offset
+        // instead of all pad_x*2+1 positions, falling back to the full ROI
+        // when the peak lands on the band edge or no template matches.
+        constexpr int kSearchRadiusPx = 2;
+        int &last_x = number_match_x_[(player_index >= 0 && player_index < 2) ? player_index : 0];
+        bool full_search = (last_x < 0);
+
         int best_level = -1;
         double best_conf = 0.0;
+        int best_x = -1;
+        bool edge_hit = false;
 
-        for (int level = 3; level >= 0; --level)
+        auto run_pass = [&](bool full, int &out_level, double &out_best, int &out_x, bool &out_edge)
         {
-            auto it = number_templates_.find(level);
-            if (it == number_templates_.end())
-                continue;
-            const TemplateEntry &entry = it->second;
-            const Mat &tmpl = entry.gray_image;
-            if (tmpl.empty() || tmpl.cols > roi_gray.cols || tmpl.rows > roi_gray.rows)
-                continue;
+            out_level = -1;
+            out_best = 0.0;
+            out_x = -1;
+            out_edge = false;
 
-            Mat result;
-            matchTemplate(roi_gray, tmpl, result, TM_CCOEFF_NORMED);
-            double min_val, max_val;
-            Point min_loc, max_loc;
-            minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
-
-            if (max_val > best_conf)
+            auto match_one = [&](const Mat &tmpl, int &match_x, double &match_val, bool &is_edge) -> bool
             {
-                best_conf = max_val;
-                best_level = level;
-            }
-        }
-
-        auto it_ca = number_templates_.find(config_.ca_level);
-        if (it_ca != number_templates_.end())
-        {
-            const TemplateEntry &entry = it_ca->second;
-            const Mat &tmpl = entry.gray_image;
-            if (!tmpl.empty() && tmpl.cols <= roi_gray.cols && tmpl.rows <= roi_gray.rows)
-            {
+                if (tmpl.empty() || tmpl.cols > roi_gray.cols || tmpl.rows > roi_gray.rows)
+                    return false;
+                const int max_offset = roi_gray.cols - tmpl.cols;
+                int lo = 0;
+                int hi = max_offset;
+                if (!full)
+                {
+                    const int center = std::clamp(last_x, 0, max_offset);
+                    lo = std::max(0, center - kSearchRadiusPx);
+                    hi = std::min(max_offset, center + kSearchRadiusPx);
+                }
+                Mat used_roi = (lo == 0 && hi == max_offset)
+                                   ? roi_gray
+                                   : roi_gray.colRange(lo, hi + tmpl.cols);
                 Mat result;
-                matchTemplate(roi_gray, tmpl, result, TM_CCOEFF_NORMED);
+                matchTemplate(used_roi, tmpl, result, TM_CCOEFF_NORMED);
                 double min_val, max_val;
                 Point min_loc, max_loc;
                 minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+                match_x = lo + max_loc.x;
+                match_val = max_val;
+                is_edge = (!full) && ((match_x == lo && lo > 0) || (match_x == hi && hi < max_offset));
+                return true;
+            };
 
-                if (max_val > best_conf)
+            for (int level = 3; level >= 0; --level)
+            {
+                auto it = number_templates_.find(level);
+                if (it == number_templates_.end())
+                    continue;
+                int match_x = -1;
+                double match_val = 0.0;
+                bool is_edge = false;
+                if (!match_one(it->second.gray_image, match_x, match_val, is_edge))
+                    continue;
+                if (match_val > out_best)
                 {
-                    best_conf = max_val;
-                    best_level = config_.ca_level;
+                    out_best = match_val;
+                    out_level = level;
+                    out_x = match_x;
+                    out_edge = is_edge;
                 }
             }
+
+            auto it_ca = number_templates_.find(config_.ca_level);
+            if (it_ca != number_templates_.end())
+            {
+                int match_x = -1;
+                double match_val = 0.0;
+                bool is_edge = false;
+                if (match_one(it_ca->second.gray_image, match_x, match_val, is_edge) && match_val > out_best)
+                {
+                    out_best = match_val;
+                    out_level = config_.ca_level;
+                    out_x = match_x;
+                    out_edge = is_edge;
+                }
+            }
+        };
+
+        run_pass(full_search, best_level, best_conf, best_x, edge_hit);
+        // A below-threshold reading is normally occlusion, not an offset
+        // change, so only an edge peak (possible offset drift) warrants a
+        // full-ROI retry. The offset is established by the first full search.
+        if (!full_search && edge_hit)
+        {
+            run_pass(true, best_level, best_conf, best_x, edge_hit);
         }
 
         out_conf = best_conf;
         if (best_level < 0 || best_conf < config_.number_threshold)
             return -1;
 
+        last_x = best_x;
         return best_level;
     }
 
@@ -469,9 +516,7 @@ namespace st6
         out_p1 = SaGaugeReading{};
         out_p2 = SaGaugeReading{};
 
-        Mat bgr = frame;
-        Mat gray;
-        cvtColor(bgr, gray, COLOR_BGR2GRAY);
+        const Mat &bgr = frame;
 
         auto clamp_roi_y = [&](int y_start, int y_end)
         {
@@ -520,8 +565,11 @@ namespace st6
             return 0.1;
         };
 
-        Mat p1_sa_gray = gray.rowRange(p1_ys, p1_ye).colRange(p1_sa_x_start, p1_sa_x_end);
-        Mat p2_sa_gray = gray.rowRange(p2_ys, p2_ye).colRange(p2_sa_x_start, p2_sa_x_end);
+        Mat p1_sa_gray, p2_sa_gray;
+        if (!p1_sa_bgr.empty())
+            cvtColor(p1_sa_bgr, p1_sa_gray, COLOR_BGR2GRAY);
+        if (!p2_sa_bgr.empty())
+            cvtColor(p2_sa_bgr, p2_sa_gray, COLOR_BGR2GRAY);
         out_p1.confidence = estimate_confidence(p1_sa_gray);
         out_p2.confidence = estimate_confidence(p2_sa_gray);
 
@@ -540,14 +588,18 @@ namespace st6
 
         if (p1_num_x_end > p1_num_x_start && num_ye > num_ys)
         {
-            Mat p1_num_roi = gray.rowRange(num_ys, num_ye).colRange(p1_num_x_start, p1_num_x_end);
-            raw_num_p1 = read_number(p1_num_roi, num_conf_p1);
+            Mat p1_num_bgr = bgr.rowRange(num_ys, num_ye).colRange(p1_num_x_start, p1_num_x_end);
+            Mat p1_num_roi;
+            cvtColor(p1_num_bgr, p1_num_roi, COLOR_BGR2GRAY);
+            raw_num_p1 = read_number(p1_num_roi, num_conf_p1, 0);
         }
 
         if (p2_num_x_end > p2_num_x_start && num_ye > num_ys)
         {
-            Mat p2_num_roi = gray.rowRange(num_ys, num_ye).colRange(p2_num_x_start, p2_num_x_end);
-            raw_num_p2 = read_number(p2_num_roi, num_conf_p2);
+            Mat p2_num_bgr = bgr.rowRange(num_ys, num_ye).colRange(p2_num_x_start, p2_num_x_end);
+            Mat p2_num_roi;
+            cvtColor(p2_num_bgr, p2_num_roi, COLOR_BGR2GRAY);
+            raw_num_p2 = read_number(p2_num_roi, num_conf_p2, 1);
         }
 
         out_p1.number_conf = num_conf_p1;
