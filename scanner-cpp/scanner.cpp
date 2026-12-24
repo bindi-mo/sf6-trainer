@@ -43,6 +43,7 @@ enum Stage : size_t
     OpenFindFight,
     ScanRead,
     ScanSeek,
+    ScanDiscard,
     ScanSkipBlack,
     ScanAnalyzeFrame,
     AnalyzeNormalize,
@@ -98,6 +99,7 @@ public:
             "open.find_fight_frame",
             "scan.cap.read",
             "scan.cap.set (seek)",
+            "scan.discard (skip)",
             "scan.skip_black_frame",
             "scan.analyze_battle_frame (incl. below)",
             "  analyze.normalize",
@@ -1139,7 +1141,7 @@ extern "C"
         Mat frame;
         int max_attempts = 1800;
 
-        impl->cap.set(CAP_PROP_POS_FRAMES, 0);
+        // The capture is already positioned at frame 0 by open_video().
         impl->load_round_logos();
 
         int fight_w = 0, fight_h = 0;
@@ -1225,12 +1227,16 @@ extern "C"
              << " (fight=" << detected_fight_frame
              << " + " << impl->config.fight_intro_frames << ")" << endl;
 
-        // 実際の開始フレームでキャリブレーションを実行
-        impl->cap.set(CAP_PROP_POS_FRAMES, actual_start_frame);
-        if (!impl->cap.read(frame) || frame.empty())
+        // The capture is positioned at detected_fight_frame + 1 here, so
+        // reading sequentially through actual_start_frame reaches the round
+        // start without an expensive forward seek.
+        for (int next_frame = detected_fight_frame + 1; next_frame <= actual_start_frame; next_frame++)
         {
-            g_last_error = "Failed to read round start frame";
-            return false;
+            if (!impl->cap.read(frame) || frame.empty())
+            {
+                g_last_error = "Failed to read round start frame";
+                return false;
+            }
         }
 
         impl->first_frame = frame.clone();
@@ -2168,18 +2174,24 @@ extern "C"
             cout << "[Scanner] scanner_scan starting from frame " << start_frame << " to " << max_frame << " of " << impl->total_frames << endl;
 
             bool match_finished = false;
-            int pending_seek = -1;
+            int discard_until = -1;
             for (int frame_idx = start_frame; frame_idx < max_frame; frame_idx++)
             {
-                if (pending_seek >= 0)
+                if (discard_until >= 0)
                 {
-                    frame_idx = pending_seek;
-                    pending_seek = -1;
-                    if (frame_idx >= max_frame)
-                        break;
-                    SCANNER_PROF_BEGIN(t_seek);
-                    impl->cap.set(CAP_PROP_POS_FRAMES, frame_idx);
-                    SCANNER_PROF_END(scanner_profile::Stage::ScanSeek, t_seek);
+                    if (frame_idx < discard_until)
+                    {
+                        SCANNER_PROF_BEGIN(t_discard);
+                        const bool discard_ok = impl->cap.read(frame);
+                        SCANNER_PROF_END(scanner_profile::Stage::ScanDiscard, t_discard);
+                        if (!discard_ok || frame.empty())
+                        {
+                            cout << "[Scanner] End of video at frame " << frame_idx << endl;
+                            break;
+                        }
+                        continue;
+                    }
+                    discard_until = -1;
                 }
 
                 SCANNER_PROF_BEGIN(t_read);
@@ -2354,8 +2366,8 @@ extern "C"
                     int target = frame_idx + skip;
                     if (skip > 0 && target < max_frame)
                     {
-                        pending_seek = target;
-                        cout << "[Scanner] PostRound: seek to frame " << target
+                        discard_until = target;
+                        cout << "[Scanner] PostRound: skip to frame " << target
                              << " (round_end=" << frame_idx << " + " << skip << ")" << endl;
                     }
                 }
