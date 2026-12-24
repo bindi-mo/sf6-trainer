@@ -434,6 +434,8 @@ public:
     void start_prefetch()
     {
         std::unique_lock<std::mutex> lk(mtx_);
+        if (prefetch_enabled_)
+            return;
         done_cv_.wait(lk, [&] { return cmd_ == Cmd::None && !read_in_progress_; });
         for (auto &m : slots_)
             m.release();
@@ -745,6 +747,141 @@ double match_same_size_ncc(const Mat &image, const Mat &tmpl,
     return static_cast<double>(value);
 }
 
+// Cached template DFT for fixed-template single-tile matchTemplate equivalent.
+struct CachedDftTemplate
+{
+    cv::Size img_size;
+    cv::Size templ_size;
+    cv::Size dft_size;
+    cv::Size result_size;
+    bool supported = false;
+    bool flat = false;
+    double mean = 0.0;
+    double norm = 0.0;
+    cv::Mat templ_spectrum; // CV_32FC2 full complex spectrum
+};
+
+bool prepare_cached_dft(CachedDftTemplate &cache, const cv::Mat &tmpl,
+                        const cv::Size &img_size, const LogoTemplateNccStats &stats)
+{
+    if (cache.img_size == img_size && cache.templ_size == tmpl.size())
+        return cache.supported;
+
+    cache.img_size = img_size;
+    cache.templ_size = tmpl.size();
+    cache.supported = false;
+    cache.templ_spectrum.release();
+
+    if (tmpl.empty() || img_size.width < tmpl.cols || img_size.height < tmpl.rows)
+        return false;
+
+    const cv::Size result_size(img_size.width - tmpl.cols + 1,
+                               img_size.height - tmpl.rows + 1);
+    if (result_size.width <= 0 || result_size.height <= 0)
+        return false;
+
+    // Mirror OpenCV crossCorr() block / DFT sizing and only use the cached
+    // path when the whole result fits in a single DFT tile.
+    const double blockScale = 4.5;
+    const int minBlockSize = 256;
+    int bw = cvRound(tmpl.cols * blockScale);
+    bw = std::max(bw, minBlockSize - tmpl.cols + 1);
+    bw = std::min(bw, result_size.width);
+    int bh = cvRound(tmpl.rows * blockScale);
+    bh = std::max(bh, minBlockSize - tmpl.rows + 1);
+    bh = std::min(bh, result_size.height);
+
+    int dw = std::max(cv::getOptimalDFTSize(bw + tmpl.cols - 1), 2);
+    int dh = cv::getOptimalDFTSize(bh + tmpl.rows - 1);
+    if (dw <= 0 || dh <= 0)
+        return false;
+
+    const int tile_w = std::min(dw - tmpl.cols + 1, result_size.width);
+    const int tile_h = std::min(dh - tmpl.rows + 1, result_size.height);
+    if (tile_w < result_size.width || tile_h < result_size.height)
+        return false;
+
+    cache.dft_size = cv::Size(dw, dh);
+    cache.result_size = result_size;
+    cache.flat = stats.flat;
+    cache.mean = stats.mean;
+    cache.norm = stats.norm;
+
+    if (!stats.flat)
+    {
+        cv::Mat padded = cv::Mat::zeros(cache.dft_size, CV_32F);
+        cv::Mat templ_f;
+        tmpl.convertTo(templ_f, CV_32F);
+        templ_f.copyTo(padded(cv::Rect(0, 0, tmpl.cols, tmpl.rows)));
+        cv::Mat spectrum;
+        cv::dft(padded, spectrum, cv::DFT_COMPLEX_OUTPUT);
+        cache.templ_spectrum = spectrum;
+    }
+
+    cache.supported = true;
+    return true;
+}
+
+double match_cached_dft_score(const cv::Mat &image_spectrum,
+                              const CachedDftTemplate &cache,
+                              const cv::Mat &integral,
+                              const cv::Mat &sq_integral,
+                              cv::Mat &corr_spectrum,
+                              cv::Mat &corr_real)
+{
+    if (!cache.supported)
+        return -1.0;
+    if (cache.flat)
+        return 1.0;
+
+    cv::mulSpectrums(image_spectrum, cache.templ_spectrum, corr_spectrum, 0, true);
+    cv::dft(corr_spectrum, corr_real,
+            cv::DFT_INVERSE | cv::DFT_REAL_OUTPUT | cv::DFT_SCALE);
+
+    const int tw = cache.templ_size.width;
+    const int th = cache.templ_size.height;
+    const int res_w = cache.result_size.width;
+    const int res_h = cache.result_size.height;
+    const double inv_area = 1.0 / (static_cast<double>(tw) * static_cast<double>(th));
+    const double mean_t = cache.mean;
+    const double templ_norm = cache.norm;
+
+    float best_val = -FLT_MAX;
+    for (int i = 0; i < res_h; ++i)
+    {
+        const float *corr_row = corr_real.ptr<float>(i);
+        const double *p0 = integral.ptr<double>(i);
+        const double *p2 = integral.ptr<double>(i + th);
+        const double *q0 = sq_integral.ptr<double>(i);
+        const double *q2 = sq_integral.ptr<double>(i + th);
+        for (int j = 0; j < res_w; ++j)
+        {
+            const double sum_i = p0[j] - p0[j + tw] - p2[j] + p2[j + tw];
+            const double sum_i2 = q0[j] - q0[j + tw] - q2[j] + q2[j + tw];
+            const double num = static_cast<double>(corr_row[j]) - sum_i * mean_t;
+            const double wnd_mean2 = sum_i * sum_i * inv_area;
+            const double diff2 = std::max(sum_i2 - wnd_mean2, 0.0);
+            double norm;
+            if (diff2 <= std::min(0.5, 10.0 * static_cast<double>(FLT_EPSILON) * sum_i2))
+                norm = 0.0;
+            else
+                norm = std::sqrt(diff2) * templ_norm;
+
+            const double abs_num = std::abs(num);
+            float value;
+            if (abs_num < norm)
+                value = static_cast<float>(num / norm);
+            else if (abs_num < norm * 1.125)
+                value = (num > 0.0) ? 1.0f : -1.0f;
+            else
+                value = 0.0f;
+            if (value > best_val)
+                best_val = value;
+        }
+    }
+    return static_cast<double>(best_val);
+}
+
 // Internal scanner state
 struct ScannerImpl
 {
@@ -801,6 +938,29 @@ struct ScannerImpl
     // Half-resolution templates and NCC statistics cached at load time
     std::array<Mat, kRoundLogoCount> round_logos_half;
     std::array<LogoTemplateNccStats, kRoundLogoCount> round_logo_half_stats;
+
+    // Reusable scratch buffers for logo detection
+    mutable Mat logo_round_start_gray_;
+    mutable Mat logo_round_start_half_;
+    mutable std::array<Mat, 2> logo_round_start_results_;
+    mutable std::array<CachedDftTemplate, 2> logo_round_start_dft_;
+    mutable Mat logo_round_start_dft_image_;
+    mutable Mat logo_round_start_dft_spectrum_;
+    mutable Mat logo_round_start_dft_corr_spectrum_;
+    mutable Mat logo_round_start_dft_corr_real_;
+    mutable Mat logo_round_start_dft_integral_;
+    mutable Mat logo_round_start_dft_sq_integral_;
+    mutable Mat logo_round_start_dft_roi_f_;
+    mutable Mat logo_fight_gray_;
+    mutable Mat logo_fight_result_;
+    mutable Mat logo_fight_fast_gray_;
+    mutable Mat logo_fight_fast_half_;
+    mutable Mat logo_fight_fast_result_;
+    mutable Mat logo_match_end_gray_;
+    mutable Mat logo_match_end_half_;
+    mutable Mat logo_match_end_result_;
+    mutable std::array<Mat, 2> logo_round_end_gray_;
+    mutable std::array<Mat, 2> logo_round_end_half_;
 
     // Round flow state machine (see round_flow.h)
     unique_ptr<RoundFlowController> round_flow;
@@ -1142,7 +1302,7 @@ struct ScannerImpl
     }
 
     // 指定ロゴテンプレートが ROI 内で検出されるか（スコアを返す、見つからなければ -1）
-    double match_round_log_template(const Mat &gray_roi, RoundLogo logo) const
+    double match_round_log_template(const Mat &gray_roi, RoundLogo logo, Mat &result_mat) const
     {
         const TemplateEntry &entry = round_logos[round_logo_index(logo)];
         const Mat &gray_tmpl = entry.gray_image;
@@ -1152,7 +1312,6 @@ struct ScannerImpl
         if (gray_tmpl.cols > gray_roi.cols || gray_tmpl.rows > gray_roi.rows)
             return -1.0;
 
-        Mat result_mat;
         matchTemplate(gray_roi, gray_tmpl, result_mat, TM_CCOEFF_NORMED);
         double min_val, max_val;
         Point min_loc, max_loc;
@@ -1208,10 +1367,9 @@ struct ScannerImpl
         if (roi.empty())
             return -1.0;
 
-        Mat gray_roi;
-        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
+        cvtColor(roi, logo_fight_gray_, COLOR_BGR2GRAY);
 
-        return match_round_log_template(gray_roi, RoundLogo::Fight);
+        return match_round_log_template(logo_fight_gray_, RoundLogo::Fight, logo_fight_result_);
     }
 
     // Fast fight-logo check for round transitions (half-resolution ROI).
@@ -1235,9 +1393,8 @@ struct ScannerImpl
         if (roi.empty())
             return false;
 
-        Mat gray_roi, half_roi;
-        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-        resize(gray_roi, half_roi, Size(), 0.5, 0.5, INTER_AREA);
+        cvtColor(roi, logo_fight_fast_gray_, COLOR_BGR2GRAY);
+        resize(logo_fight_fast_gray_, logo_fight_fast_half_, Size(), 0.5, 0.5, INTER_AREA);
 
         const Mat &fight_tmpl = round_logos[round_logo_index(RoundLogo::Fight)].gray_image;
         if (fight_tmpl.empty())
@@ -1245,14 +1402,13 @@ struct ScannerImpl
 
         const Mat &half_tmpl = round_logos_half[round_logo_index(RoundLogo::Fight)];
         if (half_tmpl.empty() ||
-            half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
+            half_tmpl.cols > logo_fight_fast_half_.cols || half_tmpl.rows > logo_fight_fast_half_.rows)
             return false;
 
-        Mat result;
-        matchTemplate(half_roi, half_tmpl, result, TM_CCOEFF_NORMED);
+        matchTemplate(logo_fight_fast_half_, half_tmpl, logo_fight_fast_result_, TM_CCOEFF_NORMED);
         double min_val, max_val;
         Point min_loc, max_loc;
-        minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+        minMaxLoc(logo_fight_fast_result_, &min_val, &max_val, &min_loc, &max_loc);
         return max_val > 0.60;
     }
 
@@ -1271,36 +1427,90 @@ struct ScannerImpl
         if (roi.empty())
             return RoundLogo::Count;
 
-        Mat gray_roi, half_roi;
-        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-        resize(gray_roi, half_roi, Size(), 0.5, 0.5, INTER_AREA);
+        cvtColor(roi, logo_round_start_gray_, COLOR_BGR2GRAY);
+        resize(logo_round_start_gray_, logo_round_start_half_, Size(), 0.5, 0.5, INTER_AREA);
 
         constexpr double kRoundStartLogoThreshold = 0.60;
         RoundLogo best_logo = RoundLogo::Count;
         double best_conf = 0.0;
 
         const RoundLogo targets[] = {RoundLogo::Round, RoundLogo::FinalRound};
-        for (RoundLogo logo : targets)
+        bool dft_ready[2] = {false, false};
+        for (size_t ti = 0; ti < 2; ++ti)
         {
-            const Mat &gray_tmpl = round_logos[round_logo_index(logo)].gray_image;
+            const RoundLogo logo = targets[ti];
+            const size_t idx = round_logo_index(logo);
+            const Mat &gray_tmpl = round_logos[idx].gray_image;
             if (gray_tmpl.empty())
                 continue;
-
-            const Mat &half_tmpl = round_logos_half[round_logo_index(logo)];
+            const Mat &half_tmpl = round_logos_half[idx];
             if (half_tmpl.empty() ||
-                half_tmpl.cols > half_roi.cols || half_tmpl.rows > half_roi.rows)
+                half_tmpl.cols > logo_round_start_half_.cols ||
+                half_tmpl.rows > logo_round_start_half_.rows)
                 continue;
+            dft_ready[ti] = prepare_cached_dft(logo_round_start_dft_[ti], half_tmpl,
+                                               logo_round_start_half_.size(),
+                                               round_logo_half_stats[idx]);
+        }
 
-            Mat result;
-            matchTemplate(half_roi, half_tmpl, result, TM_CCOEFF_NORMED);
-            double min_val, max_val;
-            Point min_loc, max_loc;
-            minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+        const bool use_cached_dft =
+            dft_ready[0] && dft_ready[1] &&
+            logo_round_start_dft_[0].dft_size == logo_round_start_dft_[1].dft_size;
+        if (use_cached_dft)
+        {
+            const Size dft_size = logo_round_start_dft_[0].dft_size;
+            logo_round_start_dft_image_.create(dft_size, CV_32F);
+            logo_round_start_dft_image_.setTo(Scalar::all(0));
+            logo_round_start_half_.convertTo(logo_round_start_dft_roi_f_, CV_32F);
+            logo_round_start_dft_roi_f_.copyTo(
+                logo_round_start_dft_image_(
+                    Rect(0, 0, logo_round_start_half_.cols, logo_round_start_half_.rows)));
+            cv::dft(logo_round_start_dft_image_, logo_round_start_dft_spectrum_,
+                    cv::DFT_COMPLEX_OUTPUT);
+            cv::integral(logo_round_start_half_, logo_round_start_dft_integral_,
+                         logo_round_start_dft_sq_integral_, CV_64F, CV_64F);
 
-            if (max_val > best_conf && max_val > kRoundStartLogoThreshold)
+            for (size_t ti = 0; ti < 2; ++ti)
             {
-                best_conf = max_val;
-                best_logo = logo;
+                const RoundLogo logo = targets[ti];
+                const double max_val = match_cached_dft_score(
+                    logo_round_start_dft_spectrum_, logo_round_start_dft_[ti],
+                    logo_round_start_dft_integral_, logo_round_start_dft_sq_integral_,
+                    logo_round_start_dft_corr_spectrum_, logo_round_start_dft_corr_real_);
+                if (max_val > best_conf && max_val > kRoundStartLogoThreshold)
+                {
+                    best_conf = max_val;
+                    best_logo = logo;
+                }
+            }
+        }
+        else
+        {
+            for (size_t ti = 0; ti < 2; ++ti)
+            {
+                const RoundLogo logo = targets[ti];
+                const size_t idx = round_logo_index(logo);
+                const Mat &gray_tmpl = round_logos[idx].gray_image;
+                if (gray_tmpl.empty())
+                    continue;
+
+                const Mat &half_tmpl = round_logos_half[idx];
+                if (half_tmpl.empty() ||
+                    half_tmpl.cols > logo_round_start_half_.cols ||
+                    half_tmpl.rows > logo_round_start_half_.rows)
+                    continue;
+
+                Mat &result = logo_round_start_results_[ti];
+                matchTemplate(logo_round_start_half_, half_tmpl, result, TM_CCOEFF_NORMED);
+                double min_val, max_val;
+                Point min_loc, max_loc;
+                minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+
+                if (max_val > best_conf && max_val > kRoundStartLogoThreshold)
+                {
+                    best_conf = max_val;
+                    best_logo = logo;
+                }
             }
         }
 
@@ -1322,8 +1532,10 @@ struct ScannerImpl
             {RoundLogo::TimeOver, hud_offset::ROUND_TIME_OVER_X, hud_offset::ROUND_TIME_OVER_Y},
         };
 
-        for (const EndLogoTarget &target : targets)
+        constexpr int kTargetCount = 2;
+        for (int ti = 0; ti < kTargetCount; ++ti)
         {
+            const EndLogoTarget &target = targets[ti];
             const size_t logo_idx = round_logo_index(target.logo);
             const Mat &gray_tmpl = round_logos[logo_idx].gray_image;
             if (gray_tmpl.empty())
@@ -1337,14 +1549,14 @@ struct ScannerImpl
                 continue;
 
             cv::Mat roi = frame.rowRange(y_start, y_end).colRange(x_start, x_end);
-            cv::Mat gray_roi;
+            cv::Mat &gray_roi = logo_round_end_gray_[ti];
             cv::cvtColor(roi, gray_roi, cv::COLOR_BGR2GRAY);
 
             const Mat &gray_tmpl_half = round_logos_half[logo_idx];
             if (gray_tmpl_half.empty())
                 continue;
 
-            Mat gray_roi_half;
+            Mat &gray_roi_half = logo_round_end_half_[ti];
             resize(gray_roi, gray_roi_half, Size(), 0.5, 0.5, INTER_AREA);
 
             double max_val = -1.0;
@@ -1400,19 +1612,17 @@ struct ScannerImpl
         if (roi.empty())
             return -1.0;
 
-        Mat gray_roi, half_roi;
-        cvtColor(roi, gray_roi, COLOR_BGR2GRAY);
-        resize(gray_roi, half_roi, Size(), 0.5, 0.5, INTER_AREA);
+        cvtColor(roi, logo_match_end_gray_, COLOR_BGR2GRAY);
+        resize(logo_match_end_gray_, logo_match_end_half_, Size(), 0.5, 0.5, INTER_AREA);
 
-        if (half_tmpl.cols > half_roi.cols ||
-            half_tmpl.rows > half_roi.rows)
+        if (half_tmpl.cols > logo_match_end_half_.cols ||
+            half_tmpl.rows > logo_match_end_half_.rows)
             return -1.0;
 
-        Mat result;
-        matchTemplate(half_roi, half_tmpl, result, TM_CCOEFF_NORMED);
+        matchTemplate(logo_match_end_half_, half_tmpl, logo_match_end_result_, TM_CCOEFF_NORMED);
         double min_val, max_val;
         Point min_loc, max_loc;
-        minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
+        minMaxLoc(logo_match_end_result_, &min_val, &max_val, &min_loc, &max_loc);
         return max_val;
     }
 
@@ -1495,6 +1705,10 @@ extern "C"
         int detected_fight_frame = -1;
         double best_conf = -1.0;
         int best_conf_frame = -1;
+
+        // Overlap startup frame decoding with logo detection and keep the
+        // prefetch pipeline alive for the following calibration/main scan.
+        impl->cap.start_prefetch();
 
         for (int i = 0; i < max_attempts; i++)
         {
@@ -2396,6 +2610,16 @@ extern "C"
             impl->scan_ctx = handlers->ctx;
             SCANNER_PROF_GUARD();
 
+            // Keep prefetch active across calibration and the main scan.
+            // start_prefetch() is idempotent, so a pipeline already started
+            // by find_fight_frame() keeps its buffered frames in order.
+            struct PrefetchScope
+            {
+                VideoReader &reader;
+                explicit PrefetchScope(VideoReader &r) : reader(r) { reader.start_prefetch(); }
+                ~PrefetchScope() { reader.stop_prefetch(); }
+            } prefetch_scope(impl->cap);
+
             if (!impl->round_flow)
             {
                 impl->round_flow = make_unique<RoundFlowController>(make_round_flow_config(impl->config));
@@ -2503,15 +2727,8 @@ extern "C"
 
             bool match_finished = false;
             int discard_until = -1;
+            for (int frame_idx = start_frame; frame_idx < max_frame; frame_idx++)
             {
-                struct PrefetchScope
-                {
-                    VideoReader &reader;
-                    explicit PrefetchScope(VideoReader &r) : reader(r) { reader.start_prefetch(); }
-                    ~PrefetchScope() { reader.stop_prefetch(); }
-                } prefetch_scope(impl->cap);
-                for (int frame_idx = start_frame; frame_idx < max_frame; frame_idx++)
-                {
                 if (discard_until >= 0)
                 {
                     if (frame_idx < discard_until)
@@ -2706,7 +2923,6 @@ extern "C"
                              << " (round_end=" << frame_idx << " + " << skip << ")" << endl;
                     }
                 }
-            }
             }
 
             if (!match_finished && !impl->round_flow->match_ended() && impl->round_flow->round_index() > 0)
