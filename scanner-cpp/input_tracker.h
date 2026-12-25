@@ -81,9 +81,9 @@ namespace st6
         // upper_timer_top_edge アンカー位置を設定 (絶対座標)
         void set_anchor_position(const cv::Point &pos);
 
-        // 入力履歴の1行を読み取る（row_index: 0 = 最新行）
+        // 最新行（row 0）の入力履歴を読み取る
         // frame は正規化済み 1920x1080 を想定（異なるサイズはリサイズする）
-        InputRow read_input_row(const cv::Mat &frame, int row_index, const std::string &player);
+        InputRow read_input_row(const cv::Mat &frame, const std::string &player);
 
         // 最新行（row 0）を P1/P2 について読み、入力状態の変化からイベントを確定する。
         // 確定したイベントを completed に追加する。進行中のイベントは current_event() で取得できる。
@@ -94,8 +94,7 @@ namespace st6
         const InputEventRecord *current_event(const std::string &player) const;
 
         // 設定値
-        int rows_visible = 19;
-        double input_glyph_threshold = 0.72;
+        double input_glyph_threshold = 0.60;
         double button_glyph_threshold = 0.55;
         double counter_digit_min_score = 0.45;
 

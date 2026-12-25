@@ -226,9 +226,86 @@ namespace st6
         return kept;
     }
 
-    vector<GlyphMatch> InputTracker::match_directions(const Mat &roi, double threshold)
+    vector<GlyphMatch> InputTracker::match_directions(const Mat &roi, double iou_threshold)
     {
-        return match_templates(roi, "dir", threshold);
+        // 方向矢印は白い図形（黒縁取り）。明るさで二値化してから、矢印テンプレートとの
+        // IoU（一致度）で照合する。背景が明るい場面や発光でも安定する。
+        // ニュートラル「N」は円形のため、矢印との IoU は最大でも 0.45 程度にしかならない。
+        if (roi.empty())
+            return {};
+
+        Mat gray;
+        if (roi.channels() == 1)
+            gray = roi;
+        else
+            cvtColor(roi, gray, COLOR_BGR2GRAY);
+
+        Mat bin;
+        threshold(gray, bin, 220, 1, THRESH_BINARY);
+        bin.convertTo(bin, CV_32F);
+
+        GlyphMatch best;
+        double best_score = -1.0;
+
+        for (const auto &name : template_names_for("dir"))
+        {
+            TemplateEntry entry = load_template("dir", name);
+            if (entry.gray_image.empty())
+                continue;
+
+            Mat tmpl_bin;
+            threshold(entry.gray_image, tmpl_bin, 128, 1, THRESH_BINARY);
+
+            // テンプレートを図形部分だけのタイトな矩形に切り出す
+            int x0 = tmpl_bin.cols, y0 = tmpl_bin.rows, x1 = -1, y1 = -1;
+            for (int y = 0; y < tmpl_bin.rows; ++y)
+            {
+                for (int x = 0; x < tmpl_bin.cols; ++x)
+                {
+                    if (tmpl_bin.at<uchar>(y, x) > 0)
+                    {
+                        x0 = min(x0, x);
+                        y0 = min(y0, y);
+                        x1 = max(x1, x);
+                        y1 = max(y1, y);
+                    }
+                }
+            }
+            if (x1 < x0)
+                continue;
+
+            Mat tight = tmpl_bin(Rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1));
+            if (tight.cols > bin.cols || tight.rows > bin.rows)
+                continue;
+
+            const double tsum = countNonZero(tight);
+
+            Mat win_sum, inter;
+            matchTemplate(bin, Mat::ones(tight.size(), CV_32F), win_sum, TM_CCORR);
+            Mat tf;
+            tight.convertTo(tf, CV_32F);
+            matchTemplate(bin, tf, inter, TM_CCORR);
+
+            Mat uni = win_sum + tsum - inter;
+            Mat iou;
+            divide(inter, uni, iou);
+
+            double max_val = 0.0;
+            Point max_loc;
+            minMaxLoc(iou, nullptr, &max_val, nullptr, &max_loc);
+
+            if (max_val >= iou_threshold && max_val > best_score)
+            {
+                best_score = max_val;
+                best.label = name;
+                best.confidence = max_val;
+                best.location = max_loc;
+            }
+        }
+
+        if (best_score < 0.0)
+            return {};
+        return {best};
     }
 
     vector<GlyphMatch> InputTracker::match_buttons(const Mat &roi, double threshold,
@@ -616,14 +693,14 @@ namespace st6
         anchor_position_set_ = true;
     }
 
-    InputRow InputTracker::read_input_row(const Mat &frame, int row_index, const std::string &player)
+    InputRow InputTracker::read_input_row(const Mat &frame, const std::string &player)
     {
         InputRow row;
-        row.row_index = row_index;
+        row.row_index = 0;
         row.counter_value = -1;
         row.valid = false;
 
-        if (frame.empty() || row_index < 0 || row_index >= rows_visible || rows_visible <= 0)
+        if (frame.empty())
             return row;
 
         // 入力履歴の座標は正規化 1920x1080 基準。異なるサイズはリサイズして合わせる
@@ -635,7 +712,7 @@ namespace st6
             src = &resized;
         }
 
-        const int row_y = hud_offset::INPUT_ROW_TOP_Y + row_index * hud_offset::INPUT_ROW_PITCH;
+        const int row_y = hud_offset::INPUT_ROW_TOP_Y;
         if (row_y < 0 || row_y + hud_offset::INPUT_ROW_PITCH > src->rows)
             return row;
 
@@ -695,7 +772,7 @@ namespace st6
                                      const Mat &frame, int frame_number,
                                      std::vector<InputEventRecord> &completed)
     {
-        InputRow row = read_input_row(frame, 0, player);
+        InputRow row = read_input_row(frame, player);
         if (!row.valid)
             return;
 

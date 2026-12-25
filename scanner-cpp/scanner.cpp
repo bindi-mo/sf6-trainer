@@ -235,7 +235,6 @@ struct ScannerConfig
     int canonical_width = 1920;
     int canonical_height = 1080;
     double fps = 60.0;
-    int rows_visible = 19;
     int fm_latch_frames = 3;
     int gauge_occluded_threshold = 10;
 
@@ -255,7 +254,7 @@ struct ScannerConfig
     double threshold_display = 0.85;
     double threshold_calibration = 0.90;
     double threshold_frame_meter = 0.90;
-    double threshold_input_glyph = 0.72;
+    double threshold_input_glyph = 0.60;
     double threshold_attack_property = 0.90;
 
     // Round detection thresholds
@@ -1235,7 +1234,6 @@ struct ScannerImpl
 
         // Extract values (with safe defaults)
         extract_double("fps", config.fps);
-        extract_int("rows_visible", config.rows_visible);
         extract_int("fm_latch_frames", config.fm_latch_frames);
 
         // Calibration config
@@ -1994,7 +1992,6 @@ extern "C"
         {
             impl->input_tracker = make_unique<InputTracker>();
             impl->input_tracker->set_template_pack_path(impl->template_pack_path);
-            impl->input_tracker->rows_visible = impl->config.rows_visible;
             impl->input_tracker->input_glyph_threshold = impl->config.threshold_input_glyph;
             impl->input_tracker->init_templates();
             impl->input_tracker_initialized = true;
@@ -2186,7 +2183,6 @@ extern "C"
         {
             impl->input_tracker = make_unique<InputTracker>();
             impl->input_tracker->set_template_pack_path(impl->template_pack_path);
-            impl->input_tracker->rows_visible = impl->config.rows_visible;
             impl->input_tracker->input_glyph_threshold = impl->config.threshold_input_glyph;
             impl->input_tracker->init_templates();
             impl->input_tracker_initialized = true;

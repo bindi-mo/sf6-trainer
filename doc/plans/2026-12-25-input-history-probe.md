@@ -149,7 +149,12 @@ Make the input-history feature in `scanner-cpp/` work, and get the verification 
 
 - Tasks 1–7: implemented; Debug build succeeds.
   - `hud_offset.h`: measured input-history coordinates (row Y=233, pitch 34, per-player counter/direction/button X ranges).
-  - `input_tracker.cpp/.h`: measured-coordinate ROIs, NMS + position-order sort, color template matching,
+  - `input_tracker.cpp/.h`: measured-coordinate ROIs, color template matching, and direction matching
+    via binarized (brightness > 220) arrow masks with sliding IoU (threshold 0.60). This replaces the
+    raw normalized-correlation threshold (0.72), which dropped valid arrows scoring ~0.71 and turned
+    them into false neutral rows (e.g. 884–886F was split off from 883F). Neutral "N" peaks at IoU ~0.44.
+    NMS + position-order sort for buttons; button ROIs widened (P1 x 122–235, P2 x 1690–1800) to
+    fit up to 3 simultaneous buttons on both classic and modern;
     counter reading (binarize at brightness 225 → connected components → 16x24 normalize → normalized correlation),
     independent P1/P2 event tracking (new event on newest-row change or counter reset to 1).
   - `scanner.cpp`: removed `#if 0` and set `InputEventNew` (P1) from the newest row. Frame meter enabled too.
@@ -158,12 +163,20 @@ Make the input-history feature in `scanner-cpp/` work, and get the verification 
     `btn_modern_color/` (L,M,H,SP,DP,DI,AUTO,THROW). THROW is cut from actual display in screenshot 0035;
     AUTO is cut from the actual P1(modern) display in screenshot 0038.
     The control guide images are used only for label confirmation (too dark for templates).
-  - Thresholds: direction 0.72, button 0.55 (counter digit normalized correlation 0.45).
+  - Thresholds: direction 0.60 (binary-mask IoU), button 0.55, counter digit normalized correlation 0.45.
+  - Event tracking reads only the newest row (row 0) per player per frame. No other rows are read or
+    needed; the leftover `rows_visible` setting (InputTracker / ScannerConfig / `scanner_config.json`)
+    and `INPUT_ROWS` constant were removed, and `read_input_row` now always reads row 0.
+  - `test_input_tracker.exe` also writes `events.txt`, a human-readable log:
+    `player startF-endF (span) counter=N dir=<n>(<symbol>) btn=<labels>` with `*` flags for partial
+    events at range edges or counter clipping at 99. The 880F–3200F log was generated at
+    `scanner-cpp/build/probe_880_3200/events.txt` for manual review against the video.
   - Removed old specification (§) comments from `input_tracker.cpp`, `calibration.cpp`, `drive_gauge.cpp`.
 - Task 8: run.
   - Command: `test_input_tracker.exe src-tauri/templates "E:\OBS\StreetFighter6\2026-12-08 03-01-57.mkv" 880 3200 <out> classic modern`
-  - Result: 404 events (108 with buttons). Event-start ROI crops visually confirmed for P1/P2 labels
-    (e.g. 910F P1 HK, 1140F P2 L, 2877F P2 DP).
+  - Result: 414 events (113 with buttons). Event-start ROI crops visually confirmed for P1/P2 labels
+    (e.g. 910F P1 HK, 1140F P2 L, 2877F P2 DP). After the direction IoU change, 880–886F is one
+    continuous dir-9 event (hold 14), matching the on-screen counter.
   - The counter clips at 99 (when held longer than 99 frames, `hold_frames=99` while
     `frame_end - frame_start + 1` gives the actual length).
   - The video itself has duplicated/skipped counter updates (e.g. 1509→1510 same value, 1512→1513 +2),

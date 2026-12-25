@@ -39,22 +39,20 @@ namespace hud_offset
     constexpr int ROUND_MATCH_END_Y = 805;
 
     // Input history panel (normalized 1920x1080, measured from captured video).
-    // 19 rows; the newest input is row 0 (top), older rows shift down.
-    // Row Y is the top-left of the direction glyph: 233 + 34 * row_index.
+    // Only the newest row (row 0, top) is read: y = 233 is the top-left of its direction glyph.
     constexpr int INPUT_ROW_TOP_Y = 233;
     constexpr int INPUT_ROW_PITCH = 34;
-    constexpr int INPUT_ROWS = 19;
     // P1 (left): counter (right-aligned) -> direction -> buttons
     constexpr int INPUT_P1_COUNTER_X0 = 30;
     constexpr int INPUT_P1_COUNTER_X1 = 84;
     constexpr int INPUT_P1_DIR_X0 = 85;
     constexpr int INPUT_P1_DIR_X1 = 124;
     constexpr int INPUT_P1_BTN_X0 = 122;
-    constexpr int INPUT_P1_BTN_X1 = 190;
+    constexpr int INPUT_P1_BTN_X1 = 235;
     // P2 (right): buttons -> direction -> counter (left-aligned)
-    // Button badges (SP/DI/DP) reach x=1797, so the button ROI overlaps the
-    // direction ROI by a few pixels.
-    constexpr int INPUT_P2_BTN_X0 = 1722;
+    // Button badges reach x=1797; up to 3 buttons extend leftwards to about x=1697.
+    // The button ROI overlaps the direction ROI by a few pixels.
+    constexpr int INPUT_P2_BTN_X0 = 1690;
     constexpr int INPUT_P2_BTN_X1 = 1800;
     constexpr int INPUT_P2_DIR_X0 = 1796;
     constexpr int INPUT_P2_DIR_X1 = 1834;
