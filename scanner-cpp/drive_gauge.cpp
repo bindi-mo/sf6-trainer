@@ -23,7 +23,7 @@ namespace st6
         constexpr float INNER_LIT_THRESH = 70.0f;
         constexpr float CENTER_BAR_LIT_THRESH = 100.0f;
         constexpr double OCCLUDED_BORDER_THRESH = 0.20;
-        // バーストエフェクトは表示フレーム上は進入フレームを含む35フレーム（仕様の34F経過後に回復バー開始）
+        // バーストエフェクトは表示フレーム上は進入フレームを含む35フレーム（34F 経過後に回復バー開始）
         constexpr int BURST_DISPLAY_FRAMES = 35;
         // 回復バーは単調増加しかしないため、1フレームあたりの増加を小さく制限して外れ値を抑える
         constexpr double RECOVERY_MAX_STEP_PER_FRAME = 0.0015;

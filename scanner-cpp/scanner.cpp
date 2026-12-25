@@ -25,6 +25,7 @@
 #include <memory>
 #include <algorithm>
 #include <array>
+#include <map>
 #include <condition_variable>
 #include <deque>
 #include <filesystem>
@@ -254,7 +255,7 @@ struct ScannerConfig
     double threshold_display = 0.85;
     double threshold_calibration = 0.90;
     double threshold_frame_meter = 0.90;
-    double threshold_input_glyph = 0.90;
+    double threshold_input_glyph = 0.72;
     double threshold_attack_property = 0.90;
 
     // Round detection thresholds
@@ -2458,72 +2459,48 @@ extern "C"
             tel->hp_p2 = 1.0;
         }
 
-#if 0
-        // Input detection
-        memset(inp, 0, sizeof(InputEventNew));
-        inp->frame_number = impl->current_frame;
-        inp->player = 1; // Default to P1
-        inp->direction = 0;
-        inp->direction_held_frames = 0;
-        inp->buttons_pressed = 0;
-        inp->input_quality = 0.0f;
-        inp->is_modern = 0;
-
+        // Input detection (newest row of the on-screen input history)
         if (impl->input_tracker_initialized && impl->input_tracker)
         {
-            InputSegment seg;
-            bool got_segment = false;
+            std::vector<InputEventRecord> completed;
+            impl->input_tracker->update_input_events(norm_result.normalized_frame, impl->current_frame, completed);
 
-            // P1
-            for (int row = 0; row < impl->config.rows_visible && !got_segment; row++)
+            const InputEventRecord *cur = impl->input_tracker->current_event("P1");
+            if (cur)
             {
-                InputRow row_p1 = impl->input_tracker->read_input_row(frame, row, "P1");
-                if (row_p1.valid && impl->input_tracker->build_segment(row_p1, seg))
-                {
-                    inp->player = 1;
-                    inp->frame_number = seg.frame_start;
-                    inp->direction = 0; // Would need to parse from seg.directions
-                    inp->direction_held_frames = seg.hold_frames;
-                    inp->buttons_pressed = 0; // Would need to parse from seg.buttons
-                    inp->input_quality = 1.0f;
-                    inp->is_modern = (impl->pending_control_type_p1 == "modern") ? 1 : 0;
-                    got_segment = true;
-                }
-            }
+                static const std::map<std::string, int> kDirectionToIndex = {
+                    {"5", 0}, {"8", 1}, {"9", 2}, {"6", 3}, {"3", 4}, {"2", 5}, {"1", 6}, {"4", 7}, {"7", 8}};
+                static const std::map<std::string, int> kButtonToBit = {
+                    {"LP", 0}, {"MP", 1}, {"HP", 2}, {"LK", 3}, {"MK", 4}, {"HK", 5},
+                    {"L", 0}, {"M", 1}, {"H", 2}, {"SP", 6}, {"DI", 6}, {"DP", 7}};
 
-            // P2
-            if (!got_segment)
-            {
-                for (int row = 0; row < impl->config.rows_visible && !got_segment; row++)
+                inp->frame_number = cur->frame_start;
+                inp->player = 1;
+                for (const auto &d : cur->directions)
                 {
-                    InputRow row_p2 = impl->input_tracker->read_input_row(frame, row, "P2");
-                    if (row_p2.valid && impl->input_tracker->build_segment(row_p2, seg))
+                    auto it = kDirectionToIndex.find(d);
+                    if (it != kDirectionToIndex.end())
                     {
-                        inp->player = 2;
-                        inp->frame_number = seg.frame_start;
-                        inp->direction = 0;
-                        inp->direction_held_frames = seg.hold_frames;
-                        inp->buttons_pressed = 0;
-                        inp->input_quality = 1.0f;
-                        inp->is_modern = (impl->pending_control_type_p2 == "modern") ? 1 : 0;
-                        got_segment = true;
+                        inp->direction = it->second;
+                        break;
                     }
                 }
+                inp->direction_held_frames = cur->hold_frames;
+                for (const auto &b : cur->buttons)
+                {
+                    auto it = kButtonToBit.find(b);
+                    if (it != kButtonToBit.end())
+                    {
+                        inp->buttons_pressed |= (1 << it->second);
+                        inp->buttons_held_frames[it->second] = cur->hold_frames;
+                    }
+                }
+                inp->input_quality = 1.0f;
+                inp->is_modern = (impl->pending_control_type_p1 == "modern") ? 1 : 0;
             }
         }
 
         // Frame meter detection
-        memset(mov, 0, sizeof(MoveEventNew));
-        mov->frame_number = impl->current_frame;
-        mov->player = 1;
-        mov->startup_frames = 0;
-        mov->active_frames = 0;
-        mov->recovery_frames = 0;
-        mov->advantage_on_block = 0;
-        mov->advantage_on_hit = 0;
-        mov->move_type = 0;
-        mov->confidence = 0.0f;
-
         if (impl->frame_meter_detector_initialized && impl->frame_meter_detector)
         {
             FrameMeterReading fm = impl->frame_meter_detector->detect(norm_result.normalized_frame, impl->current_frame);
@@ -2539,7 +2516,6 @@ extern "C"
                 tel->frame_meter_detected = 1;
             }
         }
-#endif
         return true;
     }
 

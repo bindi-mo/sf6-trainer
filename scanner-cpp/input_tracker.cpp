@@ -1,16 +1,64 @@
 #include "input_tracker.h"
+#include "hud_offset.h"
 #include <opencv2/imgproc.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <iostream>
 #include <sstream>
 #include <algorithm>
 #include <cstring>
+#include <cmath>
+#include <cstdlib>
+#include <set>
 
 using namespace cv;
 using namespace std;
 
 namespace st6
 {
+    namespace
+    {
+        // テンプレートのファイル名一覧（パック内の構成と一致させる）
+        const vector<string> &template_names_for(const string &subdir)
+        {
+            static const vector<string> dir_names = {"1", "2", "3", "4", "6", "7", "8", "9"};
+            static const vector<string> num_names = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F", "minus"};
+            static const vector<string> classic_names = {"LP", "MP", "HP", "LK", "MK", "HK"};
+            static const vector<string> modern_names = {"L", "M", "H", "SP", "AUTO", "DP", "DI", "THROW"};
+            static const vector<string> empty_names;
+
+            if (subdir == "dir")
+                return dir_names;
+            if (subdir == "num")
+                return num_names;
+            if (subdir == "btn_classic" || subdir == "btn_classic_color")
+                return classic_names;
+            if (subdir == "btn_modern" || subdir == "btn_modern_color")
+                return modern_names;
+            return empty_names;
+        }
+
+        // ラベルを昇順に並べたシグネチャ（順序に依存しない比較用）
+        string label_signature(vector<string> labels)
+        {
+            sort(labels.begin(), labels.end());
+            string sig;
+            for (const auto &l : labels)
+            {
+                sig += l;
+                sig += '|';
+            }
+            return sig;
+        }
+
+        vector<string> sorted_labels(const vector<GlyphMatch> &matches)
+        {
+            vector<string> labels;
+            for (const auto &m : matches)
+                labels.push_back(m.label);
+            sort(labels.begin(), labels.end());
+            return labels;
+        }
+    }
 
     InputTracker::InputTracker()
     {
@@ -24,7 +72,10 @@ namespace st6
 
     void InputTracker::set_template_pack_path(const std::string &path)
     {
+        if (template_pack_path_ == path)
+            return;
         template_pack_path_ = path;
+        template_cache_.clear();
         templates_initialized_ = false;
     }
 
@@ -34,64 +85,16 @@ namespace st6
             return;
 
         // 既知のテンプレートセットを事前読み込みしてキャッシュ
-        const std::vector<std::pair<std::string, std::string>> template_set = {
-            {"dir", "1"},
-            {"dir", "2"},
-            {"dir", "3"},
-            {"dir", "4"},
-            {"dir", "6"},
-            {"dir", "7"},
-            {"dir", "8"},
-            {"dir", "9"},
-            {"num", "0"},
-            {"num", "1"},
-            {"num", "2"},
-            {"num", "3"},
-            {"num", "4"},
-            {"num", "5"},
-            {"num", "6"},
-            {"num", "7"},
-            {"num", "8"},
-            {"num", "9"},
-            {"num", "F"},
-            {"num", "minus"},
-            {"btn_classic", "LP"},
-            {"btn_classic", "MP"},
-            {"btn_classic", "HP"},
-            {"btn_classic", "LK"},
-            {"btn_classic", "MK"},
-            {"btn_classic", "HK"},
-            {"btn_modern", "L"},
-            {"btn_modern", "M"},
-            {"btn_modern", "H"},
-            {"btn_modern", "SP"},
-            {"btn_modern", "AUTO"},
-            {"btn_modern", "DP"},
-            {"btn_classic", "classic"},
-            {"btn_modern", "modern"},
-        };
+        const std::vector<std::string> subdirs = {
+            "dir", "num", "btn_classic", "btn_modern",
+            "btn_classic_color", "btn_modern_color"};
 
-        for (const auto &entry : template_set)
+        for (const auto &subdir : subdirs)
         {
-            const std::string &subdir = entry.first;
-            const std::string &name = entry.second;
-            std::string cache_key = subdir + "/" + name;
-
-            // 既にキャッシュ済みならスキップ
-            if (template_cache_.find(cache_key) != template_cache_.end())
-                continue;
-
-            TemplateEntry entry = load_template(subdir, name);
-            if (!entry.gray_image.empty())
+            for (const auto &name : template_names_for(subdir))
             {
-                // Validate template is grayscale (CV_8UC1)
-                if (entry.gray_image.type() != CV_8UC1)
-                {
-                    std::cerr << "[InputTracker] Template is not grayscale: " << cache_key
-                              << " type=" << entry.gray_image.type() << std::endl;
-                    continue;
-                }
-                template_cache_[cache_key] = std::move(entry);
+                // load_template 側でキャッシュと欠損の記録を行う
+                load_template(subdir, name);
             }
         }
 
@@ -100,7 +103,7 @@ namespace st6
 
     TemplateEntry InputTracker::load_template(const std::string &subdir, const std::string &name)
     {
-        // キャッシュから返す
+        // キャッシュから返す（読み込み失敗の空エントリもキャッシュされる）
         std::string cache_key = subdir + "/" + name;
         auto it = template_cache_.find(cache_key);
         if (it != template_cache_.end())
@@ -108,67 +111,72 @@ namespace st6
             return it->second;
         }
 
-        // キャッシュ未初期化時のフォールバック: ディスクから直接読み込み
         TemplateEntry entry;
         entry.name = name;
         string path = template_pack_path_ + "/" + subdir + "/" + name + ".png";
-        entry.gray_image = imread(path, IMREAD_GRAYSCALE);
-        if (entry.gray_image.empty())
+        Mat raw = imread(path, IMREAD_UNCHANGED);
+        if (raw.empty())
         {
             std::cerr << "[InputTracker] Failed to load template: " << path << std::endl;
         }
+        else
+        {
+            if (raw.channels() == 4)
+            {
+                // RGBA: アルファは無視して BGR / GRAY を作る
+                cvtColor(raw, entry.color_image, COLOR_BGRA2BGR);
+                cvtColor(raw, entry.gray_image, COLOR_BGRA2GRAY);
+            }
+            else if (raw.channels() == 3)
+            {
+                entry.color_image = raw;
+                cvtColor(raw, entry.gray_image, COLOR_BGR2GRAY);
+            }
+            else
+            {
+                entry.gray_image = raw;
+            }
+        }
+
+        template_cache_[cache_key] = entry;
         return entry;
     }
 
     vector<GlyphMatch> InputTracker::match_templates(const Mat &roi,
                                                      const std::string &subdir,
-                                                     double threshold,
-                                                     int max_matches)
+                                                     double threshold)
     {
-        // テンプレートキャッシュを初期化 (1回のみ)
         init_templates();
 
         vector<GlyphMatch> results;
+        if (roi.empty())
+            return results;
+
+        Mat roi_gray;
+        if (roi.channels() == 1)
+            roi_gray = roi;
+        else
+            cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
 
         // テンプレートディレクトリ内のファイルを走査（ここでは既知のファイル名を直接指定）
-        // 実際にはディレクトリ走査を行うが、シンプルさのため既知のセットを使用
-        vector<string> template_names;
-
-        if (subdir == "dir")
-        {
-            template_names = {"1", "2", "3", "4", "6", "7", "8", "9"};
-        }
-        else if (subdir == "num")
-        {
-            template_names = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F", "minus"};
-        }
-        else if (subdir == "btn_classic")
-        {
-            template_names = {"LP", "MP", "HP", "LK", "MK", "HK"};
-        }
-        else if (subdir == "btn_modern")
-        {
-            template_names = {"L", "M", "H", "SP", "AUTO", "DP"};
-        }
-
-        for (const auto &name : template_names)
+        for (const auto &name : template_names_for(subdir))
         {
             // キャッシュからテンプレートを取得 (ディスク読み込みなし)
             TemplateEntry entry = load_template(subdir, name);
             if (entry.gray_image.empty())
                 continue;
 
-            // テンプレートはキャッシュ時にグレースケール変換済み
-            const Mat &tmpl_gray = entry.gray_image;
-            Mat roi_gray;
-            cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
+            // カラーテンプレートがあれば色で、無ければグレースケールで照合する
+            const bool use_color = !entry.color_image.empty();
+            const Mat &image = use_color ? roi : roi_gray;
+            const Mat &tmpl = use_color ? entry.color_image : entry.gray_image;
 
             // テンプレートがROIより大きい場合はスキップ
-            if (tmpl_gray.cols > roi_gray.cols || tmpl_gray.rows > roi_gray.rows)
+            if (tmpl.cols > image.cols || tmpl.rows > image.rows)
                 continue;
 
             Mat result;
-            matchTemplate(roi_gray, tmpl_gray, result, TM_CCOEFF_NORMED);
+            matchTemplate(image, tmpl, result, TM_CCOEFF_NORMED);
 
             double min_val, max_val;
             Point min_loc, max_loc;
@@ -184,62 +192,187 @@ namespace st6
             }
         }
 
-        // 信頼度順にソート
+        // 同じ位置に複数ラベルが一致した場合は、信頼度の高い1つだけを残す
         sort(results.begin(), results.end(),
              [](const GlyphMatch &a, const GlyphMatch &b)
              {
                  return a.confidence > b.confidence;
              });
 
-        // 最大マッチ数に制限
-        if (max_matches > 0 && (int)results.size() > max_matches)
+        vector<GlyphMatch> kept;
+        for (const auto &cand : results)
         {
-            results.resize(max_matches);
+            bool duplicate = false;
+            for (const auto &k : kept)
+            {
+                if (std::abs(cand.location.x - k.location.x) < 10 &&
+                    std::abs(cand.location.y - k.location.y) < 10)
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate)
+                kept.push_back(cand);
         }
 
-        return results;
+        // 左から右の位置順に並べる（同時押しを位置順で保持する）
+        sort(kept.begin(), kept.end(),
+             [](const GlyphMatch &a, const GlyphMatch &b)
+             {
+                 return a.location.x < b.location.x;
+             });
+
+        return kept;
     }
 
     vector<GlyphMatch> InputTracker::match_directions(const Mat &roi, double threshold)
     {
-        return match_templates(roi, "dir", threshold, 2); // 方向は最大2つまで（斜め入力など）
+        return match_templates(roi, "dir", threshold);
     }
 
     vector<GlyphMatch> InputTracker::match_buttons(const Mat &roi, double threshold,
                                                    const std::string &control_type)
     {
-        if (control_type == "modern")
+        const string gray_dir = (control_type == "modern") ? "btn_modern" : "btn_classic";
+        const string color_dir = (control_type == "modern") ? "btn_modern_color" : "btn_classic_color";
+
+        // カラーテンプレートが1枚でもあればカラーのみで照合する
+        // （グレースケールのボタンは色の違いを区別できないため）
+        init_templates();
+        bool has_color = false;
+        for (const auto &name : template_names_for(color_dir))
         {
-            return match_templates(roi, "btn_modern", threshold, 3);
+            if (!load_template(color_dir, name).color_image.empty())
+            {
+                has_color = true;
+                break;
+            }
         }
-        else
-        {
-            // classic または未判定の場合は classic を優先
-            return match_templates(roi, "btn_classic", threshold, 3);
-        }
+
+        return match_templates(roi, has_color ? color_dir : gray_dir, threshold);
     }
 
     int InputTracker::read_counter(const Mat &roi)
     {
-        // カウンターは数字テンプレートで読み取り（簡易実装）
-        auto matches = match_templates(roi, "num", 0.85, 1);
-        if (!matches.empty())
+        if (roi.empty())
+            return -1;
+
+        Mat gray;
+        if (roi.channels() == 1)
+            gray = roi;
+        else
+            cvtColor(roi, gray, COLOR_BGR2GRAY);
+
+        // カウンタの数字は白で描かれる。明るい画素を切り出して連結成分にする
+        // （背景の壁が明るい場面でも数字だけが残るよう 225 で二値化する）
+        Mat bw;
+        threshold(gray, bw, 225, 255, THRESH_BINARY);
+
+        Mat labels, stats, centroids;
+        int n = connectedComponentsWithStats(bw, labels, stats, centroids, 8);
+
+        struct Comp
         {
-            // ラベルを数値に変換
-            if (matches[0].label == "F")
-                return -1; // F = 不明/フリーズ
-            if (matches[0].label == "minus")
-                return 0;
-            try
-            {
-                return stoi(matches[0].label);
-            }
-            catch (...)
-            {
-                return -1;
-            }
+            int x, y, w, h, label;
+        };
+        vector<Comp> comps;
+        for (int i = 1; i < n; ++i)
+        {
+            int x = stats.at<int>(i, CC_STAT_LEFT);
+            int y = stats.at<int>(i, CC_STAT_TOP);
+            int w = stats.at<int>(i, CC_STAT_WIDTH);
+            int h = stats.at<int>(i, CC_STAT_HEIGHT);
+            int area = stats.at<int>(i, CC_STAT_AREA);
+            if (h < 12 || w < 2 || area < 15)
+                continue;
+            // 行の下部にある区切り線・ドットを除外する
+            if (y + h >= gray.rows - 2)
+                continue;
+            comps.push_back({x, y, w, h, i});
         }
-        return -1;
+        if (comps.empty())
+            return -1;
+
+        sort(comps.begin(), comps.end(),
+             [](const Comp &a, const Comp &b)
+             { return a.x < b.x; });
+        if (comps.size() > 2)
+            return -1;
+
+        // 数字テンプレートを二値化し、タイトな矩形に切り出して 16x24 に正規化する
+        constexpr int kDigitW = 16;
+        constexpr int kDigitH = 24;
+        static const vector<string> digit_names = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
+        vector<pair<string, Mat>> digits;
+        for (const auto &name : digit_names)
+        {
+            TemplateEntry te = load_template("num", name);
+            if (te.gray_image.empty())
+                continue;
+            Mat tbin;
+            threshold(te.gray_image, tbin, 128, 255, THRESH_BINARY);
+            int x0 = tbin.cols, y0 = tbin.rows, x1 = -1, y1 = -1;
+            for (int y = 0; y < tbin.rows; ++y)
+            {
+                for (int x = 0; x < tbin.cols; ++x)
+                {
+                    if (tbin.at<uchar>(y, x) > 0)
+                    {
+                        x0 = min(x0, x);
+                        y0 = min(y0, y);
+                        x1 = max(x1, x);
+                        y1 = max(y1, y);
+                    }
+                }
+            }
+            if (x1 < x0)
+                continue;
+            Mat tight = tbin(Rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1));
+            Mat norm_tpl;
+            resize(tight, norm_tpl, Size(kDigitW, kDigitH), 0, 0, INTER_LINEAR);
+            norm_tpl.convertTo(norm_tpl, CV_32F, 1.0 / 255.0);
+            digits.push_back({name, norm_tpl});
+        }
+        if (digits.empty())
+            return -1;
+
+        string text;
+        for (const auto &c : comps)
+        {
+            Mat comp_mask = (labels(Rect(c.x, c.y, c.w, c.h)) == c.label);
+            Mat norm_comp;
+            resize(comp_mask, norm_comp, Size(kDigitW, kDigitH), 0, 0, INTER_LINEAR);
+            norm_comp.convertTo(norm_comp, CV_32F, 1.0 / 255.0);
+
+            double best_score = -1.0;
+            string best_label;
+            for (const auto &d : digits)
+            {
+                Mat corr;
+                matchTemplate(norm_comp, d.second, corr, TM_CCOEFF_NORMED);
+                double score = corr.at<float>(0, 0);
+                if (score > best_score)
+                {
+                    best_score = score;
+                    best_label = d.first;
+                }
+            }
+            if (best_score < counter_digit_min_score)
+                return -1;
+            text += best_label;
+        }
+
+        if (text.empty())
+            return -1;
+        try
+        {
+            return stoi(text);
+        }
+        catch (...)
+        {
+            return -1;
+        }
     }
 
     // Compute per-pixel max channel and apply CLAHE to reduce tint and glow variance.
@@ -274,7 +407,7 @@ namespace st6
         result.confidence = 0.0;
         result.resolved = false;
 
-        // §5.3: classic.png / modern.png は操作系分類器テンプレート（ボタングリフではない）
+        // classic.png / modern.png は操作系分類器テンプレート（ボタングリフではない）
         // これらを明示的にマッチングして操作系を判定
         // テンプレートの実サイズを ROI 決定に使用
         TemplateEntry classic_entry = this->load_template("btn_classic", "classic");
@@ -307,25 +440,10 @@ namespace st6
         // badge_w += 2 * roi_padding;
         // badge_h += 2 * roi_padding;
 
-        // 操作系バッジ位置オフセット (upper_timer_top_edge アンカー基準)
-        // P1: x=-706, y=-27, P2: x=765, y=-27
-        int badge_x = 0;
-        int badge_y = 0;
-
-        if (anchor_position_set_)
-        {
-            // アンカー位置 + オフセットでバッジ位置を計算
-            if (player == "P1" && control_icon_offset_set_p1_)
-            {
-                badge_x = anchor_pos.x + control_icon_offset_p1_.x;
-                badge_y = anchor_pos.y + control_icon_offset_p1_.y;
-            }
-            else if (player == "P2" && control_icon_offset_set_p2_)
-            {
-                badge_x = anchor_pos.x + control_icon_offset_p2_.x;
-                badge_y = anchor_pos.y + control_icon_offset_p2_.y;
-            }
-        }
+        // 操作系バッジ位置 (anchor_pos はバッジ左上の絶対座標)
+        // P1: x=-705, y=-27, P2: x=765, y=-27 (タイマー左上基準)
+        int badge_x = anchor_pos.x;
+        int badge_y = anchor_pos.y;
 
         // バッジ位置をクランプ
         int x_start = std::max(0, badge_x);
@@ -407,14 +525,14 @@ namespace st6
             }
         }
 
-        // §5.3: どちらも閾値未満の場合は control_type は null（空文字）
+        // どちらも閾値未満の場合は control_type は空文字（未判定）
         if (classic_conf < threshold && modern_conf < threshold)
         {
             // フォールバック: 入力ボタングリフから操作系を推定
-            // classic: LP/MP/HP/LK/MK/HK, modern: L/M/H/SP/AUTO/DP
+            // classic: LP/MP/HP/LK/MK/HK, modern: L/M/H/SP/AUTO/DP/DI
             double fallback_threshold = threshold * 0.75;
-            auto classic_btn_matches = this->match_templates(roi, "btn_classic", fallback_threshold, 6);
-            auto modern_btn_matches = this->match_templates(roi, "btn_modern", fallback_threshold, 6);
+            auto classic_btn_matches = this->match_templates(roi, "btn_classic", fallback_threshold);
+            auto modern_btn_matches = this->match_templates(roi, "btn_modern", fallback_threshold);
 
             if (!modern_btn_matches.empty() && classic_btn_matches.empty())
             {
@@ -505,134 +623,149 @@ namespace st6
         row.counter_value = -1;
         row.valid = false;
 
-        // 19行スロットの各行のY位置を計算（入力履歴エリア: Y=0.170-0.820）
-        // P1側: X=0.010-0.090, P2側: X=0.910-0.990
-        int y_start = static_cast<int>(frame.rows * 0.170);
-        int y_end = static_cast<int>(frame.rows * 0.820);
-        int row_height = (y_end - y_start) / rows_visible;
-
-        int row_y = y_start + row_index * row_height;
-        if (row_y + row_height > y_end)
+        if (frame.empty() || row_index < 0 || row_index >= rows_visible || rows_visible <= 0)
             return row;
 
-        int x_start, x_end;
-        if (player == "P1")
+        // 入力履歴の座標は正規化 1920x1080 基準。異なるサイズはリサイズして合わせる
+        Mat resized;
+        const Mat *src = &frame;
+        if (frame.cols != 1920 || frame.rows != 1080)
         {
-            x_start = static_cast<int>(frame.cols * 0.010);
-            x_end = static_cast<int>(frame.cols * 0.090);
+            resize(frame, resized, Size(1920, 1080), 0, 0, INTER_AREA);
+            src = &resized;
+        }
+
+        const int row_y = hud_offset::INPUT_ROW_TOP_Y + row_index * hud_offset::INPUT_ROW_PITCH;
+        if (row_y < 0 || row_y + hud_offset::INPUT_ROW_PITCH > src->rows)
+            return row;
+
+        int counter_x0, counter_x1, dir_x0, dir_x1, btn_x0, btn_x1;
+        if (player == "P2")
+        {
+            counter_x0 = hud_offset::INPUT_P2_COUNTER_X0;
+            counter_x1 = hud_offset::INPUT_P2_COUNTER_X1;
+            dir_x0 = hud_offset::INPUT_P2_DIR_X0;
+            dir_x1 = hud_offset::INPUT_P2_DIR_X1;
+            btn_x0 = hud_offset::INPUT_P2_BTN_X0;
+            btn_x1 = hud_offset::INPUT_P2_BTN_X1;
         }
         else
         {
-            x_start = static_cast<int>(frame.cols * 0.910);
-            x_end = static_cast<int>(frame.cols * 0.990);
+            counter_x0 = hud_offset::INPUT_P1_COUNTER_X0;
+            counter_x1 = hud_offset::INPUT_P1_COUNTER_X1;
+            dir_x0 = hud_offset::INPUT_P1_DIR_X0;
+            dir_x1 = hud_offset::INPUT_P1_DIR_X1;
+            btn_x0 = hud_offset::INPUT_P1_BTN_X0;
+            btn_x1 = hud_offset::INPUT_P1_BTN_X1;
         }
 
-        Rect roi_rect(x_start, row_y, x_end - x_start, row_height);
-        if (roi_rect.x + roi_rect.width > frame.cols || roi_rect.y + roi_rect.height > frame.rows)
-        {
-            return row;
-        }
+        Mat counter_roi = (*src)(Rect(counter_x0, row_y, counter_x1 - counter_x0, hud_offset::INPUT_ROW_PITCH));
+        Mat dir_roi = (*src)(Rect(dir_x0, row_y, dir_x1 - dir_x0, hud_offset::INPUT_ROW_PITCH));
+        Mat btn_roi = (*src)(Rect(btn_x0, row_y, btn_x1 - btn_x0, hud_offset::INPUT_ROW_PITCH));
 
-        Mat roi = frame(roi_rect);
+        row.counter_value = read_counter(counter_roi);
+        row.directions = match_directions(dir_roi, input_glyph_threshold);
 
-        // 方向キーとボタンをマッチング
-        // プレイヤーごとに解決済みの操作系を使用（未解決の場合は classic をデフォルト）
+        // プレイヤーごとに設定された操作系を使用（未設定は classic）
         string control_type = "classic";
         if (player == "P1" && !control_type_p1_.empty())
             control_type = control_type_p1_;
         else if (player == "P2" && !control_type_p2_.empty())
             control_type = control_type_p2_;
 
-        row.directions = match_directions(roi, input_glyph_threshold);
-        row.buttons = match_buttons(roi, input_glyph_threshold, control_type);
+        row.buttons = match_buttons(btn_roi, button_glyph_threshold, control_type);
 
-        // カウンター読み取り（P1 の場合は counter スロットが最初、P2 は最後）
-        // 簡易実装: 方向・ボタンが検出されれば有効とみなす
-        row.valid = (!row.directions.empty() || !row.buttons.empty());
+        // ニュートラル: 方向グリフが無く、カウンターだけ読めている行
+        if (row.directions.empty() && row.counter_value > 0)
+        {
+            GlyphMatch neutral;
+            neutral.label = "5";
+            neutral.confidence = 1.0;
+            neutral.location = Point(0, 0);
+            row.directions.push_back(neutral);
+        }
+
+        // 空行（カウンターも無く、グリフも無い）は無効
+        row.valid = (row.counter_value > 0 || !row.directions.empty() || !row.buttons.empty());
 
         return row;
     }
 
-    bool InputTracker::build_segment(const InputRow &row, InputSegment &out)
+    void InputTracker::update_player(PlayerState &state, const std::string &player,
+                                     const Mat &frame, int frame_number,
+                                     std::vector<InputEventRecord> &completed)
     {
-        // 状態マシン: 連続する同一入力をセグメント化
-        // シグネチャ/カウンター状態マシン(§4) に基づく
-
+        InputRow row = read_input_row(frame, 0, player);
         if (!row.valid)
+            return;
+
+        const vector<string> dirs = sorted_labels(row.directions);
+        const vector<string> btns = sorted_labels(row.buttons);
+
+        bool new_event = false;
+        if (!state.has_active)
         {
-            // 無効行: セグメントを終了
-            if (segment_active_)
+            new_event = true;
+        }
+        else if (dirs != state.active.directions || btns != state.active.buttons)
+        {
+            new_event = true;
+        }
+        else if (row.counter_value == 1 && state.last_counter > 1)
+        {
+            // 同じ入力でもカウンターが 1 に戻ったら別イベント（連打など）
+            new_event = true;
+        }
+
+        if (new_event)
+        {
+            if (state.has_active)
             {
-                out = current_segment_;
-                segment_active_ = false;
-                return true;
+                state.active.frame_end = frame_number - 1;
+                if (state.last_counter > 0)
+                    state.active.hold_frames = state.last_counter;
+                else
+                    state.active.hold_frames = state.active.frame_end - state.active.frame_start + 1;
+                completed.push_back(state.active);
             }
-            return false;
-        }
 
-        // 現在の行から入力を構築
-        vector<string> dirs;
-        for (const auto &d : row.directions)
-        {
-            dirs.push_back(d.label);
-        }
-        vector<string> btns;
-        for (const auto &b : row.buttons)
-        {
-            btns.push_back(b.label);
-        }
-
-        if (!segment_active_)
-        {
-            // 新しいセグメントを開始
-            current_segment_.frame_start = row.row_index; // 一時的に row_index を使用（後でフレームインデックスで上書き）
-            current_segment_.frame_end = row.row_index;
-            current_segment_.player = "P1"; // デフォルト
-            current_segment_.round_index = 1;
-            current_segment_.event_index = event_counter_++;
-            current_segment_.directions = dirs;
-            current_segment_.buttons = btns;
-            current_segment_.hold_frames = 1;
-            current_segment_.counter_clipped = false;
-            current_segment_.hold_frames_lower_bound = false;
-            current_segment_.time_dilation_suspected = false;
-            current_segment_.resync_used = false;
-            current_segment_.unknown_glyph = false;
-            current_segment_.is_preround = false;
-            current_segment_.quality_flags.clear();
-            segment_active_ = true;
+            state.active = InputEventRecord();
+            state.active.player = player;
+            state.active.frame_start = frame_number;
+            state.active.frame_end = frame_number;
+            state.active.directions = dirs;
+            state.active.buttons = btns;
+            state.active.counter_value = row.counter_value;
+            state.active.hold_frames = 1;
+            state.has_active = true;
         }
         else
         {
-            // 既存セグメントと比較
-            bool same_input = (dirs == current_segment_.directions) && (btns == current_segment_.buttons);
-
-            if (same_input)
-            {
-                // 継続
-                current_segment_.frame_end = row.row_index;
-                current_segment_.hold_frames++;
-            }
+            state.active.frame_end = frame_number;
+            state.active.counter_value = row.counter_value;
+            if (row.counter_value > 0)
+                state.active.hold_frames = row.counter_value;
             else
-            {
-                // 入力変更: 現在のセグメントを終了し、新しいセグメントを開始
-                out = current_segment_;
-                segment_active_ = false;
-
-                current_segment_.frame_start = row.row_index;
-                current_segment_.frame_end = row.row_index;
-                current_segment_.directions = dirs;
-                current_segment_.buttons = btns;
-                current_segment_.hold_frames = 1;
-                current_segment_.event_index = event_counter_++;
-                current_segment_.quality_flags.clear();
-                segment_active_ = true;
-
-                return true; // 完了したセグメントを返す
-            }
+                state.active.hold_frames = frame_number - state.active.frame_start + 1;
         }
 
-        return false;
+        state.last_counter = row.counter_value;
+    }
+
+    void InputTracker::update_input_events(const Mat &frame, int frame_number,
+                                           std::vector<InputEventRecord> &completed)
+    {
+        update_player(state_p1_, "P1", frame, frame_number, completed);
+        update_player(state_p2_, "P2", frame, frame_number, completed);
+    }
+
+    const InputEventRecord *InputTracker::current_event(const std::string &player) const
+    {
+        if (player == "P1" && state_p1_.has_active)
+            return &state_p1_.active;
+        if (player == "P2" && state_p2_.has_active)
+            return &state_p2_.active;
+        return nullptr;
     }
 
 } // namespace st6

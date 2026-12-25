@@ -13,7 +13,7 @@ Calibration::Calibration(const std::string &template_pack_path, const Calibratio
     : template_pack_path_(template_pack_path), config_(config)
 {
 
-    // Define anchor templates per §2.3
+    // アンカーテンプレート（パック内の相対パス）
     upper_anchors_ = {
         "anchor/upper_timer.png",
     };
@@ -206,7 +206,7 @@ AnchorMatch Calibration::match_anchor(const cv::Mat &frame, const cv::Mat &ancho
     int baseline_x = (band.cols - anchor_template.cols) / 2; // Centered
     result.dx = matched_x - baseline_x;
 
-    // Check acceptance gates (§2.5)
+    // 採用条件（信頼度・ピークの突出度・X ずれ）を確認する
     bool conf_ok = result.confidence >= config_.confidence_threshold;
     bool prom_ok = result.prominence >= config_.prominence_threshold;
     bool dx_ok = std::abs(result.dx) <= config_.max_dx_px;

@@ -57,6 +57,16 @@ endif()
 add_executable(test_match_flow test_match_flow.cpp)
 target_link_libraries(test_match_flow PRIVATE st6_scanner)
 
+# Input history verification probe (links input_tracker.cpp directly)
+add_executable(test_input_tracker test_input_tracker.cpp input_tracker.cpp)
+target_include_directories(test_input_tracker PRIVATE
+    ${OpenCV_INSTALL_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+if(WIN32)
+    target_compile_options(test_input_tracker PRIVATE /utf-8)
+endif()
+
 # Configuring Include Directories
 target_include_directories(st6_scanner PRIVATE
     ${OpenCV_INSTALL_DIR}/include
@@ -64,8 +74,7 @@ target_include_directories(st6_scanner PRIVATE
 )
 
 # Links to OpenCV and the necessary additional dependencies
-# (Windows system libraries are also included here)
-target_link_libraries(st6_scanner PRIVATE
+set(ST6_OPENCV_LIBS
     # OpenCV Main Static Library
     ${OpenCV_INSTALL_DIR}/x64/vc17/staticlib/opencv_world4120.lib
 
@@ -89,6 +98,9 @@ target_link_libraries(st6_scanner PRIVATE
     Advapi32.lib
     User32.lib
 )
+
+target_link_libraries(st6_scanner PRIVATE ${ST6_OPENCV_LIBS})
+target_link_libraries(test_input_tracker PRIVATE ${ST6_OPENCV_LIBS})
 
 # Installing Header Files
 install(FILES scanner_api.h DESTINATION include)
