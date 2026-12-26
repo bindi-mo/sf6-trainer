@@ -62,7 +62,13 @@ To eliminate notation inconsistencies, the button sequence within brackets is st
 Special conditional icons found in the official web frame data are textualized immediately after the target command using parentheses `()` with an uppercase identifier to avoid namespace conflicts with button definitions:
 * **`(CHG)`**: Charge (Holding the directional lever for a set time) *Placed directly after the directional number*
 
-### 3.6. Frame Data Value Range Notation (`hit` / `block`)
+### 3.6. Rapid Press (Barrage)
+When a button must be pressed repeatedly (official icon: barrage), append `..6+` immediately after the button or button group:
+* **`..6+`**: Rapid press, at least 6 times.
+* *Single button example:* `SP..6+`
+* *Simultaneous press example:* `[H+SP]..6+` (the suffix is placed after the closing bracket, applying to the whole group)
+
+### 3.7. Frame Data Value Range Notation (`hit` / `block`)
 Frame data values that represent a range (e.g., `hit` and `block` advantage on hit/block) use the following notation:
 * **Single value:** Plain number (e.g., `"5"`, `"-2"`)
 * **Range:** Two dots `..` between start and end (e.g., `"0..11"`, `"-6..5"`)

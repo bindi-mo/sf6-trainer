@@ -1,0 +1,1831 @@
+{
+    "character_id": "ed",
+    "character_name": "ED",
+    "vitality": "10000",
+    "moves": [
+        {
+            "move_name": "Standing Light Punch",
+            "command": {
+                "classic": "LP",
+                "modern": "[A+L]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "4",
+                "active": "4-6",
+                "recovery": "7"
+            },
+            "hit": "4",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": "Can be rapid canceled"
+        },
+        {
+            "move_name": "Standing Light Kick",
+            "command": {
+                "classic": "LK",
+                "modern": "L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-7",
+                "recovery": "13"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Standing Medium Punch",
+            "command": {
+                "classic": "MP",
+                "modern": "[A+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "7",
+                "active": "7-9",
+                "recovery": "15"
+            },
+            "hit": "6",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Standing Medium Kick",
+            "command": {
+                "classic": "MK",
+                "modern": "M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-11",
+                "recovery": "16"
+            },
+            "hit": "0",
+            "block": "-5",
+            "cancel": "C",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "700",
+            "attribute": "High",
+            "miscellaneous": "4 frames of recovery added when the attack misses"
+        },
+        {
+            "move_name": "Standing Heavy Punch",
+            "command": {
+                "classic": "HP",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-13",
+                "recovery": "18"
+            },
+            "hit": "5",
+            "block": "-2",
+            "cancel": "C",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Forces the opponent into a standing position\nHold the button to transition into Psycho Knuckle\nCan be canceled into Kill Rush (Forward) while the button is held\nChanges to Level 1 version if the button is held for more than 30 frames and then released\nChanges to Level 2 version if the button is held for more than 60 frames"
+        },
+        {
+            "move_name": "Standing Heavy Kick",
+            "command": {
+                "classic": "HK",
+                "modern": "H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-12",
+                "recovery": "12"
+            },
+            "hit": "8",
+            "block": "4",
+            "cancel": "C",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-6000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Crouching Light Punch",
+            "command": {
+                "classic": "2LP",
+                "modern": "2L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "4",
+                "active": "4-6",
+                "recovery": "10"
+            },
+            "hit": "4",
+            "block": "-3",
+            "cancel": "",
+            "damage": "200",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Low",
+            "miscellaneous": "Can be rapid canceled"
+        },
+        {
+            "move_name": "Crouching Light Kick",
+            "command": {
+                "classic": "2LK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-6",
+                "recovery": "12"
+            },
+            "hit": "2",
+            "block": "-4",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Crouching Medium Punch",
+            "command": {
+                "classic": "2MP",
+                "modern": "2M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-10",
+                "recovery": "19"
+            },
+            "hit": "2",
+            "block": "-6",
+            "cancel": "C",
+            "damage": "500",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Low",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Crouching Medium Kick",
+            "command": {
+                "classic": "2MK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-10",
+                "recovery": "16"
+            },
+            "hit": "8",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High",
+            "miscellaneous": "3 frames of recovery added when the attack misses\nForces the opponent into a standing position"
+        },
+        {
+            "move_name": "Crouching Heavy Punch",
+            "command": {
+                "classic": "2HP",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-13",
+                "recovery": "24"
+            },
+            "hit": "D",
+            "block": "-12",
+            "cancel": "",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-4000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Low",
+            "miscellaneous": "Knockdown time extended when the attack lands as a Punish Counter, and changes to Hard Knockdown"
+        },
+        {
+            "move_name": "Crouching Heavy Kick",
+            "command": {
+                "classic": "2HK",
+                "modern": "2H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-13",
+                "recovery": "19"
+            },
+            "hit": "-1",
+            "block": "-6",
+            "cancel": "C",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "2 frames of recovery added when the attack misses"
+        },
+        {
+            "move_name": "Jumping Light Punch",
+            "command": {
+                "classic": "LP",
+                "modern": "L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-9",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Jumping Light Kick",
+            "command": {
+                "classic": "LK",
+                "modern": "[A+L]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-10",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Jumping Medium Punch",
+            "command": {
+                "classic": "MP",
+                "modern": "[A+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-13",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": "Has cross-up attack properties"
+        },
+        {
+            "move_name": "Jumping Medium Kick",
+            "command": {
+                "classic": "MK",
+                "modern": "M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-11",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Jumping Heavy Punch",
+            "command": {
+                "classic": "HP",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-13",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a slam knockdown on counter or Punish Counter when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Jumping Heavy Kick",
+            "command": {
+                "classic": "HK",
+                "modern": "H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-9",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Psycho Knuckle(Lv1)",
+            "command": {
+                "classic": "HP",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "39",
+                "active": "39-53",
+                "recovery": "35"
+            },
+            "hit": "D",
+            "block": "*-2",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-6000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Produces a crumple stun for 41 frames when the attack lands\n* +2 frames of advantage when blocked near the corner of the screen"
+        },
+        {
+            "move_name": "Psycho Knuckle(Lv2)",
+            "command": {
+                "classic": "HP",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "69",
+                "active": "69-83",
+                "recovery": "35"
+            },
+            "hit": "D",
+            "block": "4",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "4000",
+                "dguard": "-8000",
+                "punish": "-12000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High",
+            "miscellaneous": "Produces a crumple stun for 41 frames when the attack lands\nClashes with projectiles"
+        },
+        {
+            "move_name": "Cobra Punch",
+            "command": {
+                "classic": "6HP",
+                "modern": "6H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "17",
+                "active": "17-19",
+                "recovery": "21"
+            },
+            "hit": "1",
+            "block": "-3",
+            "cancel": "",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "4000",
+                "dguard": "-6000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Feet are invincible between frames 7 - 19\nForces a slam knockdown when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Flicker Combination(2)",
+            "command": {
+                "classic": "LK>LK",
+                "modern": "L>L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "7",
+                "active": "7-9",
+                "recovery": "15"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "",
+            "damage": "400",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "400",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Flicker Combination(3)",
+            "command": {
+                "classic": "LK>LK>LK",
+                "modern": "L>L>L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "7",
+                "active": "7-9",
+                "recovery": "16"
+            },
+            "hit": "1",
+            "block": "-8",
+            "cancel": "",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "400",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Body Blow Combination",
+            "command": {
+                "classic": "MP>HP",
+                "modern": "[A+M]>M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "13",
+                "active": "13-14",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "-8",
+            "cancel": "C*",
+            "damage": "400",
+            "combo_scaling": "Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-1000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "400",
+            "attribute": "High",
+            "miscellaneous": "* Can only be canceled into Kill Rush (Backward)"
+        },
+        {
+            "move_name": "Hitman Combination(2)",
+            "command": {
+                "classic": "MK>MK",
+                "modern": "M>M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "7",
+                "active": "7-8",
+                "recovery": "20"
+            },
+            "hit": "0",
+            "block": "-6",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-1000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "400",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Hitman Combination(3)",
+            "command": {
+                "classic": "MK>MK>HP",
+                "modern": "M>M>M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-15",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "-11",
+            "cancel": "",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-2000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Low Smash Combination",
+            "command": {
+                "classic": "2HK>HP",
+                "modern": "2H>H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-14",
+                "recovery": "19"
+            },
+            "hit": "D",
+            "block": "-8",
+            "cancel": "SA",
+            "damage": "700",
+            "combo_scaling": "Combo scaling 30%",
+            "drive_gauge": {
+                "hit": "3500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High",
+            "miscellaneous": "Can be canceled into Kill Rush (Forward) and Kill Rush (Backward) when the attack hits"
+        },
+        {
+            "move_name": "Psycho Spark",
+            "command": {
+                "classic": "236P",
+                "modern": "SP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "14",
+                "active": "14-25",
+                "recovery": "8"
+            },
+            "hit": "3",
+            "block": "-5",
+            "cancel": "SA3",
+            "damage": "400",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Can transition to Psycho Shoot between frames 22 - 28",
+            "during_moves": [
+                {
+                    "move_name": "L Psycho Shoot",
+                    "command": {
+                        "classic": "6LP",
+                        "modern": "6L",
+                        "modern_manual": ""
+                    },
+                    "frame": {
+                        "startup": "12",
+                        "active": "",
+                        "recovery": "42 total frames"
+                    }
+                },
+                {
+                    "move_name": "M Psycho Shoot",
+                    "command": {
+                        "classic": "6MP",
+                        "modern": "6M6SP",
+                        "modern_manual": ""
+                    },
+                    "frame": {
+                        "startup": "12",
+                        "active": "",
+                        "recovery": "42 total frames"
+                    }
+                },
+                {
+                    "move_name": "H Psycho Shoot",
+                    "command": {
+                        "classic": "6HP",
+                        "modern": "6H",
+                        "modern_manual": ""
+                    },
+                    "frame": {
+                        "startup": "12",
+                        "active": "",
+                        "recovery": "42 total frames"
+                    }
+                }
+            ]
+        },
+        {
+            "move_name": "OD Psycho Spark",
+            "command": {
+                "classic": "236[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "14",
+                "active": "14-25",
+                "recovery": "7"
+            },
+            "hit": "D",
+            "block": "-2",
+            "cancel": "SA2",
+            "damage": "400",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2000",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "400",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Can transition to Psycho Shoot between frames 18 - 28",
+            "during_moves": [
+                {
+                    "move_name": "OD L Psycho Shoot",
+                    "command": {
+                        "classic": "6LP",
+                        "modern": "6L",
+                        "modern_manual": ""
+                    },
+                    "frame": {
+                        "startup": "12",
+                        "active": "",
+                        "recovery": "40 total frames"
+                    }
+                },
+                {
+                    "move_name": "OD M Psycho Shoot",
+                    "command": {
+                        "classic": "6MP",
+                        "modern": "6M6SP",
+                        "modern_manual": ""
+                    },
+                    "frame": {
+                        "startup": "12",
+                        "active": "",
+                        "recovery": "40 total frames"
+                    }
+                },
+                {
+                    "move_name": "OD H Psycho Shoot",
+                    "command": {
+                        "classic": "6HP",
+                        "modern": "6H",
+                        "modern_manual": ""
+                    },
+                    "frame": {
+                        "startup": "12",
+                        "active": "",
+                        "recovery": "40 total frames"
+                    }
+                }
+            ]
+        },
+        {
+            "move_name": "L Psycho Uppercut",
+            "command": {
+                "classic": "623LP",
+                "modern": "SP",
+                "modern_manual": "623L"
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-17",
+                "recovery": "28"
+            },
+            "hit": "D",
+            "block": "-13",
+            "cancel": "SA3",
+            "damage": "900",
+            "combo_scaling": "Starter scaling 30%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High",
+            "miscellaneous": "Invincible against mid-air projectiles and strikes with mid-air hitboxes from frames 1 - 15"
+        },
+        {
+            "move_name": "M Psycho Uppercut",
+            "command": {
+                "classic": "623MP",
+                "modern": "623M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "14",
+                "active": "14-19",
+                "recovery": "32"
+            },
+            "hit": "D",
+            "block": "-20",
+            "cancel": "SA3",
+            "damage": "1000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Invincible against mid-air projectiles and strikes with mid-air hitboxes from frames 1 - 19"
+        },
+        {
+            "move_name": "H Psycho Uppercut",
+            "command": {
+                "classic": "623HP",
+                "modern": "623H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "16",
+                "active": "16-21",
+                "recovery": "33"
+            },
+            "hit": "D",
+            "block": "-21",
+            "cancel": "SA3",
+            "damage": "1200",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "4000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High",
+            "miscellaneous": "Invincible against mid-air projectiles and strikes with mid-air hitboxes from frames 1 - 19"
+        },
+        {
+            "move_name": "OD Psycho Uppercut",
+            "command": {
+                "classic": "623[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "623[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "13",
+                "active": "13-18",
+                "recovery": "36"
+            },
+            "hit": "D",
+            "block": "-28",
+            "cancel": "",
+            "damage": "1600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-4000",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "1500",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible between frames 1 - 16"
+        },
+        {
+            "move_name": "L Psycho Blitz",
+            "command": {
+                "classic": "214LP",
+                "modern": "214L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-29(11-13, 17-19, 26-29)",
+                "recovery": "14"
+            },
+            "hit": "3",
+            "block": "-5",
+            "cancel": "SA3",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 30%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "900",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "M Psycho Blitz",
+            "command": {
+                "classic": "214MP",
+                "modern": "214M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "13",
+                "active": "13-36(13-14, 22-24, 34-36)",
+                "recovery": "16"
+            },
+            "hit": "D",
+            "block": "-12",
+            "cancel": "SA3",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "H Psycho Blitz",
+            "command": {
+                "classic": "214HP",
+                "modern": "SP",
+                "modern_manual": "214H"
+            },
+            "frame": {
+                "startup": "15",
+                "active": "15-37(15-16, 28-29, 36-37)",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "-12",
+            "cancel": "SA3",
+            "damage": "1100",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1100",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "OD Psycho Blitz",
+            "command": {
+                "classic": "214[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "214[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "13",
+                "active": "13-44(13, 18, 22, 26, 30, 34,43-44)",
+                "recovery": "20"
+            },
+            "hit": "D",
+            "block": "-4",
+            "cancel": "SA2",
+            "damage": "1400",
+            "combo_scaling": "Starter scaling 30%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "L Psycho Flicker(Lv1)",
+            "command": {
+                "classic": "236LK",
+                "modern": "SP",
+                "modern_manual": "236L"
+            },
+            "frame": {
+                "startup": "16",
+                "active": "16-19",
+                "recovery": "26"
+            },
+            "hit": "1",
+            "block": "-6",
+            "cancel": "SA3",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-2500",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Hold the button for more than 26 frames to activate level 2\nHold the button for more than 60 frames to activate level 3\nCan be canceled into Kill Rush (Forward) and Kill Rush (Backward) while the button is held\nCan be canceled into Kill Rush (Forward) and Kill Rush (Backward) when the attack hits\nProduces a crumple stun for 21 frames when the attack lands as a Punish Counter\nRecovery is reduced by 2 frame on hit\nClashes with projectiles (Once)"
+        },
+        {
+            "move_name": "L Psycho Flicker(Lv2)",
+            "command": {
+                "classic": "236LK",
+                "modern": "SP",
+                "modern_manual": "236L"
+            },
+            "frame": {
+                "startup": "31",
+                "active": "31-35",
+                "recovery": "24"
+            },
+            "hit": "D",
+            "block": "4",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Pulls the opponent towards Ed when the attack hits or is blocked\nLaunches the opponent when the attack hits while they are standing on the ground\nProduces a slam knockdown when hitting a mid-air opponent\nClashes with projectiles (Twice)"
+        },
+        {
+            "move_name": "L Psycho Flicker(Lv3)",
+            "command": {
+                "classic": "236LK",
+                "modern": "SP",
+                "modern_manual": "236L"
+            },
+            "frame": {
+                "startup": "31",
+                "active": "31-35",
+                "recovery": "24"
+            },
+            "hit": "D",
+            "block": "4",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Pulls the opponent towards Ed when the attack hits or is blocked\nLaunches the opponent when the attack hits while they are standing on the ground\nProduces a slam knockdown when hitting a mid-air opponent\nClashes with projectiles (Twice)"
+        },
+        {
+            "move_name": "M Psycho Flicker(Lv1)",
+            "command": {
+                "classic": "236MK",
+                "modern": "236M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-23",
+                "recovery": "26"
+            },
+            "hit": "3",
+            "block": "-6",
+            "cancel": "SA3",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Hold the button for more than 30 frames to activate level 2\nHold the button for more than 64 frames to activate level 3\nCan be canceled into Kill Rush (Forward) or Kill Rush (Backward) while the button is held\nCan be canceled into Kill Rush (Forward) and Kill Rush (Backward) when the attack hits\nProduces a crumple stun for 45 frames when the attack lands as a Punish Counter\nRecovery is reduced by 1 frame on hit\nClashes with projectiles (Once)"
+        },
+        {
+            "move_name": "M Psycho Flicker(Lv2)",
+            "command": {
+                "classic": "236MK",
+                "modern": "236M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "35",
+                "active": "35-39",
+                "recovery": "24"
+            },
+            "hit": "D",
+            "block": "4",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Pulls the opponent towards Ed when the attack hits or is blocked\nLaunches the opponent when the attack hits while they are standing on the ground\nProduces a slam knockdown when hitting a mid-air opponent\nClashes with projectiles (Twice)"
+        },
+        {
+            "move_name": "M Psycho Flicker(Lv3)",
+            "command": {
+                "classic": "236MK",
+                "modern": "236M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "35",
+                "active": "35-39",
+                "recovery": "24"
+            },
+            "hit": "D",
+            "block": "4",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Pulls the opponent towards Ed when the attack hits or is blocked\nLaunches the opponent when the attack hits while they are standing on the ground\nProduces a slam knockdown when hitting a mid-air opponent\nClashes with projectiles (Twice)"
+        },
+        {
+            "move_name": "H Psycho Flicker(Lv1)",
+            "command": {
+                "classic": "236HK",
+                "modern": "236H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "17",
+                "active": "17-24",
+                "recovery": "18"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "SA3",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Hold the button for more than 30 frames to activate level 2\nHold the button for more than 64 frames to activate level 3\nCan be canceled into Kill Rush (Forward) or Kill Rush (Backward) while the button is held\nCan be canceled into Kill Rush (Forward) and Kill Rush (Backward) when the attack hits\nDoes not hit an opponent standing on the ground\nClashes with projectiles (Once)"
+        },
+        {
+            "move_name": "H Psycho Flicker(Lv2)",
+            "command": {
+                "classic": "236HK",
+                "modern": "236H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "35",
+                "active": "35-44",
+                "recovery": "19"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "0",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Does not hit an opponent standing on the ground\nProduces a slam knockdown when hitting a mid-air opponent\nClashes with projectiles (Twice)"
+        },
+        {
+            "move_name": "H Psycho Flicker(Lv3)",
+            "command": {
+                "classic": "236HK",
+                "modern": "236H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "35",
+                "active": "35-44",
+                "recovery": "19"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "0",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Does not hit an opponent standing on the ground\nProduces a slam knockdown when hitting a mid-air opponent\nClashes with projectiles (Twice)"
+        },
+        {
+            "move_name": "OD Psycho Flicker",
+            "command": {
+                "classic": "236[K+K]",
+                "modern": "[A+SP]",
+                "modern_manual": "236[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "25",
+                "active": "25-28",
+                "recovery": "32"
+            },
+            "hit": "D",
+            "block": "4",
+            "cancel": "SA2",
+            "damage": "*800",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "700",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Pulls the opponent towards Ed when the attack hits or is blocked\nLaunches the opponent when the attack hits while they are standing on the ground\nProduces a slam knockdown when hitting a mid-air opponent\n* Damage when hitting a mid-air opponent is 1200\nClashes with projectiles (Once)"
+        },
+        {
+            "move_name": "Kill Rush (Forward)",
+            "command": {
+                "classic": "[K+K]",
+                "modern": "6[FULL+FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "31 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Can transition to Kill Switch Break between frames 11 - 12\nCan transition to Kill Switch Chaser between frames 13 - 24"
+        },
+        {
+            "move_name": "Kill Switch Break",
+            "command": {
+                "classic": "6P",
+                "modern": "6[FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-13",
+                "recovery": "20"
+            },
+            "hit": "D",
+            "block": "-4",
+            "cancel": "SA3",
+            "damage": "600",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Kill Switch Chaser",
+            "command": {
+                "classic": "6P",
+                "modern": "6[FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-13",
+                "recovery": "20"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "SA3",
+            "damage": "600",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Kill Rush (Backward)",
+            "command": {
+                "classic": "4[K+K]",
+                "modern": "4[FULL+FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "31 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "SA1 Psycho Storm",
+            "command": {
+                "classic": "236236K",
+                "modern": "5[H+SP]",
+                "modern_manual": "236236L"
+            },
+            "frame": {
+                "startup": "13",
+                "active": "13- 67(13-14, 22-23, 40-41, 45-46, 63, 65, 67)",
+                "recovery": "56"
+            },
+            "hit": "D",
+            "block": "-32",
+            "cancel": "",
+            "damage": "2000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Invincible to strikes and throws between frames 1 - 14\nValues do not change when the attack lands as a counter or Punish Counter\nThe minimum guaranteed damage is 30%"
+        },
+        {
+            "move_name": "SA2 Psycho Cannon",
+            "command": {
+                "classic": "214214P",
+                "modern": "[H+SP]",
+                "modern_manual": "214214M>456"
+            },
+            "frame": {
+                "startup": "8",
+                "active": "",
+                "recovery": "35 total frames"
+            },
+            "hit": "D",
+            "block": "65",
+            "cancel": "",
+            "damage": "1100",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-5000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Values do not change when the attack lands as a counter or Punish Counter\nThe minimum guaranteed damage is 40%"
+        },
+        {
+            "move_name": "SA3 Psycho Chamber",
+            "command": {
+                "classic": "236236P",
+                "modern": "SP",
+                "modern_manual": "236236H"
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-19",
+                "recovery": "64"
+            },
+            "hit": "D",
+            "block": "-49",
+            "cancel": "",
+            "damage": "4000",
+            "combo_scaling": "*Immediate scaling 10%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-7500",
+                "punish": "-15000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible between frames 1 - 14\nThe minimum guaranteed damage is 50%\nValues do not change when the attack lands as a counter or Punish Counter\n* Can only be canceled into from special moves\n* 30% Immediate Scaling added when canceled into from a Light or Medium Psycho Flicker"
+        },
+        {
+            "move_name": "CA Psycho Chamber",
+            "command": {
+                "classic": "236236P",
+                "modern": "SP",
+                "modern_manual": "236236H"
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-19",
+                "recovery": "64"
+            },
+            "hit": "D",
+            "block": "-49",
+            "cancel": "",
+            "damage": "4500",
+            "combo_scaling": "*Immediate scaling 10%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-10000",
+                "punish": "-20000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible between frames 1 - 14\nMinimum guaranteed damage is set to 50%\nValues do not change on counter or Punish Counter\n* Can only be canceled into from special moves\n* 30% Immediate Scaling added when canceled into from a Light or Medium Psycho Flicker"
+        },
+        {
+            "move_name": "Face Buster",
+            "command": {
+                "classic": "56[LP+LK]",
+                "modern": "56[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "2000",
+            "attribute": "Throw",
+            "miscellaneous": "Properties change to the following when the attack lands as a Punish Counter:\n- Deals 2040 damage\n- Super Art gauge increases by 4000\n- Forces a hard knockdown"
+        },
+        {
+            "move_name": "Rib Crusher",
+            "command": {
+                "classic": "4[LP+LK]",
+                "modern": "4[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "2000",
+            "attribute": "Throw",
+            "miscellaneous": "Properties change to the following when the attack lands as a Punish Counter:\n- Deals 2040 damage\n- Super Art gauge increases by 4000\n- Forces a hard knockdown"
+        },
+        {
+            "move_name": "Forward Dash",
+            "command": {
+                "classic": "66",
+                "modern": "66",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "19 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Backward Dash",
+            "command": {
+                "classic": "44",
+                "modern": "44",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "23 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Invincible to throws between frames 1 - 15"
+        },
+        {
+            "move_name": "Drive Impact (Turn Punch)",
+            "command": {
+                "classic": "[HP+HK]",
+                "modern": "DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "26",
+                "active": "26-27",
+                "recovery": "35"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-5000",
+                "punish": "-15000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Super Armor for 2 attacks between frames 1 - 27\nProduces a wall splat if the pushback on hit causes the opponent to connect with the stage wall\nOn Punish Counter or after a successful hit after Super Armor absorbs a hit, the following properties change:\n- Produces a crumple stun if the opponent is standing on the ground\n- Juggle state time is increased if the opponent is in the air\n- Super Art gauge increases by 3000"
+        },
+        {
+            "move_name": "Drive Reversal (while blocking): Hammer Blow",
+            "command": {
+                "classic": "6[HP+HK]",
+                "modern": "6DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-22",
+                "recovery": "26"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Recoverable damage\nCompletely invincible between frames 1 - 22\n5 frames of recovery added on hit"
+        },
+        {
+            "move_name": "Drive Reversal (while recovering): Hammer Blow",
+            "command": {
+                "classic": "6[HP+HK]",
+                "modern": "6DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-20",
+                "recovery": "26"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Recoverable damage\nCompletely invincible on frames 1 - 20\n5 frames of recovery added on hit"
+        },
+        {
+            "move_name": "Drive Parry",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "[*2] 1-12",
+                "recovery": "33"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*1",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "*1 Can be canceled from the 4th frame via Drive Rush\n*2 Parry hitbox is extended for as long as the buttons are held\nOnly blocks can be performed during the recovery period\nAlways in Punish Counter state during execution"
+        },
+        {
+            "move_name": "Perfect Parry (strike)",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "",
+                "recovery": "1"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "Starter scaling 50％",
+            "drive_gauge": {
+                "hit": "",
+                "dguard": "",
+                "punish": ""
+            },
+            "sa_gauge_gain": "",
+            "attribute": "",
+            "miscellaneous": "Perfect Parry activates when an attack is absorbed on the frame a parry is input, or on the next frame. (For high and overhead attacks, the player must press the direction away from the opponent. For low attacks, down and back)\nIf no direction is inputted the result will be a regular parry with an additional Drive increase of 3000.\nFully invincible for 5 frames once recovery is over (invincibility not granted if you continue the parry)\nThe player on the receiving end of a Perfect Parry cannot cancel and is forced into a Punish Counter state until their move is finished"
+        },
+        {
+            "move_name": "Perfect Parry (projectile)",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "",
+                "recovery": "10"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "Starter scaling 50％",
+            "drive_gauge": {
+                "hit": "",
+                "dguard": "",
+                "punish": ""
+            },
+            "sa_gauge_gain": "",
+            "attribute": "",
+            "miscellaneous": "Perfect Parry activates when an attack is absorbed on the frame a parry is input, or on the next frame\nNo screen freeze occurs.\nThe player on the receiving end of a Perfect Parry cannot cancel and is forced into a Punish Counter state until their move is finished"
+        },
+        {
+            "move_name": "Parry Drive Rush",
+            "command": {
+                "classic": "66",
+                "modern": "66",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "45 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*",
+            "damage": "0",
+            "combo_scaling": "Multiplier scaling 15％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Screen freeze occurs until the 10th frame\n* Can be canceled into an attack on the 9th frame of the move\n   Can be canceled into actions other than a parry from the 24th frame"
+        },
+        {
+            "move_name": "Cancel Drive Rush",
+            "command": {
+                "classic": "66",
+                "modern": "6656DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "46 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*",
+            "damage": "0",
+            "combo_scaling": "Multiplier scaling 15％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Screen freeze occurs until the 9th frame\n* Can be canceled into an attack from the 10th frame of the move\n   Can be canceled into actions other than a parry from the 25th frame"
+        }
+    ]
+}

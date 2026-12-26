@@ -1,0 +1,1753 @@
+{
+    "character_id": "ehonda",
+    "character_name": "E.HONDA",
+    "vitality": "10500",
+    "moves": [
+        {
+            "move_name": "Standing Light Punch",
+            "command": {
+                "classic": "LP",
+                "modern": "L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "10"
+            },
+            "hit": "4",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Standing Light Kick",
+            "command": {
+                "classic": "LK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "4",
+                "active": "4-5",
+                "recovery": "9"
+            },
+            "hit": "5",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Standing Medium Punch",
+            "command": {
+                "classic": "MP",
+                "modern": "M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-13",
+                "recovery": "13"
+            },
+            "hit": "6",
+            "block": "1",
+            "cancel": "C",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": "4 frames of recovery added when the attack misses"
+        },
+        {
+            "move_name": "Standing Medium Kick",
+            "command": {
+                "classic": "MK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-13",
+                "recovery": "16"
+            },
+            "hit": "4",
+            "block": "-3",
+            "cancel": "*",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "700",
+            "attribute": "High",
+            "miscellaneous": "* Can be canceled into Hundred Hand Slap if Sumo Spirit is active"
+        },
+        {
+            "move_name": "Standing Heavy Punch",
+            "command": {
+                "classic": "HP",
+                "modern": "H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-14",
+                "recovery": "20"
+            },
+            "hit": "1",
+            "block": "-6",
+            "cancel": "C*",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Produces a crumple stun on Punish Counter if the opponent is standing on the ground\nForces a juggle state on Punish Counter when hitting a mid-air opponent\nCan be canceled up until the 3rd active frame\n*Can be canceled by Hundred Hand Slap from frames 8 - 14 if Sumo Spirit is active"
+        },
+        {
+            "move_name": "Standing Heavy Kick",
+            "command": {
+                "classic": "HK",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-14(8-9, 11-14)",
+                "recovery": "22"
+            },
+            "hit": "-1",
+            "block": "-5",
+            "cancel": "C",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-4000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High",
+            "miscellaneous": "Forces the opponent into a standing position\nForces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Crouching Light Punch",
+            "command": {
+                "classic": "2LP",
+                "modern": "2L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "4",
+                "active": "4-6",
+                "recovery": "10"
+            },
+            "hit": "4",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": "Can be rapid canceled"
+        },
+        {
+            "move_name": "Crouching Light Kick",
+            "command": {
+                "classic": "2LK",
+                "modern": "[A+L]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-6",
+                "recovery": "9"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "*",
+            "damage": "200",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Low",
+            "miscellaneous": "Can be rapid canceled\n* Can be canceled into Hundred Hand Slap if Sumo Spirit is active"
+        },
+        {
+            "move_name": "Crouching Medium Punch",
+            "command": {
+                "classic": "2MP",
+                "modern": "[A+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-11",
+                "recovery": "16"
+            },
+            "hit": "5",
+            "block": "-3",
+            "cancel": "C",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": "Recovery is reduced by 2 frame on hit"
+        },
+        {
+            "move_name": "Crouching Medium Kick",
+            "command": {
+                "classic": "2MK",
+                "modern": "2M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-11",
+                "recovery": "17"
+            },
+            "hit": "6",
+            "block": "-2",
+            "cancel": "*",
+            "damage": "500",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "Low",
+            "miscellaneous": "* Can be canceled into Hundred Hand Slap if Sumo Spirit is active"
+        },
+        {
+            "move_name": "Crouching Heavy Punch",
+            "command": {
+                "classic": "2HP",
+                "modern": "2H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-14",
+                "recovery": "16"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "*SA",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-6000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Adds +2 frames of recovery on armor hit or if the attack misses\n* Can be canceled into Hundred Hand Slap if Sumo Spirit is active"
+        },
+        {
+            "move_name": "Crouching Heavy Kick",
+            "command": {
+                "classic": "2HK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-24(11-13,20-24)",
+                "recovery": "14"
+            },
+            "hit": "D",
+            "block": "-10",
+            "cancel": "",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-4000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Low",
+            "miscellaneous": "Knockdown time extended when the attack lands as a Punish Counter, and changes to Hard Knockdown"
+        },
+        {
+            "move_name": "Jumping Light Punch",
+            "command": {
+                "classic": "LP",
+                "modern": "L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-10",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Jumping Light Kick",
+            "command": {
+                "classic": "LK",
+                "modern": "[A+L]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-11",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Jumping Medium Punch",
+            "command": {
+                "classic": "MP",
+                "modern": "M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-13",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Jumping Medium Kick",
+            "command": {
+                "classic": "MK",
+                "modern": "[A+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-14",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Jumping Heavy Punch",
+            "command": {
+                "classic": "HP",
+                "modern": "H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-12",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a slam knockdown on counter or Punish Counter when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Jumping Heavy Kick",
+            "command": {
+                "classic": "HK",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-17",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Neutral Jumping Heavy Punch",
+            "command": {
+                "classic": "HP",
+                "modern": "H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-17",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Harai Kick",
+            "command": {
+                "classic": "6HK",
+                "modern": "6H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "14",
+                "active": "14-16",
+                "recovery": "21"
+            },
+            "hit": "1",
+            "block": "-5",
+            "cancel": "",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-6000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Low",
+            "miscellaneous": "Forces a juggle state on Punish Counter"
+        },
+        {
+            "move_name": "Power Stomp",
+            "command": {
+                "classic": "3HK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-27",
+                "recovery": "18"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "*",
+            "damage": "800",
+            "combo_scaling": "Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-7000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Produces a ground bound and hard knockdown when hitting a mid-air opponent\n* Can cancel into a special move or Super Art on frame 15 when the attack misses"
+        },
+        {
+            "move_name": "Flying Sumo Press",
+            "command": {
+                "classic": "2MK",
+                "modern": "2M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-19",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": "Has cross-up attack properties"
+        },
+        {
+            "move_name": "Double Slaps",
+            "command": {
+                "classic": "LP>MP",
+                "modern": "L>L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "4",
+                "active": "4-7",
+                "recovery": "20"
+            },
+            "hit": "D",
+            "block": "-10",
+            "cancel": "C",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Toko Shizume",
+            "command": {
+                "classic": "MP>3HK",
+                "modern": "M>3M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-27",
+                "recovery": "18"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "*",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-7000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Produces a ground bound and hard knockdown when hitting a mid-air opponent\n* Can cancel into a special move or Super Art on frame 14 when the attack misses\n* Can only be canceled into Sumo Spirit on hit\nClassic controls: ↓+Punch, Modern controls: ↓+Attack"
+        },
+        {
+            "move_name": "L Hundred Hand Slap",
+            "command": {
+                "classic": "214LP",
+                "modern": "5SP",
+                "modern_manual": "214L"
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-31(12-13, 18-19, 22, 25-26, 28, 30-31)",
+                "recovery": "14"
+            },
+            "hit": "2",
+            "block": "-4",
+            "cancel": "SA3",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Only the last hit can be canceled\nForces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "[Sumo Spirit]L Hundred Hand Slap",
+            "command": {
+                "classic": "214LP",
+                "modern": "5SP",
+                "modern_manual": "214L"
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-31(12-13, 18-19, 22, 25-26, 28, 30-31)",
+                "recovery": "14"
+            },
+            "hit": "4",
+            "block": "0",
+            "cancel": "SA3",
+            "damage": "850",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-6000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Only the last hit can be canceled\nOnly transitions into the final hit if the 2nd hit connects\nForces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "M Hundred Hand Slap",
+            "command": {
+                "classic": "214MP",
+                "modern": "214M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "16",
+                "active": "16-47(16-17, 22-23, 25, 29, 32, 36, 40, 43, 46-47)",
+                "recovery": "17"
+            },
+            "hit": "2",
+            "block": "-8",
+            "cancel": "SA3",
+            "damage": "1000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Only the last hit can be canceled\nForces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "[Sumo Spirit]M Hundred Hand Slap",
+            "command": {
+                "classic": "214MP",
+                "modern": "214M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "16",
+                "active": "16-47(16-17, 22-23, 25, 29, 32, 36, 40, 43, 46-47)",
+                "recovery": "17"
+            },
+            "hit": "4",
+            "block": "-4",
+            "cancel": "SA3",
+            "damage": "1050",
+            "combo_scaling": "Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-7000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Only the last hit can be canceled\nOnly transitions into the final hit if the 5th hit connects\nForces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "H Hundred Hand Slap",
+            "command": {
+                "classic": "214HP",
+                "modern": "214H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "19",
+                "active": "19-62(19-20, 25-26, 30, 34, 38, 42, 46, 50, 53, 56, 59, 61-62)",
+                "recovery": "17"
+            },
+            "hit": "2",
+            "block": "-8",
+            "cancel": "SA3",
+            "damage": "1200",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Only the last hit can be canceled\nForces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "[Sumo Spirit]H Hundred Hand Slap",
+            "command": {
+                "classic": "214HP",
+                "modern": "214H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "19",
+                "active": "19-62(19-20, 25-26, 30, 34, 38, 42, 46, 50, 53, 56, 59, 61-62)",
+                "recovery": "17"
+            },
+            "hit": "4",
+            "block": "-4",
+            "cancel": "SA3",
+            "damage": "1250",
+            "combo_scaling": "Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-8000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Only the last hit can be canceled\nOnly transitions into the final hit if the 8th hit connects\nForces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "OD Hundred Hand Slap",
+            "command": {
+                "classic": "214[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "214[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "19",
+                "active": "19-61(19-22, 29-30, 34-35, 39-40, 45-46, 49-50, 53-54, 57-58, 60-61)",
+                "recovery": "12"
+            },
+            "hit": "4",
+            "block": "-3",
+            "cancel": "SA2",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-5000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Only the last hit can be canceled\nForces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "[Sumo Spirit]OD Hundred Hand Slap",
+            "command": {
+                "classic": "214[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "214[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "19",
+                "active": "19-61(19-22, 29-30, 34-35, 39-40, 45-46, 49-50, 53-54, 57-58, 60-61)",
+                "recovery": "12"
+            },
+            "hit": "6",
+            "block": "1",
+            "cancel": "SA2",
+            "damage": "850",
+            "combo_scaling": "Combo scaling 10%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-8000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Only the last hit can be canceled\nOnly transitions into the final hit if the 5th hit connects\nForces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "L Sumo Headbutt",
+            "command": {
+                "classic": "46(CHG)LP",
+                "modern": "46(CHG)L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-31",
+                "recovery": "20"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "SA3",
+            "damage": "1400",
+            "combo_scaling": "Starter scaling 30%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-6000",
+                "punish": "-12500"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Can be canceled until the 4th active frame\nInvincible against mid-air projectiles and strikes with mid-air hitboxes from frames 4 - 13\nConsidered airborne from frames 14 - 33\nDoes 1000 damage after the 5th active frame"
+        },
+        {
+            "move_name": "M Sumo Headbutt",
+            "command": {
+                "classic": "46(CHG)MP",
+                "modern": "SP",
+                "modern_manual": "46(CHG)M"
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-33",
+                "recovery": "20"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "SA3",
+            "damage": "1400",
+            "combo_scaling": "Starter scaling 30%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-6000",
+                "punish": "-12500"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Can be canceled until the 4th active frame\nInvincible against mid-air projectiles and strikes with mid-air hitboxes from frames 5 - 13\nConsidered airborne from frames 14 - 35\nDoes 1100 damage after the 5th active frame"
+        },
+        {
+            "move_name": "H Sumo Headbutt",
+            "command": {
+                "classic": "46(CHG)HP",
+                "modern": "46(CHG)H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "14",
+                "active": "14-36",
+                "recovery": "20"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "SA3",
+            "damage": "1500",
+            "combo_scaling": "Starter scaling 30%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-7500",
+                "punish": "-12500"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Can be canceled until the 4th active frame\nInvincible against mid-air projectiles and strikes with mid-air hitboxes from frames 6 - 16\nConsidered airborne from frames 18 - 40\nDoes 1300 damage after the 5th active frame\nIf Honda and the opponent switch sides after the 19th frame, transitions into ending animation action"
+        },
+        {
+            "move_name": "OD Sumo Headbutt",
+            "command": {
+                "classic": "46(CHG)[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "46(CHG)[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-56(9-13, 14-56)",
+                "recovery": "20"
+            },
+            "hit": "D",
+            "block": "-20",
+            "cancel": "",
+            "damage": "1600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-8000",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Super Armor for 2 hits from the 1st frame until the end of the active frames\nIf Honda and the opponent switch sides after the 27th frame, transitions into ending animation action\nConsidered airborne from frame 14\nAlways in Punish Counter state during execution."
+        },
+        {
+            "move_name": "L Sumo Smash",
+            "command": {
+                "classic": "28(CHG)LK",
+                "modern": "28(CHG)L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-48(11-14, 41-48)",
+                "recovery": "17 frame(s) after landing"
+            },
+            "hit": "D",
+            "block": "1",
+            "cancel": "",
+            "damage": "1400",
+            "combo_scaling": "Starter scaling 25%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-14000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "HighMid",
+            "miscellaneous": "Has cross-up attack properties\nConsidered airborne from frames 7 - 48\nProduces a floor bounce only when the falling attack hits as a Punish Counter\nIf the falling attack hits as a cross-up, damage is 800\nProduces a hard knockdown when the falling attack part hits"
+        },
+        {
+            "move_name": "M Sumo Smash",
+            "command": {
+                "classic": "28(CHG)MK",
+                "modern": "28(CHG)M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-45(11-14, 39-45)",
+                "recovery": "17 frame(s) after landing"
+            },
+            "hit": "D",
+            "block": "1",
+            "cancel": "",
+            "damage": "1400",
+            "combo_scaling": "Starter scaling 25%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-14000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "HighMid",
+            "miscellaneous": "Has cross-up attack properties\nConsidered airborne from frames 7 - 45\nProduces a floor bounce only when the falling attack hits as a Punish Counter\nIf the falling attack hits as a cross-up, damage is 800\nProduces a hard knockdown when the falling attack part hits"
+        },
+        {
+            "move_name": "H Sumo Smash",
+            "command": {
+                "classic": "28(CHG)HK",
+                "modern": "28(CHG)H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-42(11-14, 37-42)",
+                "recovery": "17 frame(s) after landing"
+            },
+            "hit": "D",
+            "block": "1",
+            "cancel": "",
+            "damage": "1400",
+            "combo_scaling": "Starter scaling 25%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-14000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "HighMid",
+            "miscellaneous": "Has cross-up attack properties\nConsidered airborne from frames 7 - 42\nProduces a floor bounce only when the falling attack hits as a Punish Counter\nIf the falling attack hits as a cross-up, damage is 800\nProduces a hard knockdown when the falling attack part hits"
+        },
+        {
+            "move_name": "OD Sumo Smash",
+            "command": {
+                "classic": "28(CHG)[K+K]",
+                "modern": "28(CHG)[FULL+FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-39(6-17, 31-39)",
+                "recovery": "17 frame(s) after landing"
+            },
+            "hit": "D",
+            "block": "2",
+            "cancel": "",
+            "damage": "1400",
+            "combo_scaling": "Starter scaling 25%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-12000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "HighMid",
+            "miscellaneous": "Has cross-up attack properties\nInvincible against mid-air projectiles and strikes with mid-air hitboxes from frames 5 - 17\nInvincible to throws from frames 5 - 13\nConsidered airborne from frames 5 - 39\nProduces a floor bounce only when the falling attack hits as a Punish Counter\nIf the falling attack hits as a cross-up, damage is 800\nProduces a hard knockdown when the falling attack part hits"
+        },
+        {
+            "move_name": "L Oicho Throw",
+            "command": {
+                "classic": "63214LK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-9",
+                "recovery": "52"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "2000",
+            "combo_scaling": "Immediate scaling 20％",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "3000",
+            "attribute": "Throw",
+            "miscellaneous": "Damage set to 2300 on Punish Counter"
+        },
+        {
+            "move_name": "M Oicho Throw",
+            "command": {
+                "classic": "63214MK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-9",
+                "recovery": "52"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "2200",
+            "combo_scaling": "Immediate scaling 20％",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "3000",
+            "attribute": "Throw",
+            "miscellaneous": "Damage set to 2645 on Punish Counter"
+        },
+        {
+            "move_name": "H Oicho Throw",
+            "command": {
+                "classic": "63214HK",
+                "modern": "2SP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-9",
+                "recovery": "52"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "2400",
+            "combo_scaling": "Immediate scaling 20％",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "3000",
+            "attribute": "Throw",
+            "miscellaneous": "With Classic Controls\nDoes 2760 individual damage when the attack lands as a Punish Counter\n\nWith Modern Controls\nDoes 2208 individual damage when the attack lands as a Punish Counter"
+        },
+        {
+            "move_name": "OD Oicho Throw",
+            "command": {
+                "classic": "63214[K+K]",
+                "modern": "2[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-9",
+                "recovery": "52"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "2800",
+            "combo_scaling": "Immediate scaling 20％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "3000",
+            "attribute": "Throw",
+            "miscellaneous": "With Classic Controls\nDoes 3220 individual damage when the attack lands as a Punish Counter\n\nWith Modern Controls\nDoes 2576 individual damage when the attack lands as a Punish Counter"
+        },
+        {
+            "move_name": "Sumo Dash",
+            "command": {
+                "classic": "236K",
+                "modern": "SP",
+                "modern_manual": "236[FULL]"
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "44 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Can transition to Taiho Cannon Lift or Teppo Triple Slap from frames 14 - 43",
+            "during_moves": [
+                {
+                    "move_name": "Teppo Triple Slap(1)",
+                    "command": {
+                        "classic": "P",
+                        "modern": "",
+                        "modern_manual": "[FULL]"
+                    },
+                    "frame": {
+                        "startup": "9",
+                        "active": "9-27(9-11, 25-27)",
+                        "recovery": "22"
+                    }
+                },
+                {
+                    "move_name": "Teppo Triple Slap(2)",
+                    "command": {
+                        "classic": "P>P",
+                        "modern": "",
+                        "modern_manual": "[FULL]>[FULL]"
+                    },
+                    "frame": {
+                        "startup": "14",
+                        "active": "14-16",
+                        "recovery": "38"
+                    }
+                },
+                {
+                    "move_name": "Taiho Cannon Lift",
+                    "command": {
+                        "classic": "2P",
+                        "modern": "",
+                        "modern_manual": "2[FULL]"
+                    },
+                    "frame": {
+                        "startup": "12",
+                        "active": "12-33(12-13, 31-33)",
+                        "recovery": "32"
+                    }
+                }
+            ]
+        },
+        {
+            "move_name": "OD Sumo Dash",
+            "command": {
+                "classic": "236[K+K]",
+                "modern": "[A+SP]",
+                "modern_manual": "236[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "34 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Can transition to Teppo Triple Slap from frames 13 - 27\nCan transition to Taiho Cannon Lift from frames 11 - 27",
+            "during_moves": [
+                {
+                    "move_name": "OD Teppo Triple Slap(1)",
+                    "command": {
+                        "classic": "P",
+                        "modern": "",
+                        "modern_manual": "[FULL]"
+                    },
+                    "frame": {
+                        "startup": "9",
+                        "active": "9-27(9-11, 25-27)",
+                        "recovery": "17"
+                    }
+                },
+                {
+                    "move_name": "OD Teppo Triple Slap(2)",
+                    "command": {
+                        "classic": "P>P",
+                        "modern": "",
+                        "modern_manual": "[FULL]>[FULL]"
+                    },
+                    "frame": {
+                        "startup": "14",
+                        "active": "14-16",
+                        "recovery": "38"
+                    }
+                },
+                {
+                    "move_name": "OD Taiho Cannon Lift",
+                    "command": {
+                        "classic": "2P",
+                        "modern": "",
+                        "modern_manual": "2[FULL]"
+                    },
+                    "frame": {
+                        "startup": "12",
+                        "active": "12-33(12-13, 31-33)",
+                        "recovery": "32"
+                    }
+                }
+            ]
+        },
+        {
+            "move_name": "Neko Damashi",
+            "command": {
+                "classic": "22P",
+                "modern": "22L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-15",
+                "recovery": "14"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "SA3*",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Clashes with projectiles (Once)\n* Can be canceled into Hundred Hand Slap if Sumo Spirit is active"
+        },
+        {
+            "move_name": "Sumo Spirit",
+            "command": {
+                "classic": "22K",
+                "modern": "22[M+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "52 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Stocks Sumo Spirit on frame 51\nChanges the properties of the next Hundred Hand Slap performed"
+        },
+        {
+            "move_name": "SA1 Show of Force",
+            "command": {
+                "classic": "236236P",
+                "modern": "5[H+SP]",
+                "modern_manual": "236236L"
+            },
+            "frame": {
+                "startup": "7",
+                "active": "7-11",
+                "recovery": "48"
+            },
+            "hit": "D",
+            "block": "-33",
+            "cancel": "",
+            "damage": "2000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Invincible to strikes and projectiles from frames 1 - 11\nMinimum guaranteed damage is set to 30%\nValues do not change on counter or Punish Counter"
+        },
+        {
+            "move_name": "SA2 Ultimate Killer Head Ram",
+            "command": {
+                "classic": "4646(CHG)K",
+                "modern": "[H+SP]",
+                "modern_manual": "4646(CHG)M"
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-36(12-13, 16-36)",
+                "recovery": "45"
+            },
+            "hit": "D",
+            "block": "-27",
+            "cancel": "",
+            "damage": "2850",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-5000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible from frames 1 - 18\nInvincible to projectiles from frames 19 - 36\nTransitions to hand slaps if the second hit of the headbutt connects\nTransitions again during the last hit of the hand slaps\nMinimum guaranteed damage is set to 40%\nValues do not change on counter or Punish Counter\nIf Honda and the opponent switch sides after the 24th frame, transitions into ending animation action"
+        },
+        {
+            "move_name": "SA3 The Final Bout",
+            "command": {
+                "classic": "214214P",
+                "modern": "SP",
+                "modern_manual": "214214H"
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-22(9-11,20-22)",
+                "recovery": "51"
+            },
+            "hit": "D",
+            "block": "-34",
+            "cancel": "",
+            "damage": "4000",
+            "combo_scaling": "*Immediate scaling 10％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-7500",
+                "punish": "-15000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible from frames 1 - 11\nMinimum guaranteed damage is set to 50%\n* Values do not change on counter or Punish Counter"
+        },
+        {
+            "move_name": "CA The Final Bout",
+            "command": {
+                "classic": "214214P",
+                "modern": "SP",
+                "modern_manual": "214214H"
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-22(9-11,20-22)",
+                "recovery": "51"
+            },
+            "hit": "D",
+            "block": "-34",
+            "cancel": "",
+            "damage": "4500",
+            "combo_scaling": "*Immediate scaling 10％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-10000",
+                "punish": "-20000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible from frames 1 - 11\nMinimum guaranteed damage is set to 50%\n* Values do not change on counter or Punish Counter"
+        },
+        {
+            "move_name": "Saba Ori",
+            "command": {
+                "classic": "56[LP+LK]",
+                "modern": "56[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Immediate scaling 20％",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "2000",
+            "attribute": "Throw",
+            "miscellaneous": "Properties change to the following when the attack lands as a Punish Counter:\n- Deals 2040 damage\n- Super Art gauge increases by 4000\n- Forces a hard knockdown"
+        },
+        {
+            "move_name": "Tawara Throw",
+            "command": {
+                "classic": "4[LP+LK]",
+                "modern": "4[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Immediate scaling 20％",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "2000",
+            "attribute": "Throw",
+            "miscellaneous": "Properties change to the following when the attack lands as a Punish Counter:\n- Deals 2040 damage\n- Super Art gauge increases by 4000\n- Forces a hard knockdown"
+        },
+        {
+            "move_name": "Forward Dash",
+            "command": {
+                "classic": "66",
+                "modern": "66",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "19 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Backward Dash",
+            "command": {
+                "classic": "44",
+                "modern": "44",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "23 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Invincible to throws from frame 1 to frame 15."
+        },
+        {
+            "move_name": "Drive Impact: Sumo Crunch",
+            "command": {
+                "classic": "[HP+HK]",
+                "modern": "DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "26",
+                "active": "26-27",
+                "recovery": "35"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-5000",
+                "punish": "-15000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Super Armor for 2 attacks from frames 1 - 27\nProduces a wall splat if the pushback on hit causes the opponent to connect with the stage wall\nOn Punish Counter or after a successful hit after Super Armor absorbs a hit, the following properties change:\n- Produces a crumple stun if the opponent is standing on the ground\n- Juggle state time is increased if the opponent is in the air\n- Super Art gauge increases by 3000"
+        },
+        {
+            "move_name": "Drive Reversal (while blocking): Raiden-Ho",
+            "command": {
+                "classic": "6[HP+HK]",
+                "modern": "6DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-22",
+                "recovery": "26"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Recoverable damage\nCompletely invincible on frames 1 - 22\n5 frames of recovery added on hit"
+        },
+        {
+            "move_name": "Drive Reversal (while recovering): Raiden-Ho",
+            "command": {
+                "classic": "6[HP+HK]",
+                "modern": "6DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-20",
+                "recovery": "26"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Recoverable damage\nCompletely invincible on frames 1 - 20\n5 frames of recovery added on hit"
+        },
+        {
+            "move_name": "Drive Parry",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "[*2] 1-12",
+                "recovery": "33"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*1",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "*1 Can be canceled from the 4th frame via Drive Rush\n*2 Parry hitbox is extended for as long as the buttons are held\nOnly blocks can be performed during the recovery period\nAlways in Punish Counter state during execution."
+        },
+        {
+            "move_name": "Perfect Parry (strike)",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "",
+                "recovery": "1"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "Starter scaling 50％",
+            "drive_gauge": {
+                "hit": "",
+                "dguard": "",
+                "punish": ""
+            },
+            "sa_gauge_gain": "",
+            "attribute": "",
+            "miscellaneous": "Perfect Parry activates when an attack is absorbed on the frame a parry is input, or on the next frame. (For high and overhead attacks, the player must press the direction away from the opponent. For low attacks, down and back)\nIf no direction is inputted the result will be a regular parry with an additional Drive increase of 3000.\nFully invincible for 5 frames once recovery is over (invincibility not granted if you continue the parry)\nThe player on the receiving end of a Perfect Parry cannot cancel and is forced into a Punish Counter state until their move is finished"
+        },
+        {
+            "move_name": "Perfect Parry (projectile)",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "",
+                "recovery": "10"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "Starter scaling 50％",
+            "drive_gauge": {
+                "hit": "",
+                "dguard": "",
+                "punish": ""
+            },
+            "sa_gauge_gain": "",
+            "attribute": "",
+            "miscellaneous": "Perfect Parry activates when an attack is absorbed on the frame a parry is input, or on the next frame\nNo screen freeze occurs.\nThe player on the receiving end of a Perfect Parry cannot cancel and is forced into a Punish Counter state until their move is finished"
+        },
+        {
+            "move_name": "Parry Drive Rush",
+            "command": {
+                "classic": "66",
+                "modern": "66",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "45 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*",
+            "damage": "0",
+            "combo_scaling": "Multiplier scaling 15％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Screen freeze occurs until the 10th frame\n* Can be canceled into an attack on the 9th frame of the move\n   Can be canceled into actions other than a parry from the 24th frame"
+        },
+        {
+            "move_name": "Cancel Drive Rush",
+            "command": {
+                "classic": "6656[MP+MK]",
+                "modern": "6656DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "46 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*",
+            "damage": "0",
+            "combo_scaling": "Multiplier scaling 15％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Screen freeze occurs until the 9th frame\n* Can be canceled into an attack from the 10th frame of the move\n   Can be canceled into actions other than a parry from the 25th frame"
+        }
+    ]
+}

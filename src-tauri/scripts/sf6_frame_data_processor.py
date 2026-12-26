@@ -12,7 +12,7 @@ import re
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
-__version__ = "1.7.2"
+__version__ = "1.8.0"
 
 # Character IDs supported by default (All names in uppercase, vitality dynamically parsed)
 DEFAULT_CHARACTERS = [
@@ -69,6 +69,9 @@ FIELD_KEYS = [
     "miscellaneous",
 ]
 
+# Rapid-press (barrage) suffix: at least 6 presses of the preceding button
+BARRAGE_SYMBOL = "..6+"
+
 # Controller image file to notation symbol mapping
 IMG_MAPPING = {
     "key-u.png": "8",
@@ -107,6 +110,7 @@ IMG_MAPPING = {
     "key-rc.png": ("6", "(CHG)"),
     "icon_throw.png": "",
     "key-circle.png": "",
+    "key-barrage.png": BARRAGE_SYMBOL,
 }
 
 
@@ -416,11 +420,15 @@ def _format_segment(symbols):
     result_parts = []
     current_direction = ""
     current_buttons = []
+    has_barrage = False
 
     def flush():
-        nonlocal current_direction, current_buttons
+        nonlocal current_direction, current_buttons, has_barrage
         if current_buttons:
             formatted = _format_button_group(current_buttons)
+            if has_barrage:
+                formatted += BARRAGE_SYMBOL
+                has_barrage = False
             if current_direction:
                 result_parts.append(f"{current_direction}{formatted}")
             else:
@@ -434,6 +442,8 @@ def _format_segment(symbols):
         if symbol == "+":
             # "+" means simultaneous press - keep accumulating buttons in same group
             continue
+        elif symbol == BARRAGE_SYMBOL:
+            has_barrage = True
         elif symbol in BUTTON_PRIORITY or symbol in {"P", "K", "FULL"}:
             current_buttons.append(symbol)
         elif re.match(r"^[1-9]$", symbol):
@@ -574,6 +584,10 @@ def parse_local_html_mode(file_path, mode):
 
             move_info = {"move_name": move_name, "command": cmd_data}
 
+            during_match = re.search(r"\(During ([^)]+)\)", cells[0].get_text())
+            if during_match:
+                move_info["during_parent"] = during_match.group(1).strip()
+
             if mode == "classic":
                 cell_values = {}
                 for i, key in enumerate(FIELD_KEYS[1:]):
@@ -663,18 +677,44 @@ def process_character_json(
         print(f"[ERROR] Failed to parse HTML for '{char_id}'.")
         return False
 
-    # Build a lookup from modern moves keyed by move_name
+    # Build lookups from modern moves keyed by move_name (normal) or (parent, move_name) (during)
     modern_lookup = {}
+    modern_during_lookup = {}
     for m_move in modern_moves:
-        modern_lookup[m_move["move_name"]] = m_move["command"]
+        if "during_parent" in m_move:
+            key = (m_move["during_parent"], m_move["move_name"])
+            modern_during_lookup[key] = m_move["command"]
+        else:
+            modern_lookup[m_move["move_name"]] = m_move["command"]
 
     unified_moves = []
+    last_move_by_name = {}
     for c_move in classic_moves:
         c_cmd = c_move["command"]
+        parent_name = c_move.pop("during_parent", None)
+
+        if parent_name is not None and parent_name in last_move_by_name:
+            m_data = modern_during_lookup.get((parent_name, c_move["move_name"])) or {}
+            during_move = {
+                "move_name": c_move["move_name"],
+                "command": {
+                    "classic": c_cmd,
+                    "modern": m_data.get("modern", ""),
+                    "modern_manual": m_data.get("modern_manual", ""),
+                },
+                "frame": c_move["frame"],
+            }
+            last_move_by_name[parent_name].setdefault("during_moves", []).append(
+                during_move
+            )
+            continue
+
         m_cmd = ""
         m_manual_cmd = ""
 
         m_data = modern_lookup.get(c_move["move_name"])
+        if m_data is None and parent_name is not None:
+            m_data = modern_during_lookup.get((parent_name, c_move["move_name"]))
         if m_data:
             m_cmd = m_data.get("modern", "")
             m_manual_cmd = m_data.get("modern_manual", "")
@@ -685,6 +725,7 @@ def process_character_json(
             "modern_manual": m_manual_cmd,
         }
         unified_moves.append(c_move)
+        last_move_by_name[c_move["move_name"]] = c_move
 
     character_json = {
         "character_id": char_id,
@@ -693,7 +734,7 @@ def process_character_json(
         "moves": unified_moves,
     }
 
-    with open(json_path, "w", encoding="utf-8") as f:
+    with open(json_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(character_json, f, ensure_ascii=False, indent=4)
 
     print(

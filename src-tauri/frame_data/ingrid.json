@@ -1,0 +1,1957 @@
+{
+    "character_id": "ingrid",
+    "character_name": "INGRID",
+    "vitality": "10000",
+    "moves": [
+        {
+            "move_name": "Standing Light Punch",
+            "command": {
+                "classic": "LP",
+                "modern": "[A+L]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "4",
+                "active": "4-6",
+                "recovery": "7"
+            },
+            "hit": "5",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": "Can be rapid canceled"
+        },
+        {
+            "move_name": "Standing Light Kick",
+            "command": {
+                "classic": "LK",
+                "modern": "L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "11"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Standing Medium Punch",
+            "command": {
+                "classic": "MP",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-10",
+                "recovery": "13"
+            },
+            "hit": "1",
+            "block": "0",
+            "cancel": "C",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Standing Medium Kick",
+            "command": {
+                "classic": "MK",
+                "modern": "M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-11",
+                "recovery": "16"
+            },
+            "hit": "4",
+            "block": "-3",
+            "cancel": "C",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3000",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Standing Heavy Punch",
+            "command": {
+                "classic": "HP",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-15",
+                "recovery": "20"
+            },
+            "hit": "3",
+            "block": "-5",
+            "cancel": "",
+            "damage": "900",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Recovery is reduced by 1 frame on hit\nAdds +23 frames of advantage on a Punish Counter"
+        },
+        {
+            "move_name": "Standing Heavy Kick",
+            "command": {
+                "classic": "HK",
+                "modern": "H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-17(9-13, 15-17)",
+                "recovery": "19"
+            },
+            "hit": "4",
+            "block": "-2",
+            "cancel": "SA",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3500",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Produces a ground bound during a mid-air hit"
+        },
+        {
+            "move_name": "Crouching Light Punch",
+            "command": {
+                "classic": "2LP",
+                "modern": "2L>2L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "4",
+                "active": "4-5",
+                "recovery": "9"
+            },
+            "hit": "4",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": "Can be rapid canceled"
+        },
+        {
+            "move_name": "Crouching Light Kick",
+            "command": {
+                "classic": "2LK",
+                "modern": "2L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-6",
+                "recovery": "10"
+            },
+            "hit": "3",
+            "block": "-2",
+            "cancel": "",
+            "damage": "200",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Low",
+            "miscellaneous": "Can be rapid canceled"
+        },
+        {
+            "move_name": "Crouching Medium Punch",
+            "command": {
+                "classic": "2MP",
+                "modern": "[A+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "7",
+                "active": "7-10",
+                "recovery": "12"
+            },
+            "hit": "6",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": "3 frames of recovery added when the attack misses"
+        },
+        {
+            "move_name": "Crouching Medium Kick",
+            "command": {
+                "classic": "2MK",
+                "modern": "2M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-10",
+                "recovery": "19"
+            },
+            "hit": "2",
+            "block": "-6",
+            "cancel": "C",
+            "damage": "500",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Low",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Crouching Heavy Punch",
+            "command": {
+                "classic": "2HP",
+                "modern": "2H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-14",
+                "recovery": "20"
+            },
+            "hit": "1",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Crouching Heavy Kick",
+            "command": {
+                "classic": "2HK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-12",
+                "recovery": "25"
+            },
+            "hit": "D",
+            "block": "-12",
+            "cancel": "",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-4000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Low",
+            "miscellaneous": "Knockdown time extended when the attack lands as a Punish Counter, and changes to Hard Knockdown"
+        },
+        {
+            "move_name": "Jumping Light Punch",
+            "command": {
+                "classic": "LP",
+                "modern": "L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "4",
+                "active": "4-13",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Jumping Light Kick",
+            "command": {
+                "classic": "LK",
+                "modern": "[A+L]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-15",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Mid",
+            "miscellaneous": "Has cross-up attack properties"
+        },
+        {
+            "move_name": "Jumping Medium Punch",
+            "command": {
+                "classic": "MP",
+                "modern": "M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-11",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Jumping Medium Kick",
+            "command": {
+                "classic": "MK",
+                "modern": "[A+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-13",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": "Has cross-up attack properties"
+        },
+        {
+            "move_name": "Jumping Heavy Punch",
+            "command": {
+                "classic": "HP",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-14",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a slam knockdown on counter or Punish Counter when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Jumping Heavy Kick",
+            "command": {
+                "classic": "HK",
+                "modern": "H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-18",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Sun Bright",
+            "command": {
+                "classic": "6MP",
+                "modern": "6M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "21",
+                "active": "21-24",
+                "recovery": "16"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "700",
+            "attribute": "Mid",
+            "miscellaneous": "Produces a ground bound during a mid-air hit"
+        },
+        {
+            "move_name": "Halo Flight",
+            "command": {
+                "classic": "6HP",
+                "modern": "6H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "17",
+                "active": "17-19",
+                "recovery": "21"
+            },
+            "hit": "D",
+            "block": "-4",
+            "cancel": "C",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "3 frames of recovery added when the attack misses\nForces a juggle state when hitting a mid-air opponent\nCan be canceled into Solar Burst (Overdrive version included)"
+        },
+        {
+            "move_name": "Pretty Heel Kick",
+            "command": {
+                "classic": "MP>MK",
+                "modern": "[A+H]>[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-14",
+                "recovery": "23"
+            },
+            "hit": "-3",
+            "block": "-11",
+            "cancel": "",
+            "damage": "700",
+            "combo_scaling": "Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-2000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Glowing Touch(1)",
+            "command": {
+                "classic": "4MK",
+                "modern": "4M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-11",
+                "recovery": "18"
+            },
+            "hit": "4",
+            "block": "-4",
+            "cancel": "",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Glowing Touch(2)",
+            "command": {
+                "classic": "4MK>HP",
+                "modern": "4M>M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-25",
+                "recovery": "21"
+            },
+            "hit": "D",
+            "block": "-11",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-2000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Luminous Uppercut(1)",
+            "command": {
+                "classic": "4HP",
+                "modern": "4H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "14",
+                "active": "14-18",
+                "recovery": "20"
+            },
+            "hit": "D",
+            "block": "-8",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Luminous Uppercut(2)",
+            "command": {
+                "classic": "4HP>HP",
+                "modern": "4H>H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "23",
+                "active": "23-30",
+                "recovery": "16"
+            },
+            "hit": "D",
+            "block": "-10",
+            "cancel": "C",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2500",
+                "dguard": "-2000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Satellite Leap",
+            "command": {
+                "classic": "HK>HK",
+                "modern": "H>H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-16(8-10, 13-16)",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-2000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "L Sun Shot",
+            "command": {
+                "classic": "236LP",
+                "modern": "SP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "17",
+                "active": "",
+                "recovery": "49 total frames"
+            },
+            "hit": "-2",
+            "block": "-6",
+            "cancel": "SA3",
+            "damage": "700",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Hold down the button for over 17 frames to change its properties"
+        },
+        {
+            "move_name": "M Sun Shot",
+            "command": {
+                "classic": "236MP",
+                "modern": "SP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "17",
+                "active": "",
+                "recovery": "49 total frames"
+            },
+            "hit": "-2",
+            "block": "-6",
+            "cancel": "SA3",
+            "damage": "700",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Hold down the button for over 17 frames to change its properties when using Classic controls"
+        },
+        {
+            "move_name": "H Sun Shot",
+            "command": {
+                "classic": "236HP",
+                "modern": "4SP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "15",
+                "active": "",
+                "recovery": "46 total frames"
+            },
+            "hit": "-1",
+            "block": "-5",
+            "cancel": "SA3",
+            "damage": "700",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "2 frames of recovery added if the attack misses on the 39th frame\nHold down the button for over 15 frames to change its properties"
+        },
+        {
+            "move_name": "OD L Sun Shot",
+            "command": {
+                "classic": "236[LP+MP]",
+                "modern": "[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "17",
+                "active": "",
+                "recovery": "45 total frames"
+            },
+            "hit": "D",
+            "block": "1",
+            "cancel": "SA2",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Hold down the button for over 17 frames to change its properties"
+        },
+        {
+            "move_name": "OD M Sun Shot",
+            "command": {
+                "classic": "236[LP+HP]",
+                "modern": "[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "17",
+                "active": "",
+                "recovery": "45 total frames"
+            },
+            "hit": "D",
+            "block": "1",
+            "cancel": "SA2",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Hold down the button for over 17 frames to change its properties when using Classic controls"
+        },
+        {
+            "move_name": "OD H Sun Shot",
+            "command": {
+                "classic": "236[MP+HP]",
+                "modern": "4[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "15",
+                "active": "",
+                "recovery": "42 total frames"
+            },
+            "hit": "D",
+            "block": "2",
+            "cancel": "SA2",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "2 frames of recovery added if the attack misses on the 34th frame\nHold down the button for over 15 frames to change its properties"
+        },
+        {
+            "move_name": "L Sun Flare",
+            "command": {
+                "classic": "214LP",
+                "modern": "SP",
+                "modern_manual": "214L"
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "48 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Adds 1 Sun Crest on the 47th frame\nRecovers 3000 Drive if Ingrid has 4 Sun Crests stocked\nContinuing to hold the button will increase Sun Crest stock or recover Drive Gauge.\n\nIf the technique is held to the 1st stage, the entire technique is 94 frames in total"
+        },
+        {
+            "move_name": "Sun Flare(Lv1)",
+            "command": {
+                "classic": "214MP214HP",
+                "modern": "SP3[H+SP]",
+                "modern_manual": "214M"
+            },
+            "frame": {
+                "startup": "21",
+                "active": "21-28",
+                "recovery": "19"
+            },
+            "hit": "D",
+            "block": "-4",
+            "cancel": "SA3",
+            "damage": "900",
+            "combo_scaling": "Starter scaling 30%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "700",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Sun Flare(Lv2)",
+            "command": {
+                "classic": "214HP",
+                "modern": "3SP",
+                "modern_manual": "214H"
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-32",
+                "recovery": "14"
+            },
+            "hit": "D",
+            "block": "4",
+            "cancel": "SA3",
+            "damage": "1100",
+            "combo_scaling": "Starter scaling 30%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Consumes 1 Sun Crest"
+        },
+        {
+            "move_name": "Sun Flare(Lv3)",
+            "command": {
+                "classic": "214HP",
+                "modern": "3SP",
+                "modern_manual": "214H"
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-32",
+                "recovery": "14"
+            },
+            "hit": "D",
+            "block": "5",
+            "cancel": "SA3",
+            "damage": "1350",
+            "combo_scaling": "Starter scaling 30%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-6000",
+                "punish": "-9000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Consumes 2 Sun Crests"
+        },
+        {
+            "move_name": "OD Sun Flare(Lv1)",
+            "command": {
+                "classic": "214[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "214[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-32",
+                "recovery": "14"
+            },
+            "hit": "D",
+            "block": "4",
+            "cancel": "SA2",
+            "damage": "1100",
+            "combo_scaling": "Starter scaling 30%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-4000",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "OD Sun Flare(Lv2)",
+            "command": {
+                "classic": "214[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "214[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-32",
+                "recovery": "14"
+            },
+            "hit": "D",
+            "block": "5",
+            "cancel": "SA2",
+            "damage": "1350",
+            "combo_scaling": "Starter scaling 30%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-6000",
+                "punish": "-9000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Consumes 1 Sun Crest"
+        },
+        {
+            "move_name": "OD Sun Flare(Lv3)",
+            "command": {
+                "classic": "214[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "214[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-35",
+                "recovery": "11"
+            },
+            "hit": "D",
+            "block": "9",
+            "cancel": "SA2",
+            "damage": "1800",
+            "combo_scaling": "Starter scaling 30%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-8000",
+                "punish": "-12000"
+            },
+            "sa_gauge_gain": "1600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Consumes 2 Sun Crests"
+        },
+        {
+            "move_name": "L Solar Burst",
+            "command": {
+                "classic": "214LP",
+                "modern": "SP",
+                "modern_manual": "214L"
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "48 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Adds 1 Sun Crest on the 47th frame\nRecovers 3000 Drive if Ingrid has 4 Sun Crests stocked"
+        },
+        {
+            "move_name": "Solar Burst(Lv1)",
+            "command": {
+                "classic": "214MP214HP",
+                "modern": "SP3[H+SP]",
+                "modern_manual": "214M"
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-29",
+                "recovery": "8 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "900",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-2500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Mid-air Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Solar Burst(Lv2)",
+            "command": {
+                "classic": "214HP",
+                "modern": "3SP",
+                "modern_manual": "214H"
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-29",
+                "recovery": "8 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1100",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Mid-air Projectile",
+            "miscellaneous": "Consumes 1 Sun Crest"
+        },
+        {
+            "move_name": "Solar Burst(Lv3)",
+            "command": {
+                "classic": "214HP",
+                "modern": "3SP",
+                "modern_manual": "214H"
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-29",
+                "recovery": "5 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1350",
+            "combo_scaling": "Starter scaling 30%",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-6000",
+                "punish": "-7500"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High-Mid-air Projectile",
+            "miscellaneous": "Consumes 2 Sun Crests"
+        },
+        {
+            "move_name": "OD Solar Burst(Lv1)",
+            "command": {
+                "classic": "214[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "214[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-29",
+                "recovery": "8 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1100",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-4000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Mid-air Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "OD Solar Burst(Lv2)",
+            "command": {
+                "classic": "214[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "214[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-29",
+                "recovery": "5 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1350",
+            "combo_scaling": "Starter scaling 30%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-6000",
+                "punish": "-7500"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High-Mid-air Projectile",
+            "miscellaneous": "Consumes 1 Sun Crest"
+        },
+        {
+            "move_name": "OD Solar Burst(Lv3)",
+            "command": {
+                "classic": "214[P+P]",
+                "modern": "[A+SP]",
+                "modern_manual": "214[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-29",
+                "recovery": "5 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1800",
+            "combo_scaling": "Starter scaling 30%Combo scaling 15%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-8000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1600",
+            "attribute": "High-Mid-air Projectile",
+            "miscellaneous": "Consumes 2 Sun Crests"
+        },
+        {
+            "move_name": "L Sun Rise",
+            "command": {
+                "classic": "236LK",
+                "modern": "SP",
+                "modern_manual": "236L"
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-17",
+                "recovery": "34"
+            },
+            "hit": "D",
+            "block": "-24",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Invincible against mid-air projectiles and strikes with mid-air hitboxes from frames 1 - 14\nInvincible to throws from frames 8 - 10\nConsidered airborne from frames 8 - 38"
+        },
+        {
+            "move_name": "M Sun Rise",
+            "command": {
+                "classic": "236MK",
+                "modern": "236M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "13",
+                "active": "13-44(13-17, 35-44)",
+                "recovery": "33"
+            },
+            "hit": "D",
+            "block": "-23",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-4000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "1400",
+            "attribute": "High",
+            "miscellaneous": "Considered airborne from frames 35 - 64\nForces the opponent into a standing position"
+        },
+        {
+            "move_name": "H Sun Rise",
+            "command": {
+                "classic": "236HK",
+                "modern": "236H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "27",
+                "active": "27-53(27-29, 34-35, 50-53)",
+                "recovery": "41"
+            },
+            "hit": "D",
+            "block": "-25",
+            "cancel": "",
+            "damage": "1300",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2250",
+                "dguard": "-3000",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High",
+            "miscellaneous": "Considered airborne from frames 50 - 78\nCan perform moves from frame 76\nForces the opponent into a standing position"
+        },
+        {
+            "move_name": "OD Sun Rise",
+            "command": {
+                "classic": "236[K+K]",
+                "modern": "[A+SP]",
+                "modern_manual": "236[FULL+FULL]"
+            },
+            "frame": {
+                "startup": "14",
+                "active": "14-35(14-18, 23-26, 34-35)",
+                "recovery": "21"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "SA2",
+            "damage": "1600",
+            "combo_scaling": "Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-1500",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High",
+            "miscellaneous": "Only transitions to the final attack if the attack hits\nForces the opponent into a standing position"
+        },
+        {
+            "move_name": "Sun Veil",
+            "command": {
+                "classic": "22K",
+                "modern": "22[FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-20",
+                "recovery": "35"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-2000",
+                "punish": "-3500"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Absorbs projectiles and attacks from frames 6-20. Absorbing an attack transitions to a counter attack"
+        },
+        {
+            "move_name": "OD Sun Veil",
+            "command": {
+                "classic": "22[K+K]",
+                "modern": "22[FULL+FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "1-20",
+                "recovery": "35"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2000",
+                "punish": "-3500"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High",
+            "miscellaneous": "Absorbs projectiles, attacks, and throws from frames 1-20. Absorbing an attack or throw transitions to a counter attack"
+        },
+        {
+            "move_name": "Vanishing Sun (Backward)",
+            "command": {
+                "classic": "4[K+K+K]",
+                "modern": "4[FULL+FULL+FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "48 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible between frames 13 - 26"
+        },
+        {
+            "move_name": "Vanishing Sun (Upward)",
+            "command": {
+                "classic": "2[K+K+K]",
+                "modern": "2[FULL+FULL+FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "43",
+                "active": "43-46",
+                "recovery": "13"
+            },
+            "hit": "D",
+            "block": "2",
+            "cancel": "",
+            "damage": "1100",
+            "combo_scaling": "Starter scaling 20%Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Completely invincible between frames 13 - 27\nConsidered airborne from frames 20 - 48\nProduces a ground bound during a mid-air hit"
+        },
+        {
+            "move_name": "Vanishing Sun (Forward)",
+            "command": {
+                "classic": "6[K+K+K]",
+                "modern": "6[FULL+FULL+FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "36",
+                "active": "36-39",
+                "recovery": "18"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible between frames 13 - 27\nConsidered airborne from frames 21 - 46"
+        },
+        {
+            "move_name": "SA1 Shining Sun(Lv1)",
+            "command": {
+                "classic": "236236K",
+                "modern": "5[H+SP]",
+                "modern_manual": "236236L"
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-50(11-15, 30-36, 48-50)",
+                "recovery": "79"
+            },
+            "hit": "D",
+            "block": "-99",
+            "cancel": "",
+            "damage": "1900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Invincible to strikes and throws between frames 1 - 15\nValues do not change when the attack lands as a counter or Punish Counter\nThe minimum guaranteed damage is 30%\nOnly transitions to the final attack if the attack hits\nHolding the button for 30 frames or more transitions to level 2\nHolding the button for 60 frames or more transitions to level 3"
+        },
+        {
+            "move_name": "SA1 Shining Sun(Lv2)",
+            "command": {
+                "classic": "236236K",
+                "modern": "5[H+SP]",
+                "modern_manual": "236236L"
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-50(11-15, 30-36, 48-50)",
+                "recovery": "79"
+            },
+            "hit": "",
+            "block": "-99",
+            "cancel": "",
+            "damage": "2300",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Invincible to strikes and throws between frames 1 - 15\nValues do not change when the attack lands as a counter or Punish Counter\nThe minimum guaranteed damage is 30%\nThe first hit locks into a cinematic animation\nConsumes 1 Sun Crest"
+        },
+        {
+            "move_name": "SA1 Shining Sun(Lv3)",
+            "command": {
+                "classic": "236236K",
+                "modern": "5[H+SP]",
+                "modern_manual": "236236L"
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-50(11-15, 30-36, 48-50)",
+                "recovery": "79"
+            },
+            "hit": "",
+            "block": "-99",
+            "cancel": "",
+            "damage": "2700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Invincible to strikes and throws between frames 1 - 15\nValues do not change when the attack lands as a counter or Punish Counter\nThe minimum guaranteed damage is 30%\nThe first hit locks into a cinematic animation\nConsumes 2 Sun Crests"
+        },
+        {
+            "move_name": "SA2 Order of the Sun(Lv1)",
+            "command": {
+                "classic": "214214P",
+                "modern": "[H+SP]",
+                "modern_manual": "214214M"
+            },
+            "frame": {
+                "startup": "*",
+                "active": "",
+                "recovery": "13 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1600",
+            "combo_scaling": "Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-6000",
+                "punish": "-7200"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Start up changes depending on button strength pressed\nLight: 103 frames Medium: 68 frames Heavy: 98 frames\nMinimum guaranteed damage is set to 40%\nValues do not change on counter or Punish Counter\nHolding the button for 26 frames or more transitions to level 2\nHolding the button for 73 frames or more transitions to level 3"
+        },
+        {
+            "move_name": "SA2 Order of the Sun(Lv2)",
+            "command": {
+                "classic": "214214P",
+                "modern": "[H+SP]",
+                "modern_manual": "214214M"
+            },
+            "frame": {
+                "startup": "*",
+                "active": "",
+                "recovery": "13 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "2400",
+            "combo_scaling": "Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-8000",
+                "punish": "-9600"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Start up changes depending on button strength pressed\nLight: 103 frames Medium: 68 frames Heavy: 98 frames\nMinimum guaranteed damage is set to 40%\nValues do not change on counter or Punish Counter\nConsumes 1 Sun Crest"
+        },
+        {
+            "move_name": "SA2 Order of the Sun(Lv3)",
+            "command": {
+                "classic": "214214P",
+                "modern": "[H+SP]",
+                "modern_manual": "214214M"
+            },
+            "frame": {
+                "startup": "*",
+                "active": "",
+                "recovery": "13 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "3400",
+            "combo_scaling": "Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-10000",
+                "punish": "-12000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Start up changes depending on button strength pressed\nLight: 103 frames Medium: 68 frames Heavy: 98 frames\nMinimum guaranteed damage is set to 40%\nValues do not change on counter or Punish Counter\nConsumes 2 Sun Crests"
+        },
+        {
+            "move_name": "SA3 Cosmic Ray",
+            "command": {
+                "classic": "236236P",
+                "modern": "SP",
+                "modern_manual": "236236H"
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-22",
+                "recovery": "68"
+            },
+            "hit": "D",
+            "block": "-45",
+            "cancel": "",
+            "damage": "4000",
+            "combo_scaling": "*Immediate scaling 10%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-7500",
+                "punish": "-15000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible between frames 1 - 22\nThe minimum guaranteed damage is 50%\nValues do not change when the attack lands as a counter or Punish Counter\n* Can only be canceled into from special moves"
+        },
+        {
+            "move_name": "CA Cosmic Ray",
+            "command": {
+                "classic": "236236P",
+                "modern": "SP",
+                "modern_manual": "236236H"
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-22",
+                "recovery": "68"
+            },
+            "hit": "D",
+            "block": "-45",
+            "cancel": "",
+            "damage": "4500",
+            "combo_scaling": "*Immediate scaling 10%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-10000",
+                "punish": "-20000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible between frames 1 - 22\nThe minimum guaranteed damage is 50%\nValues do not change when the attack lands as a counter or Punish Counter\n* Can only be canceled into from special moves"
+        },
+        {
+            "move_name": "Strange Knuckle",
+            "command": {
+                "classic": "56[LP+LK]",
+                "modern": "56[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "2000",
+            "attribute": "Throw",
+            "miscellaneous": "Properties change to the following when the attack lands as a Punish Counter:\n- Deals 2040 damage\n- Super Art gauge increases by 4000\n- Forces a hard knockdown"
+        },
+        {
+            "move_name": "Gravity Drop",
+            "command": {
+                "classic": "4[LP+LK]",
+                "modern": "4[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "2000",
+            "attribute": "Throw",
+            "miscellaneous": "Properties change to the following when the attack lands as a Punish Counter:\n- Deals 2040 damage\n- Super Art gauge increases by 4000\n- Forces a hard knockdown"
+        },
+        {
+            "move_name": "Forward Dash",
+            "command": {
+                "classic": "66",
+                "modern": "66",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "20 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Backward Dash",
+            "command": {
+                "classic": "44",
+                "modern": "44",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "23 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Invincible to throws between frames 1 - 15"
+        },
+        {
+            "move_name": "Drive Impact: Twinkle Kick",
+            "command": {
+                "classic": "[HP+HK]",
+                "modern": "DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "26",
+                "active": "26-27",
+                "recovery": "35"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-5000",
+                "punish": "-15000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Super Armor for 2 attacks between frames 1 - 27\nProduces a wall splat if the pushback on hit causes the opponent to connect with the stage wall\nOn Punish Counter or after a successful hit after Super Armor absorbs a hit, the following properties change:\n- Produces a crumple stun if the opponent is standing on the ground\n- Juggle state time is increased if the opponent is in the air\n- Super Art gauge increases by 3000"
+        },
+        {
+            "move_name": "Drive Reversal (while blocking): Odd Flight",
+            "command": {
+                "classic": "6[HP+HK]",
+                "modern": "6DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-22",
+                "recovery": "26"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Recoverable damage\nCompletely invincible between frames 1 - 22\n5 frames of recovery added on hit"
+        },
+        {
+            "move_name": "Drive Reversal (while recovering): Odd Flight",
+            "command": {
+                "classic": "6[HP+HK]",
+                "modern": "6DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-20",
+                "recovery": "26"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Recoverable damage\nCompletely invincible between frames 1 - 20\n5 frames of recovery added on hit"
+        },
+        {
+            "move_name": "Drive Parry",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "[*2] 1-12",
+                "recovery": "33"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*1",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "*1 Can be canceled from the 4th frame via Drive Rush\n*2 Parry hitbox is extended for as long as the buttons are held\nOnly blocks can be performed during the recovery period\nAlways in Punish Counter state during execution"
+        },
+        {
+            "move_name": "Perfect Parry (strike)",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "",
+                "recovery": "1"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "Starter scaling 50％",
+            "drive_gauge": {
+                "hit": "",
+                "dguard": "",
+                "punish": ""
+            },
+            "sa_gauge_gain": "",
+            "attribute": "",
+            "miscellaneous": "Perfect Parry activates when an attack is absorbed on the frame a parry is input, or on the next frame. (For high and overhead attacks, the player must press the direction away from the opponent. For low attacks, down and back)\nIf no direction is inputted the result will be a regular parry with an additional Drive increase of 3000.\nFully invincible for 5 frames once recovery is over (invincibility not granted if you continue the parry)\nThe player on the receiving end of a Perfect Parry cannot cancel and is forced into a Punish Counter state until their move is finished"
+        },
+        {
+            "move_name": "Perfect Parry (projectile)",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "",
+                "recovery": "10"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "Starter scaling 50％",
+            "drive_gauge": {
+                "hit": "",
+                "dguard": "",
+                "punish": ""
+            },
+            "sa_gauge_gain": "",
+            "attribute": "",
+            "miscellaneous": "Perfect Parry activates when an attack is absorbed on the frame a parry is input, or on the next frame\nNo screen freeze occurs\nThe player on the receiving end of a Perfect Parry cannot cancel and is forced into a Punish Counter state until their move is finished"
+        },
+        {
+            "move_name": "Parry Drive Rush",
+            "command": {
+                "classic": "66",
+                "modern": "66",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "45 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*",
+            "damage": "0",
+            "combo_scaling": "Multiplier scaling 15％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Screen freeze occurs until the 10th frame\n* Can be canceled into an attack on the 9th frame of the move\n   Can be canceled into actions other than a parry from the 24th frame"
+        },
+        {
+            "move_name": "Cancel Drive Rush",
+            "command": {
+                "classic": "66",
+                "modern": "6656DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "46 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*",
+            "damage": "0",
+            "combo_scaling": "Multiplier scaling 15％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Screen freeze occurs until the 9th frame\n* Can be canceled into an attack from the 10th frame of the move\n   Can be canceled into actions other than a parry from the 25th frame"
+        }
+    ]
+}

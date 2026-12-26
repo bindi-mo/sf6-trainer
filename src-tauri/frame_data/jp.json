@@ -1,0 +1,1801 @@
+{
+    "character_id": "jp",
+    "character_name": "JP",
+    "vitality": "10000",
+    "moves": [
+        {
+            "move_name": "Standing Light Punch",
+            "command": {
+                "classic": "LP",
+                "modern": "L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-8",
+                "recovery": "10"
+            },
+            "hit": "4",
+            "block": "-2",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": "Can be rapid canceled"
+        },
+        {
+            "move_name": "Standing Light Kick",
+            "command": {
+                "classic": "LK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "11"
+            },
+            "hit": "3",
+            "block": "-2",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Standing Medium Punch",
+            "command": {
+                "classic": "MP",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-14",
+                "recovery": "21"
+            },
+            "hit": "1",
+            "block": "-6",
+            "cancel": "*",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-4000",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": "Can only be canceled into Departure: Shadow"
+        },
+        {
+            "move_name": "Standing Medium Kick",
+            "command": {
+                "classic": "MK",
+                "modern": "M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-10",
+                "recovery": "19"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "C",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Standing Heavy Punch",
+            "command": {
+                "classic": "HP",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-13",
+                "recovery": "22"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "C",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent\nAdds +25 frames of advantage on a Punish Counter"
+        },
+        {
+            "move_name": "Standing Heavy Kick",
+            "command": {
+                "classic": "HK",
+                "modern": "H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-15",
+                "recovery": "17"
+            },
+            "hit": "7",
+            "block": "2",
+            "cancel": "*",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-4000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Can only be canceled into Departure: Shadow"
+        },
+        {
+            "move_name": "Crouching Light Punch",
+            "command": {
+                "classic": "2LP",
+                "modern": "2L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "4",
+                "active": "4-5",
+                "recovery": "11"
+            },
+            "hit": "4",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "High",
+            "miscellaneous": "Can be rapid canceled"
+        },
+        {
+            "move_name": "Crouching Light Kick",
+            "command": {
+                "classic": "2LK",
+                "modern": "[A+L]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-7",
+                "recovery": "10"
+            },
+            "hit": "2",
+            "block": "-2",
+            "cancel": "*",
+            "damage": "200",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "250",
+                "dguard": "-500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Low",
+            "miscellaneous": "Can be rapid canceled\nCan only be canceled into Departure: Shadow"
+        },
+        {
+            "move_name": "Crouching Medium Punch",
+            "command": {
+                "classic": "2MP",
+                "modern": "[A+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "7",
+                "active": "7-10",
+                "recovery": "14"
+            },
+            "hit": "6",
+            "block": "-2",
+            "cancel": "C",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Crouching Medium Kick",
+            "command": {
+                "classic": "2MK",
+                "modern": "2M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-11",
+                "recovery": "17"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "*",
+            "damage": "700",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-6000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Low",
+            "miscellaneous": "Can only be canceled into Departure: Shadow"
+        },
+        {
+            "move_name": "Crouching Heavy Punch",
+            "command": {
+                "classic": "2HP",
+                "modern": "2H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-14",
+                "recovery": "20"
+            },
+            "hit": "1",
+            "block": "-6",
+            "cancel": "C",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-8000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Forces the opponent into a standing position"
+        },
+        {
+            "move_name": "Crouching Heavy Kick",
+            "command": {
+                "classic": "2HK",
+                "modern": "",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-12",
+                "recovery": "21"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Low",
+            "miscellaneous": "Knockdown time extended when the attack lands as a Punish Counter, and changes to Hard Knockdown"
+        },
+        {
+            "move_name": "Jumping Light Punch",
+            "command": {
+                "classic": "LP",
+                "modern": "L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-14",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Jumping Light Kick",
+            "command": {
+                "classic": "LK",
+                "modern": "[A+L]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "6",
+                "active": "6-13",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "300",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "500",
+                "dguard": "-1500",
+                "punish": "-2000"
+            },
+            "sa_gauge_gain": "300",
+            "attribute": "Mid",
+            "miscellaneous": "Has cross-up attack properties"
+        },
+        {
+            "move_name": "Jumping Medium Punch",
+            "command": {
+                "classic": "MP",
+                "modern": "[A+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "12",
+                "active": "12-14",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Jumping Medium Kick",
+            "command": {
+                "classic": "MK",
+                "modern": "M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "7",
+                "active": "7-12",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "600",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Jumping Heavy Punch",
+            "command": {
+                "classic": "HP",
+                "modern": "[A+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "9",
+                "active": "9-13",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": "Forces a slam knockdown on counter or Punish Counter when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Jumping Heavy Kick",
+            "command": {
+                "classic": "HK",
+                "modern": "H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-16",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-4000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Guillotinna",
+            "command": {
+                "classic": "6MK",
+                "modern": "6M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-23",
+                "recovery": "19"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "",
+            "damage": "700",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Malice",
+            "command": {
+                "classic": "3HP",
+                "modern": "3H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "16",
+                "active": "16-18",
+                "recovery": "31"
+            },
+            "hit": "D",
+            "block": "-14",
+            "cancel": "",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "3000",
+                "dguard": "-4000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Low",
+            "miscellaneous": "Knockdown time extended when attack lands as a counter or Punish Counter"
+        },
+        {
+            "move_name": "Bylina",
+            "command": {
+                "classic": "6HK",
+                "modern": "6H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "11",
+                "active": "11-16(11-12, 13-16)",
+                "recovery": "24"
+            },
+            "hit": "D",
+            "block": "-5",
+            "cancel": "C",
+            "damage": "900",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2500",
+                "dguard": "-5000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High",
+            "miscellaneous": "Forces a juggle state when hitting a mid-air opponent"
+        },
+        {
+            "move_name": "Grom Strelka(1)",
+            "command": {
+                "classic": "4MP",
+                "modern": "4M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "8",
+                "active": "8-10",
+                "recovery": "16"
+            },
+            "hit": "5",
+            "block": "-1",
+            "cancel": "C",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1500",
+                "dguard": "-3000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "400",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Grom Strelka(2)",
+            "command": {
+                "classic": "4MP>MP",
+                "modern": "4M>M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "10",
+                "active": "10-12",
+                "recovery": "20"
+            },
+            "hit": "3",
+            "block": "-6",
+            "cancel": "C",
+            "damage": "500",
+            "combo_scaling": "Combo scaling 20%",
+            "drive_gauge": {
+                "hit": "800",
+                "dguard": "-2000",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "400",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Zilant",
+            "command": {
+                "classic": "HK>HP",
+                "modern": "H>H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-22",
+                "recovery": "20"
+            },
+            "hit": "3",
+            "block": "-3",
+            "cancel": "C",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2000",
+                "punish": "-4000"
+            },
+            "sa_gauge_gain": "500",
+            "attribute": "High",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Zilant Mid",
+            "command": {
+                "classic": "HK>HP>HP",
+                "modern": "H>H>H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "21",
+                "active": "21-23",
+                "recovery": "22"
+            },
+            "hit": "3",
+            "block": "-4",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Mid",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Zilant Low",
+            "command": {
+                "classic": "HK>HP>HK",
+                "modern": "H>H>4H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "21",
+                "active": "21-23",
+                "recovery": "22"
+            },
+            "hit": "3",
+            "block": "-4",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-5000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "Low",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "L Triglav",
+            "command": {
+                "classic": "22LP",
+                "modern": "22L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-31",
+                "recovery": "55 total frames"
+            },
+            "hit": "D",
+            "block": "-2",
+            "cancel": "SA3",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "M Triglav",
+            "command": {
+                "classic": "22MP",
+                "modern": "5SP>456",
+                "modern_manual": "22M"
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-31",
+                "recovery": "55 total frames"
+            },
+            "hit": "D",
+            "block": "-2",
+            "cancel": "SA3",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "H Triglav",
+            "command": {
+                "classic": "22HP",
+                "modern": "22H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "22",
+                "active": "22-31",
+                "recovery": "55 total frames"
+            },
+            "hit": "D",
+            "block": "-2",
+            "cancel": "SA3",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "OD L Triglav",
+            "command": {
+                "classic": "22[LP+MP]",
+                "modern": "22[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-39",
+                "recovery": "53 total frames"
+            },
+            "hit": "D",
+            "block": "3",
+            "cancel": "SA2",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "OD M Triglav",
+            "command": {
+                "classic": "22[LP+HP]",
+                "modern": "5[A+SP]>456",
+                "modern_manual": "22[L+H]"
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-39",
+                "recovery": "53 total frames"
+            },
+            "hit": "D",
+            "block": "3",
+            "cancel": "SA2",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "OD H Triglav",
+            "command": {
+                "classic": "22[MP+HP]",
+                "modern": "22[M+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-39",
+                "recovery": "53 total frames"
+            },
+            "hit": "D",
+            "block": "3",
+            "cancel": "SA2",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "L Stribog",
+            "command": {
+                "classic": "236LP",
+                "modern": "1[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "16",
+                "active": "16-21",
+                "recovery": "49 total frames"
+            },
+            "hit": "D",
+            "block": "-10",
+            "cancel": "SA3",
+            "damage": "1000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High",
+            "miscellaneous": "Increases the Drive Gauge by 10,000 during a Perfect Parry\nClashes with projectiles (Once)"
+        },
+        {
+            "move_name": "M Stribog",
+            "command": {
+                "classic": "236MP",
+                "modern": "2[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-26(20-22, 24-26)",
+                "recovery": "53 total frames"
+            },
+            "hit": "D",
+            "block": "-8",
+            "cancel": "SA3",
+            "damage": "1200",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High",
+            "miscellaneous": "Increases the Drive Gauge by 10,000 during a Perfect Parry\nClashes with projectiles (Once)"
+        },
+        {
+            "move_name": "H Stribog",
+            "command": {
+                "classic": "236HP",
+                "modern": "3[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "28",
+                "active": "28-42(28-30, 40-42)",
+                "recovery": "61 total frames"
+            },
+            "hit": "D",
+            "block": "4",
+            "cancel": "SA3",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "-3500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High",
+            "miscellaneous": "Increases the Drive Gauge by 10,000 during a Perfect Parry\nClashes with projectiles (Once)\n3 frames of recovery added on Perfect Parry"
+        },
+        {
+            "move_name": "OD Stribog",
+            "command": {
+                "classic": "236[P+P]",
+                "modern": "2[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "19",
+                "active": "19-30(19-21, 28-30)",
+                "recovery": "52 total frames"
+            },
+            "hit": "D",
+            "block": "2",
+            "cancel": "SA2",
+            "damage": "1000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-3500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High",
+            "miscellaneous": "Increases the Drive Gauge by 10,000 during a Perfect Parry\nClashes with projectiles (Once)\n3 frames of recovery added on Perfect Parry\nOnly the first attack can be canceled into Super Art 2/Super Art 3/Critical Art"
+        },
+        {
+            "move_name": "L Departure",
+            "command": {
+                "classic": "214LP",
+                "modern": "214L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "150",
+                "active": "150-159",
+                "recovery": "50 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20％",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "M Departure",
+            "command": {
+                "classic": "214MP",
+                "modern": "214M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "150",
+                "active": "150-159",
+                "recovery": "50 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20％",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "H Departure",
+            "command": {
+                "classic": "214HP",
+                "modern": "214H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "150",
+                "active": "150-159",
+                "recovery": "50 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20％",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "OD L Departure",
+            "command": {
+                "classic": "214[LP+MP]",
+                "modern": "214[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "110",
+                "active": "110-149(110-119, 140-149)",
+                "recovery": "40 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "OD M Departure",
+            "command": {
+                "classic": "214[LP+HP]",
+                "modern": "214[L+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "110",
+                "active": "110-149(110-119, 140-149)",
+                "recovery": "40 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "OD H Departure",
+            "command": {
+                "classic": "214[MP+HP]",
+                "modern": "214[M+H]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "110",
+                "active": "110-149(110-119, 140-149)",
+                "recovery": "40 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Departure: Window",
+            "command": {
+                "classic": "214[LP+MP]",
+                "modern": "214[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "44 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Completely invincible from frames 6 - 25\nConsidered airborne from frame 26\nCan perform moves from frame 31"
+        },
+        {
+            "move_name": "Departure: Shadow",
+            "command": {
+                "classic": "214HP",
+                "modern": "214H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "40 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Amnesia",
+            "command": {
+                "classic": "22K",
+                "modern": "6SP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "3",
+                "active": "3-20",
+                "recovery": "35"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 50％※Immediate scaling 60％",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "1000",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Drive Gauge increases by 10,000 if the move is successful\nFires a projectile if the move is successful\n* Combo scaling occurs after the 3rd hit"
+        },
+        {
+            "move_name": "OD Amnesia",
+            "command": {
+                "classic": "22[K+K]",
+                "modern": "6[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "1-20",
+                "recovery": "35"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Starter scaling 50％※Immediate scaling 60％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-3000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "1200",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Fires a projectile if the move is successful\n* Combo scaling occurs after the 3rd hit"
+        },
+        {
+            "move_name": "L Torbalan",
+            "command": {
+                "classic": "236LK",
+                "modern": "236L",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "22",
+                "active": "",
+                "recovery": "50 total frames"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "SA3",
+            "damage": "800",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Start up value listed is when the attack is performed at close range"
+        },
+        {
+            "move_name": "M Torbalan",
+            "command": {
+                "classic": "236MK",
+                "modern": "236M",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "26",
+                "active": "",
+                "recovery": "50 total frames"
+            },
+            "hit": "6",
+            "block": "-8",
+            "cancel": "SA3",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "Mid-Projectile",
+            "miscellaneous": "Start up value listed is when the attack is performed at close range"
+        },
+        {
+            "move_name": "H Torbalan",
+            "command": {
+                "classic": "236HK",
+                "modern": "236H",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "26",
+                "active": "",
+                "recovery": "50 total frames"
+            },
+            "hit": "6",
+            "block": "-8",
+            "cancel": "SA3",
+            "damage": "1000",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "1000",
+                "dguard": "-2500",
+                "punish": "-3000"
+            },
+            "sa_gauge_gain": "600",
+            "attribute": "Low-Projectile",
+            "miscellaneous": "Start up value listed is when the attack is performed at close range"
+        },
+        {
+            "move_name": "OD Torbalan",
+            "command": {
+                "classic": "236[K+K]",
+                "modern": "236[FULL+FULL]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "22",
+                "active": "",
+                "recovery": "50 total frames"
+            },
+            "hit": "D",
+            "block": "25",
+            "cancel": "SA2",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-5000",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "800",
+            "attribute": "High-Projectile",
+            "miscellaneous": "Start up value listed is when the attack is performed at close range\nOnly the first attack can be canceled into Super Art 2/Super Art 3/Critical Art"
+        },
+        {
+            "move_name": "Embrace",
+            "command": {
+                "classic": "214K",
+                "modern": "4SP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "26",
+                "active": "",
+                "recovery": "72 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "1800",
+            "combo_scaling": "Immediate scaling 10%",
+            "drive_gauge": {
+                "hit": "2500",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "3000",
+            "attribute": "Throw",
+            "miscellaneous": "With Classic Controls\nDoes 2070 individual damage when the attack lands as a Punish Counter\nStart up value listed is when the attack is performed at close range\n\nWith Modern Controls\nDoes 1656 individual damage when the attack lands as a Punish Counter"
+        },
+        {
+            "move_name": "OD Embrace",
+            "command": {
+                "classic": "214[K+K]",
+                "modern": "4[A+SP]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "26",
+                "active": "",
+                "recovery": "72 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "2600",
+            "combo_scaling": "Immediate scaling 10%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "3000",
+            "attribute": "Throw",
+            "miscellaneous": "With Classic Controls\nDoes 2990 individual damage when the attack lands as a Punish Counter\nStart up value listed is when the attack is performed at close range\n\nWith Modern Controls\nDoes 2392 individual damage when the attack lands as a Punish Counter"
+        },
+        {
+            "move_name": "SA1 Chornobog",
+            "command": {
+                "classic": "236236P",
+                "modern": "5[H+SP]",
+                "modern_manual": "236236L"
+            },
+            "frame": {
+                "startup": "8",
+                "active": "",
+                "recovery": "84 total frames"
+            },
+            "hit": "D",
+            "block": "-33",
+            "cancel": "",
+            "damage": "2000",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-2500",
+                "punish": "-5000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Invincible to strikes and throws from frames 1 - 10\nMinimum guaranteed damage is 30%\nValues do not change on counter or Punish Counter"
+        },
+        {
+            "move_name": "SA2 Lovushka",
+            "command": {
+                "classic": "214214P",
+                "modern": "[H+SP]",
+                "modern_manual": "214214M"
+            },
+            "frame": {
+                "startup": "29",
+                "active": "",
+                "recovery": "13 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "2000",
+            "combo_scaling": "Starter scaling 25％※Immediate scaling 25％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-4000",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "HighMidLowMid",
+            "miscellaneous": "Minimum guaranteed damage is 40%\nValues do not change on counter or Punish Counter\n* Combo scaling occurs after the 3rd hit"
+        },
+        {
+            "move_name": "SA3 Interdiction",
+            "command": {
+                "classic": "236236K",
+                "modern": "SP",
+                "modern_manual": "236236H"
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-23",
+                "recovery": "62"
+            },
+            "hit": "D",
+            "block": "-50",
+            "cancel": "",
+            "damage": "4000",
+            "combo_scaling": "*Immediate scaling 10%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-7500",
+                "punish": "-15000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible from frames 1 - 23\nMinimum guaranteed damage is 50%\nValues do not change on counter or Punish Counter\n* Can only be canceled into from special moves"
+        },
+        {
+            "move_name": "CA Interdiction",
+            "command": {
+                "classic": "236236K",
+                "modern": "SP",
+                "modern_manual": "236236H"
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-23",
+                "recovery": "62"
+            },
+            "hit": "D",
+            "block": "-50",
+            "cancel": "",
+            "damage": "4500",
+            "combo_scaling": "*Immediate scaling 10%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-10000",
+                "punish": "-20000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Completely invincible from frames 1 - 23\nMinimum guaranteed damage is 50%\nValues do not change on counter or Punish Counter\n* Can only be canceled into from special moves"
+        },
+        {
+            "move_name": "Ravina",
+            "command": {
+                "classic": "56[LP+LK]",
+                "modern": "56[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Starter scaling 40%Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "2000",
+            "attribute": "Throw",
+            "miscellaneous": "Properties change to the following when the attack lands as a Punish Counter:\n- Deals 2040 damage\n- Super Art gauge increases by 4000\n- Forces a hard knockdown"
+        },
+        {
+            "move_name": "Uragan",
+            "command": {
+                "classic": "4[LP+LK]",
+                "modern": "4[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "23"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Starter scaling 40%Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "2000",
+            "attribute": "Throw",
+            "miscellaneous": "Properties change to the following when the attack lands as a Punish Counter:\n- Deals 2040 damage\n- Super Art gauge increases by 4000\n- Forces a hard knockdown"
+        },
+        {
+            "move_name": "Tornado",
+            "command": {
+                "classic": "[LP+LK]",
+                "modern": "[L+M]",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "5",
+                "active": "5-7",
+                "recovery": "3 frame(s) after landing"
+            },
+            "hit": "D",
+            "block": "",
+            "cancel": "",
+            "damage": "1200",
+            "combo_scaling": "Immediate scaling 20%",
+            "drive_gauge": {
+                "hit": "2000",
+                "dguard": "0",
+                "punish": "-10000"
+            },
+            "sa_gauge_gain": "2000",
+            "attribute": "Throw",
+            "miscellaneous": "Properties change to the following when the attack lands as a Punish Counter:\n- Deals 2040 damage\n- Super Art gauge increases by 4000\n- Forces a hard knockdown"
+        },
+        {
+            "move_name": "Forward Dash",
+            "command": {
+                "classic": "66",
+                "modern": "66",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "22 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": ""
+        },
+        {
+            "move_name": "Backward Dash",
+            "command": {
+                "classic": "44",
+                "modern": "44",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "23 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Invincible to throws from frame 1 to frame 15."
+        },
+        {
+            "move_name": "Drive Impact: Espada",
+            "command": {
+                "classic": "[HP+HK]",
+                "modern": "DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "26",
+                "active": "26-27",
+                "recovery": "35"
+            },
+            "hit": "D",
+            "block": "-3",
+            "cancel": "",
+            "damage": "800",
+            "combo_scaling": "Starter scaling 20%",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "-5000",
+                "punish": "-15000"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Super Armor for 2 attacks from frames 1 - 27\nProduces a wall splat if the pushback on hit causes the opponent to connect with the stage wall\nOn Punish Counter or after a successful hit after Super Armor absorbs a hit, the following properties change:\n- Produces a crumple stun if the opponent is standing on the ground\n- Forces a spinning knockdown when hitting a mid-air opponent\n- Super Art gauge increases by 3000"
+        },
+        {
+            "move_name": "Drive Reversal (while blocking): Exilio",
+            "command": {
+                "classic": "6[HP+HK]",
+                "modern": "6DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "20",
+                "active": "20-22",
+                "recovery": "26"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Recoverable damage\nCompletely invincible on frames 1 - 22\n5 frames of recovery added on hit"
+        },
+        {
+            "move_name": "Drive Reversal (while recovering): Exilio",
+            "command": {
+                "classic": "6[HP+HK]",
+                "modern": "6DI",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "18",
+                "active": "18-20",
+                "recovery": "26"
+            },
+            "hit": "D",
+            "block": "-6",
+            "cancel": "",
+            "damage": "500",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "High",
+            "miscellaneous": "Recoverable damage\nCompletely invincible on frames 1 - 20\n5 frames of recovery added on hit"
+        },
+        {
+            "move_name": "Drive Parry",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "[*2] 1-12",
+                "recovery": "33"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*1",
+            "damage": "0",
+            "combo_scaling": "",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "*1 Can be canceled from the 4th frame via Drive Rush\n*2 Parry hitbox is extended for as long as the buttons are held\nOnly blocks can be performed during the recovery period\nAlways in Punish Counter state during execution."
+        },
+        {
+            "move_name": "Perfect Parry (strike)",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "",
+                "recovery": "1"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "Starter scaling 50％",
+            "drive_gauge": {
+                "hit": "",
+                "dguard": "",
+                "punish": ""
+            },
+            "sa_gauge_gain": "",
+            "attribute": "",
+            "miscellaneous": "Perfect Parry activates when an attack is absorbed on the frame a parry is input, or on the next frame. (For high and overhead attacks, the player must press the direction away from the opponent. For low attacks, down and back)\nIf no direction is inputted the result will be a regular parry with an additional Drive increase of 3000.\nFully invincible for 5 frames once recovery is over (invincibility not granted if you continue the parry)\nThe player on the receiving end of a Perfect Parry cannot cancel and is forced into a Punish Counter state until their move is finished"
+        },
+        {
+            "move_name": "Perfect Parry (projectile)",
+            "command": {
+                "classic": "[MP+MK]",
+                "modern": "DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "1",
+                "active": "",
+                "recovery": "10"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "",
+            "damage": "0",
+            "combo_scaling": "Starter scaling 50％",
+            "drive_gauge": {
+                "hit": "",
+                "dguard": "",
+                "punish": ""
+            },
+            "sa_gauge_gain": "",
+            "attribute": "",
+            "miscellaneous": "Perfect Parry activates when an attack is absorbed on the frame a parry is input, or on the next frame\nNo screen freeze occurs.\nThe player on the receiving end of a Perfect Parry cannot cancel and is forced into a Punish Counter state until their move is finished"
+        },
+        {
+            "move_name": "Parry Drive Rush",
+            "command": {
+                "classic": "66",
+                "modern": "66",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "45 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*",
+            "damage": "0",
+            "combo_scaling": "Multiplier scaling 15％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Screen freeze occurs until the 10th frame\n* Can be canceled into an attack on the 9th frame of the move\n   Can be canceled into actions other than a parry from the 24th frame"
+        },
+        {
+            "move_name": "Cancel Drive Rush",
+            "command": {
+                "classic": "6656[MP+MK]",
+                "modern": "6656DP",
+                "modern_manual": ""
+            },
+            "frame": {
+                "startup": "",
+                "active": "",
+                "recovery": "46 total frames"
+            },
+            "hit": "",
+            "block": "",
+            "cancel": "*",
+            "damage": "0",
+            "combo_scaling": "Multiplier scaling 15％",
+            "drive_gauge": {
+                "hit": "0",
+                "dguard": "0",
+                "punish": "0"
+            },
+            "sa_gauge_gain": "0",
+            "attribute": "",
+            "miscellaneous": "Screen freeze occurs until the 9th frame\n* Can be canceled into an attack from the 10th frame of the move\n   Can be canceled into actions other than a parry from the 25th frame"
+        }
+    ]
+}
