@@ -63,7 +63,9 @@ scanner-cpp/
 ├── raster_normalizer.cpp / .h  # Frame normalization to 1920x1080
 ├── input_tracker.cpp / .h      # Input history & control type tracking
 ├── gauge.cpp / .h              # HP/Drive/SA gauge detection
-├── frame_meter.cpp / .h        # Frame meter detection
+├── frame_meter.cpp / .h        # Frame meter bar detection
+├── attack_panel.cpp / .h       # Center attack-data panel OCR (Damage / Combo Damage)
+├── frame_meter_tracker.cpp / .h # Measured action segments and outcome facts
 ├── test_smoke.cpp              # Callback API smoke test
 ├── test_calibration.cpp        # Calibration test
 ├── test_in_battle.cpp          # Gauge test (full video scan)

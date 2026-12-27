@@ -1,5 +1,6 @@
 #include "frame_meter.h"
 #include "frame_meter_tracker.h"
+#include "attack_panel.h"
 #include "input_tracker.h"
 #include "hp_gauge.h"
 #include "drive_gauge.h"
@@ -127,8 +128,9 @@ int main(int argc, char *argv[])
     }
 
     FrameMeterDetector meter;
-    meter.set_template_pack_path(template_pack);
-    meter.init_templates();
+    AttackPanelReader panel_reader;
+    panel_reader.set_template_pack_path(template_pack);
+    panel_reader.init_templates();
     FrameMeterTracker tracker;
 
     InputTracker inputs;
@@ -221,7 +223,7 @@ int main(int argc, char *argv[])
         FrameMeterBars bars;
         const bool bars_ok = meter.read_bars(norm, bars);
         PanelData panel;
-        meter.read_panel(norm, panel);
+        panel_reader.read(norm, panel);
 
         // Gauge detectors expect the absolute timer top edge (calibration
         // result for standard 1080p footage).

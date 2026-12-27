@@ -2,6 +2,7 @@
 #define FRAME_METER_TRACKER_H
 
 #include "frame_meter.h"
+#include "attack_panel.h"
 #include <deque>
 #include <string>
 #include <vector>

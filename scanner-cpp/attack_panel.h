@@ -1,0 +1,45 @@
+#ifndef ATTACK_PANEL_H
+#define ATTACK_PANEL_H
+
+#include <opencv2/core.hpp>
+#include <array>
+#include <string>
+
+namespace st6
+{
+    // Center attack-data panel ("Damage" / "Combo Damage" rows).
+    // -1 means unreadable / not present.
+    struct PanelData
+    {
+        bool available = false;
+        int p1_damage = -1;
+        int p2_damage = -1;
+        int p1_combo = -1;
+        int p2_combo = -1;
+    };
+
+    // Reads the center attack-data panel numbers using the num/*.png digit
+    // templates. Independent from the frame meter bar reader.
+    class AttackPanelReader
+    {
+    public:
+        AttackPanelReader();
+        ~AttackPanelReader();
+
+        void set_template_pack_path(const std::string &path);
+        void init_templates();
+
+        // Read the center attack-data panel from a normalized 1920x1080 BGR frame.
+        bool read(const cv::Mat &normalized_frame, PanelData &out) const;
+
+    private:
+        std::string template_pack_path_;
+        std::array<cv::Mat, 10> digit_templates_;
+        bool templates_loaded_ = false;
+
+        bool read_number(const cv::Mat &gray, int x0, int x1, int y0, int y1, int &value) const;
+    };
+
+} // namespace st6
+
+#endif // ATTACK_PANEL_H

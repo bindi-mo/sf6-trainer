@@ -37,6 +37,7 @@ add_library(st6_scanner SHARED
     drive_gauge.cpp
     frame_meter.cpp
     frame_meter_tracker.cpp
+    attack_panel.cpp
 )
 
 # Test executables
@@ -58,7 +59,7 @@ endif()
 add_executable(test_match_flow test_match_flow.cpp)
 target_link_libraries(test_match_flow PRIVATE st6_scanner)
 
-add_executable(test_frame_meter test_frame_meter.cpp frame_meter.cpp frame_meter_tracker.cpp input_tracker.cpp hp_gauge.cpp drive_gauge.cpp)
+add_executable(test_frame_meter test_frame_meter.cpp frame_meter.cpp frame_meter_tracker.cpp attack_panel.cpp input_tracker.cpp hp_gauge.cpp drive_gauge.cpp)
 target_include_directories(test_frame_meter PRIVATE
     ${OpenCV_INSTALL_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}

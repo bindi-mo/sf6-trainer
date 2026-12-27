@@ -59,17 +59,6 @@ namespace st6
         bool visible = false;
     };
 
-    // Center attack-data panel ("Damage" / "Combo Damage" rows).
-    // -1 means unreadable / not present.
-    struct PanelData
-    {
-        bool available = false;
-        int p1_damage = -1;
-        int p2_damage = -1;
-        int p1_combo = -1;
-        int p2_combo = -1;
-    };
-
     struct MeterRun
     {
         FmState state = FmState::Empty;
@@ -81,7 +70,7 @@ namespace st6
     // Extract consecutive runs. By default only bright (current timeline) cells.
     std::vector<MeterRun> fm_extract_runs(const FrameMeterBar &bar, bool bright_only = true);
 
-    // Compact text form, e.g. "G3M3R7" (letters: G/A/R/S/C/P/I/O).
+    // Compact text form, e.g. "G3 A3 R7" (letters: G/A/R/Y/C/P/I/O).
     std::string fm_runs_to_string(const std::vector<MeterRun> &runs);
 
     // Legacy structures kept so existing includes keep compiling.
@@ -111,15 +100,10 @@ namespace st6
         ~FrameMeterDetector();
 
         void set_config(const FrameMeterConfig &cfg);
-        void set_template_pack_path(const std::string &path);
-        void init_templates();
         void reset() {}
 
         // Read both player bars from a normalized 1920x1080 BGR frame.
         bool read_bars(const cv::Mat &normalized_frame, FrameMeterBars &out) const;
-
-        // Read the center attack-data panel (damage / combo damage numbers).
-        bool read_panel(const cv::Mat &normalized_frame, PanelData &out) const;
 
         // Compatibility wrapper: returns a reading derived from the rightmost
         // bright block of P1's bar (no latch / no digit OCR).
@@ -127,11 +111,6 @@ namespace st6
 
     private:
         FrameMeterConfig config_;
-        std::string template_pack_path_;
-        std::array<cv::Mat, 10> digit_templates_;
-        bool templates_loaded_ = false;
-
-        bool read_number(const cv::Mat &gray, int x0, int x1, int y0, int y1, int &value) const;
     };
 
 } // namespace st6

@@ -2259,8 +2259,6 @@ extern "C"
             fmc.roi_y_start = hud_offset::FRAME_METER_Y;
             fmc.roi_y_end = hud_offset::FRAME_METER_Y + 32;
             impl->frame_meter_detector->set_config(fmc);
-            impl->frame_meter_detector->set_template_pack_path(impl->template_pack_path);
-            impl->frame_meter_detector->init_templates();
             impl->frame_meter_detector_initialized = true;
         }
 
