@@ -14,13 +14,13 @@ All output and reference directories (specified via `-o / --html-dir` and `-j / 
 
 Command-line arguments are controlled using `argparse`. Default values are explicitly displayed during help output (`formatter_class=argparse.ArgumentDefaultsHelpFormatter`).
 
-| Argument | Type | Default | Description | 
-| ----- | ----- | ----- | ----- | 
-| `--fetch` | bool | `False` | Executes HTML fetching. | 
-| `--force` | bool | `False` | Forces overwriting HTML fetching (`--fetch --force`) and/or JSON conversion (`--force`). | 
-| `-o`, `--html-dir` | path | `./html_cache` | Directory path for saving and referencing HTML cache files (relative to script location). | 
-| `-j`, `--json-dir` | path | `./sf6_json_output` | Directory path for generated JSON files (relative to script location). | 
-| `-c`, `--character` | string | `all` | Processes a specific character ID (e.g., `luke`, `ryu`), defaulting to all characters. | 
+| Argument | Type | Default | Description |
+| ----- | ----- | ----- | ----- |
+| `--fetch` | bool | `False` | Executes HTML fetching. |
+| `--force` | bool | `False` | Forces overwriting HTML fetching (`--fetch --force`) and/or JSON conversion (`--force`). |
+| `-o`, `--html-dir` | path | `./html_cache` | Directory path for saving and referencing HTML cache files (relative to script location). |
+| `-j`, `--json-dir` | path | `./sf6_json_output` | Directory path for generated JSON files (relative to script location). |
+| `-c`, `--character` | string | `all` | Processes a specific character ID (e.g., `luke`, `ryu`), defaulting to all characters. |
 
 ## 4. Execution Control Matrix
 
@@ -72,6 +72,7 @@ Behavior branches based on combinations of CLI flags as follows:
 
 * Target URLs use the format without language codes: `https://www.streetfighter.com/6/character/{char_id}/frame`
 * `<br>` / `<br/>` tags within text cells such as `miscellaneous` are replaced with newline characters `\n` upon extraction.
+* Output JSON files MUST use LF (`\n`) line endings regardless of the OS.
 
 ### 5.2 `active` Frame Parsing Structure
 
@@ -110,7 +111,14 @@ Dynamically extracts the character's vitality value from the HTML content.
 * When a specific character is specified via the CLI option `-c <character_id>`, the script searches the `DEFAULT_CHARACTERS` list for the corresponding `character_id` and uses its matching `name` for the JSON output's `character_name`.
 * If the specified `character_id` does not exist in `DEFAULT_CHARACTERS`, or if no `name` is defined, the `character_id` converted to uppercase (`.upper()`) is set as the `character_name`.
 
-### 6.2 JSON Schema Example
+### 6.2 During Move Specification (`during_moves`)
+
+* Rows whose `move_name` cell contains `(During <Master technique name>)` (e.g., `(During Sinister Slide)`) are moves that can be input while the parent move is being performed.
+* The parent is identified by the name in the parentheses. The move is attached to the most recent move with the same `move_name` that appears before it in the table.
+* Attached moves are stored in the parent's `during_moves` array, with `move_name`, `command` (`classic` / `modern` / `modern_manual`), and `frame` (from the `During` row).
+* If the parent name is not found among the moves (e.g., state names such as `(During a jump)`), the row is kept as a normal move.
+
+### 6.3 JSON Schema Example
 
 ```json
 {
