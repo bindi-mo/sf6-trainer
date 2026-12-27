@@ -1,4 +1,4 @@
-//! Phase 9: st6_llm_worker subprocess.
+//! Phase 9: sf6_llm_worker subprocess.
 //!
 //! Standalone executable that runs llama.cpp (LFM3-1.7B GGUF) as a child process.
 //! Communicates with the Rust backend via Named Pipe (Windows) using JSONL framing.
@@ -16,19 +16,19 @@ use crate::protocol::{
 };
 
 /// Default pipe name.
-const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\st6_llm_worker";
+const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\sf6_llm_worker";
 
 #[tokio::main]
 async fn main() {
     let args = Args::parse();
 
     eprintln!(
-        "[st6_llm_worker] Starting worker, pipe={}, model={}",
+        "[sf6_llm_worker] Starting worker, pipe={}, model={}",
         args.pipe_name, args.model_path
     );
 
     if let Err(e) = run_worker(&args).await {
-        eprintln!("[st6_llm_worker] Fatal error: {}", e);
+        eprintln!("[sf6_llm_worker] Fatal error: {}", e);
         exit(1);
     }
 }
@@ -69,7 +69,7 @@ impl Args {
                     pipe_name = argv.next().expect("Missing value for --pipe-name")
                 }
                 _ => {
-                    eprintln!("[st6_llm_worker] Unknown argument: {}", arg);
+                    eprintln!("[sf6_llm_worker] Unknown argument: {}", arg);
                 }
             }
         }
@@ -87,12 +87,12 @@ async fn run_worker(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     // Load the model
     let mut model = Model::new();
     model.load(&args.model_path, args.ctx_size, args.gpu_layers)?;
-    eprintln!("[st6_llm_worker] Model loaded successfully");
+    eprintln!("[sf6_llm_worker] Model loaded successfully");
 
     // Create Named Pipe server loop
     loop {
         eprintln!(
-            "[st6_llm_worker] Waiting for pipe connection: {}",
+            "[sf6_llm_worker] Waiting for pipe connection: {}",
             args.pipe_name
         );
 
@@ -103,15 +103,15 @@ async fn run_worker(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 
         // Wait for client to connect
         pipe.connect().await.map_err(|e| format!("Failed to connect pipe: {}", e))?;
-        eprintln!("[st6_llm_worker] Client connected");
+        eprintln!("[sf6_llm_worker] Client connected");
 
         // Handle the connection
         if let Err(e) = handle_connection(pipe, &mut model).await {
-            eprintln!("[st6_llm_worker] Connection error: {}", e);
+            eprintln!("[sf6_llm_worker] Connection error: {}", e);
         }
 
         eprintln!(
-            "[st6_llm_worker] Client disconnected, waiting for next connection"
+            "[sf6_llm_worker] Client disconnected, waiting for next connection"
         );
     }
 }

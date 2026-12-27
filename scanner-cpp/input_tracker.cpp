@@ -22,7 +22,7 @@
 using namespace cv;
 using namespace std;
 
-namespace st6
+namespace sf6
 {
     namespace
     {
@@ -1270,4 +1270,4 @@ namespace st6
         return nullptr;
     }
 
-} // namespace st6
+} // namespace sf6

@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace st6
+namespace sf6
 {
 
     // SA gauge ROIs in canonical 1920x1080 coordinates.
@@ -180,6 +180,6 @@ namespace st6
         int apply_latch(int player_index, int raw_level);
     };
 
-} // namespace st6
+} // namespace sf6
 
 #endif // SA_GAUGE_H

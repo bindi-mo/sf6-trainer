@@ -48,10 +48,10 @@
 - The 3 PostRound skips (150 frames each) now read/discard 149 frames and read the target frame: 447 discard reads cost 2.85 s (~6.4 ms/frame) versus ~91 s for the 3 seeks.
 - `open.find_fight_frame` improved by 2.6 s by removing the redundant seek to 0 and reading through the 84 fight-intro frames instead of seeking forward.
 - Remaining scan cost is now dominated by `cap.read` (54.25%, ~8.0 ms/frame), `analyze_battle_frame` (32.87%: normalize 13.73%, SA detect 12.37%, HP 3.20%, Drive 2.27%), black-frame check (5.87%), and round-end logo detection (3.83%).
-- Normal Release build was rebuilt after measurement and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Normal Release build was rebuilt after measurement and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 
 ## Done Criteria
 - PostRound skips and the `find_fight_frame` forward skip use sequential read-and-discard with no behavior change.
 - `cap.set` is no longer called in `scanner_scan`.
 - Wall time improved and profile run produces identical round/match results.
-- Normal Release build succeeds and `src-tauri/st6_scanner.dll` is the normal version.
+- Normal Release build succeeds and `src-tauri/sf6_scanner.dll` is the normal version.

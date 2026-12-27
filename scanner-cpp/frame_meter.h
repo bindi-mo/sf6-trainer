@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace st6
+namespace sf6
 {
 
     // Frame meter geometry measured from 1920x1080 footage.
@@ -115,6 +115,6 @@ namespace st6
         FrameMeterConfig config_;
     };
 
-} // namespace st6
+} // namespace sf6
 
 #endif // FRAME_METER_H

@@ -9,7 +9,7 @@ Make the input-history feature in `scanner-cpp/` work, and get the verification 
 - Target video: `E:\OBS\StreetFighter6\2026-12-08 03-01-57.mkv` (1920x1080 via C++ capture, 60fps, starts at 0F)
 - Verification range: 880F–3200F / P1=classic, P2=modern
 - Build: **Debug** (Release restricts output and ROI saving)
-- DLL name: `st6_scanner.dll` (unchanged)
+- DLL name: `sf6_scanner.dll` (unchanged)
 - Gauge output is out of scope. The probe deals with inputs only.
 
 ### Facts measured from the screen (screenshots and video frames)
@@ -124,7 +124,7 @@ Make the input-history feature in `scanner-cpp/` work, and get the verification 
 - **Details:**
   - Arguments: `<template_pack_path> <video_path> <start_frame> <end_frame> <out_dir> [p1_control] [p2_control]`
   - Compile `input_tracker.cpp` directly into the target (same approach as `test_round_flow`).
-    Share the OpenCV static-library list with `st6_scanner`.
+    Share the OpenCV static-library list with `sf6_scanner`.
   - Open the video and read frames from `start_frame` to `end_frame`. Resize to 1920x1080 and call
     `InputTracker::update_input_events` for P1 and P2.
   - Output:

@@ -268,7 +268,7 @@ pub fn scanner_version() -> Result<[i32; 3], String> {
     // Load DLL directly to check version
     let dll_path = std::env::current_dir()
         .unwrap_or_default()
-        .join("st6_scanner.dll");
+        .join("sf6_scanner.dll");
     if !dll_path.exists() {
         return Err(format!("DLL not found at {}", dll_path.display()));
     }
@@ -309,25 +309,25 @@ pub fn set_manual_offsets(
 
 // ===== Phase 8: Configuration & Model Management Commands =====
 
-/// Get the current app configuration from `$HOME/.st6-trainer/config.json`.
+/// Get the current app configuration from `$HOME/.sf6-trainer/config.json`.
 #[tauri::command]
 pub fn get_app_config() -> Result<crate::config::AppConfig, String> {
     Ok(crate::config::load_app_config_from_home())
 }
 
-/// Update the app configuration and persist to `$HOME/.st6-trainer/config.json`.
+/// Update the app configuration and persist to `$HOME/.sf6-trainer/config.json`.
 #[tauri::command]
 pub fn update_app_config(config: crate::config::AppConfig) -> Result<(), String> {
     crate::config::save_app_config_to_home(&config)
 }
 
-/// Check whether a model file exists in `$HOME/.st6-trainer/models/`.
+/// Check whether a model file exists in `$HOME/.sf6-trainer/models/`.
 #[tauri::command]
 pub fn check_model_exists(model_file_name: String) -> Result<bool, String> {
     crate::model_manager::model_exists(&model_file_name)
 }
 
-/// List all model files in `$HOME/.st6-trainer/models/`.
+/// List all model files in `$HOME/.sf6-trainer/models/`.
 #[tauri::command]
 pub fn list_models() -> Result<Vec<String>, String> {
     crate::model_manager::list_models()
@@ -345,7 +345,7 @@ pub fn verify_model(
 
 type ProgressCallback = Box<dyn Fn(u64, Option<u64>) + Send + Sync>;
 
-/// Download a model file from a URL to `$HOME/.st6-trainer/models/`.
+/// Download a model file from a URL to `$HOME/.sf6-trainer/models/`.
 ///
 /// Emits progress via the `model-download-progress` Tauri event.
 #[tauri::command]
@@ -481,25 +481,25 @@ fn get_llm_worker() -> &'static tokio::sync::Mutex<crate::llm_worker::LlmWorker>
     })
 }
 
-/// Resolve the `st6_llm_worker.exe` binary path.
+/// Resolve the `sf6_llm_worker.exe` binary path.
 ///
 /// Tries the Tauri resource_dir first (bundled in production), then falls back
 /// to `src-tauri/` (development).
 fn get_worker_bin_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     let resolver = app.path();
     let resource_dir = resolver.resource_dir().map_err(|e| e.to_string())?;
-    let bin_path = resource_dir.join("st6_llm_worker.exe");
+    let bin_path = resource_dir.join("sf6_llm_worker.exe");
     if bin_path.exists() {
         return Ok(bin_path);
     }
     // Fallback: src-tauri/ directory (development)
     let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let dev_bin = manifest_dir.join("st6_llm_worker.exe");
+    let dev_bin = manifest_dir.join("sf6_llm_worker.exe");
     if dev_bin.exists() {
         return Ok(dev_bin);
     }
     Err(format!(
-        "st6_llm_worker.exe not found at {} or {}",
+        "sf6_llm_worker.exe not found at {} or {}",
         bin_path.display(),
         dev_bin.display()
     ))
@@ -514,7 +514,7 @@ pub async fn llm_worker_start(
     gpu_layers: Option<i32>,
 ) -> Result<crate::llm_worker::WorkerStatus, String> {
     let worker_bin_path = get_worker_bin_path(&app)?;
-    // Resolve the model filename to the full path in $HOME/.st6-trainer/models/
+    // Resolve the model filename to the full path in $HOME/.sf6-trainer/models/
     let resolved_model_path = crate::paths::resolve_model_path(&model_path)?;
     let config = crate::llm_worker::WorkerConfig {
         worker_bin_path,

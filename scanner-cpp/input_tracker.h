@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace st6
+namespace sf6
 {
 
     // テンプレートマッチング結果
@@ -212,4 +212,4 @@ namespace st6
                            std::vector<InputEventRecord> &completed);
     };
 
-} // namespace st6
+} // namespace sf6

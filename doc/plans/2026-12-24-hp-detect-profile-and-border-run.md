@@ -51,7 +51,7 @@
 ## Verification
 - Build profile (`RelWithDebInfo`, `/DSCANNER_PROFILE`): `cmake --build build-profile --config RelWithDebInfo --target test_in_battle`.
 - Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare full output excluding timing lines/profile summary with the pre-change log (`IDENTICAL`) and record `analyze.hp_detect` and related stage timings below.
-- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 - Record measurement results in this plan.
 
 ## Measurement Results
@@ -59,7 +59,7 @@
 - Target video: `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv` (MSMF / hardware decoding ID 2)
 - Build: `build-profile` (RelWithDebInfo, `/DSCANNER_PROFILE`), `test_in_battle.exe`
 - Result: 3 rounds, score 2-1, winner P1, 8533 frames processed, PASS.
-- Runtime output comparison against the pre-change profile log (`st6_profile_sa_opt2.log`): identical after excluding timing/profile lines and the pre-existing startup-log refactor lines from repository commit `74318f4` (not part of this change).
+- Runtime output comparison against the pre-change profile log (`sf6_profile_sa_opt2.log`): identical after excluding timing/profile lines and the pre-existing startup-log refactor lines from repository commit `74318f4` (not part of this change).
 
 ### Stage comparison
 
@@ -72,4 +72,4 @@
 
 - The per-frame path now performs one BGR-to-gray conversion per full gauge ROI (inner gray views reuse it), removes the P2 BGR `flip` copy via mirrored column sampling, computes luminance/std and fill-color profiles together in a row-major pass with integer color tests and reusable scratch buffers, and replaces the per-column `nth_element` border test with an exact equivalent threshold count with early exit.
 - Other stages in the after run showed run-to-run CPU variance (for example `analyze.drive_detect` 3,124.52 -> 3,709.52 ms and `analyze.sa_detect` 1,336.87 -> 1,742.90 ms), and wall time remained dominated by `scan.cap.read` (130.8 s -> 130.3 s), so the `analyze.hp_detect` stage comparison is the relevant measurement.
-- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256 `C01C2520BCB9B9EF67C70F91876E7915EF9AD85DE62358BC6ABC4156A6A8F53F`).
+- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256 `C01C2520BCB9B9EF67C70F91876E7915EF9AD85DE62358BC6ABC4156A6A8F53F`).

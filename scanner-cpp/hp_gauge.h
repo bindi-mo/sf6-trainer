@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace st6
+namespace sf6
 {
 
     // HPゲージ検出結果 (1プレイヤー分)
@@ -92,6 +92,6 @@ namespace st6
         HpGaugeScratch scratch_;
     };
 
-} // namespace st6
+} // namespace sf6
 
 #endif // HP_GAUGE_H

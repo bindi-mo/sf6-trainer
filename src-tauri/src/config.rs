@@ -1,7 +1,7 @@
 //! Application configuration loading and merging.
 //!
 //! Two config files are involved:
-//! - `$HOME/.st6-trainer/config.json` — app-level settings (auto read/write, fluid schema)
+//! - `$HOME/.sf6-trainer/config.json` — app-level settings (auto read/write, fluid schema)
 //! - `src-tauri/config/scanner_config.json` — scanner algorithm parameters (developer-edited)
 //!
 //! The scanner config is passed to the C++ DLL as a JSON string via
@@ -9,7 +9,7 @@
 //!
 //! Phase 8: LLM-related fields added to `AppConfig` (model_path, model_url,
 //! ctx_size, gpu_layers, pipe_name). Config is persisted to
-//! `$HOME/.st6-trainer/config.json` with migration support via a `config_version`
+//! `$HOME/.sf6-trainer/config.json` with migration support via a `config_version`
 //! field.
 
 use serde::{Deserialize, Serialize};
@@ -51,7 +51,7 @@ impl Default for AppConfig {
             model_url: "https://huggingface.co/LiquidAI/LFM3-1.7B/resolve/main/LFM3-1.7B-Q8_0.gguf".to_string(),
             ctx_size: 4096,
             gpu_layers: 35,
-            pipe_name: r"\\.\pipe\st6_llm_worker".to_string(),
+            pipe_name: r"\\.\pipe\sf6_llm_worker".to_string(),
             config_version: "config-1.0".to_string(),
         }
     }
@@ -216,7 +216,7 @@ pub fn scanner_config_to_json(cfg: &ScannerConfig) -> Option<String> {
     serde_json::to_string(cfg).ok()
 }
 
-/// Phase 8: Load app config from `$HOME/.st6-trainer/config.json`.
+/// Phase 8: Load app config from `$HOME/.sf6-trainer/config.json`.
 ///
 /// Falls back to defaults if the file does not exist or fails to parse.
 /// Runs migration if `config_version` differs from the current default.
@@ -254,7 +254,7 @@ pub fn load_app_config_from_home() -> AppConfig {
     }
 }
 
-/// Phase 8: Save app config to `$HOME/.st6-trainer/config.json`.
+/// Phase 8: Save app config to `$HOME/.sf6-trainer/config.json`.
 ///
 /// Creates the file if it does not exist, overwrites otherwise.
 pub fn save_app_config_to_home(cfg: &AppConfig) -> Result<(), String> {
@@ -315,13 +315,13 @@ pub fn resolve_template_pack_path(app: &tauri::AppHandle) -> Option<PathBuf> {
 pub fn resolve_scanner_dll_path(app: &tauri::AppHandle) -> Option<PathBuf> {
     let resolver = app.path();
     if let Ok(resource_dir) = resolver.resource_dir() {
-        let p = resource_dir.join("st6_scanner.dll");
+        let p = resource_dir.join("sf6_scanner.dll");
         if p.exists() {
             return Some(p);
         }
     }
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let dev = manifest_dir.join("st6_scanner.dll");
+    let dev = manifest_dir.join("sf6_scanner.dll");
     if dev.exists() {
         return Some(dev);
     }

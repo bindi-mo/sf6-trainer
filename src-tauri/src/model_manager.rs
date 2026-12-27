@@ -1,6 +1,6 @@
 //! Phase 8: LLM model file management.
 //!
-//! Manages `$HOME/.st6-trainer/models/`:
+//! Manages `$HOME/.sf6-trainer/models/`:
 //! - GGUF header validation (magic bytes + version)
 //! - SHA256 checksum computation and verification
 //! - Model existence check

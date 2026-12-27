@@ -1,4 +1,4 @@
-//! Rust FFI bindings for st6_scanner C++ DLL (new API per spec §7)
+//! Rust FFI bindings for sf6_scanner C++ DLL (new API per spec §7)
 
 use libloading::{Library, Symbol};
 use std::ffi::{CStr, CString};
@@ -207,18 +207,18 @@ fn get_dll_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let resolver = app.path();
     // Try resource_dir first (bundled), then fallback to src-tauri/ (dev)
     let resource_dir = resolver.resource_dir().map_err(|e| e.to_string())?;
-    let dll_path = resource_dir.join("st6_scanner.dll");
+    let dll_path = resource_dir.join("sf6_scanner.dll");
     if dll_path.exists() {
         return Ok(dll_path);
     }
     // Fallback: src-tauri/ directory (development)
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let dev_dll = manifest_dir.join("st6_scanner.dll");
+    let dev_dll = manifest_dir.join("sf6_scanner.dll");
     if dev_dll.exists() {
         return Ok(dev_dll);
     }
     Err(format!(
-        "st6_scanner.dll not found at {} or {}",
+        "sf6_scanner.dll not found at {} or {}",
         dll_path.display(),
         dev_dll.display()
     ))
@@ -228,18 +228,18 @@ fn get_dll_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 fn get_dll_path_plain() -> Result<PathBuf, String> {
     // Try current directory first
     let curr = std::env::current_dir().unwrap_or_default();
-    let dll_path = curr.join("st6_scanner.dll");
+    let dll_path = curr.join("sf6_scanner.dll");
     if dll_path.exists() {
         return Ok(dll_path);
     }
     // Fallback: src-tauri/ directory (development)
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let dev_dll = manifest_dir.join("st6_scanner.dll");
+    let dev_dll = manifest_dir.join("sf6_scanner.dll");
     if dev_dll.exists() {
         return Ok(dev_dll);
     }
     Err(format!(
-        "st6_scanner.dll not found at {} or {}",
+        "sf6_scanner.dll not found at {} or {}",
         dll_path.display(),
         dev_dll.display()
     ))

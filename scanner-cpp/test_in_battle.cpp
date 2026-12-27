@@ -6,7 +6,7 @@
 #include <chrono>
 
 /**
- * test_in_battle.cpp - Gauge validation test for the st6_scanner library.
+ * test_in_battle.cpp - Gauge validation test for the sf6_scanner library.
  *
  * Purpose: Validates gauge values (HP, Drive, SA) during a full video scan.
  * Outputs gauge state every 60 frames (1 second @ 60fps) in a human-readable

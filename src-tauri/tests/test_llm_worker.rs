@@ -7,7 +7,7 @@ use serial_test::serial;
 #[test]
 #[serial]
 fn test_llm_protocol_serialize_deserialize_infer() {
-    use st6_trainer_lib::llm_protocol::{
+    use sf6_trainer_lib::llm_protocol::{
         InferParams, LlmRequest, RequestEnvelope, deserialize_request, serialize_request,
     };
 
@@ -29,7 +29,7 @@ fn test_llm_protocol_serialize_deserialize_infer() {
 #[test]
 #[serial]
 fn test_llm_protocol_serialize_deserialize_token() {
-    use st6_trainer_lib::llm_protocol::{
+    use sf6_trainer_lib::llm_protocol::{
         LlmResponse, ResponseEnvelope, deserialize_response, serialize_response,
     };
 
@@ -49,7 +49,7 @@ fn test_llm_protocol_serialize_deserialize_token() {
 #[test]
 #[serial]
 fn test_llm_protocol_serialize_deserialize_error() {
-    use st6_trainer_lib::llm_protocol::{
+    use sf6_trainer_lib::llm_protocol::{
         LlmResponse, ResponseEnvelope, deserialize_response, serialize_response,
     };
 
@@ -69,7 +69,7 @@ fn test_llm_protocol_serialize_deserialize_error() {
 #[test]
 #[serial]
 fn test_llm_protocol_health_and_shutdown() {
-    use st6_trainer_lib::llm_protocol::{
+    use sf6_trainer_lib::llm_protocol::{
         LlmRequest, RequestEnvelope, deserialize_request, serialize_request,
     };
 
@@ -94,7 +94,7 @@ fn test_llm_protocol_health_and_shutdown() {
 #[test]
 #[serial]
 fn test_llm_worker_state_default_and_transitions() {
-    use st6_trainer_lib::llm_worker::WorkerState;
+    use sf6_trainer_lib::llm_worker::WorkerState;
 
     assert_eq!(WorkerState::Uninitialized, WorkerState::Uninitialized);
     assert_ne!(WorkerState::Uninitialized, WorkerState::Ready);
@@ -105,7 +105,7 @@ fn test_llm_worker_state_default_and_transitions() {
 #[test]
 #[serial]
 fn test_llm_worker_config_default() {
-    use st6_trainer_lib::llm_worker::WorkerConfig;
+    use sf6_trainer_lib::llm_worker::WorkerConfig;
     use std::path::PathBuf;
 
     let config = WorkerConfig::default();
@@ -113,15 +113,15 @@ fn test_llm_worker_config_default() {
     assert_eq!(config.gpu_layers, 35);
     assert_eq!(config.request_timeout_secs, 120);
     assert_eq!(config.max_reconnect_attempts, 3);
-    assert_eq!(config.worker_bin_path, PathBuf::from("st6_llm_worker.exe"));
+    assert_eq!(config.worker_bin_path, PathBuf::from("sf6_llm_worker.exe"));
     assert!(config.model_path.is_empty());
 }
 
 #[test]
 #[serial]
 fn test_llm_worker_status_serialization() {
-    use st6_trainer_lib::llm_worker::{WorkerState, WorkerStatus};
-    use st6_trainer_lib::named_pipe::DEFAULT_PIPE_NAME;
+    use sf6_trainer_lib::llm_worker::{WorkerState, WorkerStatus};
+    use sf6_trainer_lib::named_pipe::DEFAULT_PIPE_NAME;
 
     let status = WorkerStatus {
         state: WorkerState::Ready,
@@ -138,8 +138,8 @@ fn test_llm_worker_status_serialization() {
 #[test]
 #[serial]
 fn test_llm_infer_result_serialization() {
-    use st6_trainer_lib::llm_protocol::Usage;
-    use st6_trainer_lib::llm_worker::InferResult;
+    use sf6_trainer_lib::llm_protocol::Usage;
+    use sf6_trainer_lib::llm_worker::InferResult;
 
     let result = InferResult {
         request_id: "req-1".to_string(),
@@ -161,7 +161,7 @@ fn test_llm_infer_result_serialization() {
 #[test]
 #[serial]
 fn test_named_pipe_client_default_and_custom() {
-    use st6_trainer_lib::named_pipe::{DEFAULT_PIPE_NAME, NamedPipeClient};
+    use sf6_trainer_lib::named_pipe::{DEFAULT_PIPE_NAME, NamedPipeClient};
     use std::path::Path;
 
     let client = NamedPipeClient::default();
@@ -176,7 +176,7 @@ fn test_named_pipe_client_default_and_custom() {
 #[test]
 #[serial]
 fn test_llm_protocol_infer_params_default() {
-    use st6_trainer_lib::llm_protocol::InferParams;
+    use sf6_trainer_lib::llm_protocol::InferParams;
 
     let params = InferParams::default();
     assert_eq!(params.temperature, Some(0.7));

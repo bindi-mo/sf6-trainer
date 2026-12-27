@@ -1,30 +1,30 @@
 //! Path resolution utilities for Phase 8.
 //!
-//! Resolves `$HOME/.st6-trainer/` and provides paths for:
+//! Resolves `$HOME/.sf6-trainer/` and provides paths for:
 //! - `config.json` — application configuration
 //! - `models/` — LLM GGUF model files
-//! - `st6_trainer.db` — SQLite structured match database
+//! - `sf6_trainer.db` — SQLite structured match database
 
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const APP_DIR_NAME: &str = ".st6-trainer";
+const APP_DIR_NAME: &str = ".sf6-trainer";
 const CONFIG_FILE_NAME: &str = "config.json";
 const MODELS_DIR_NAME: &str = "models";
-const DB_FILE_NAME: &str = "st6_trainer.db";
+const DB_FILE_NAME: &str = "sf6_trainer.db";
 const EXTRACTION_DB_FILE_NAME: &str = "extraction.db";
 const FRAME_DATA_DIR_NAME: &str = "frame_data";
 const SCAN_CACHE_DIR_NAME: &str = "scan_cache";
 
-/// Resolve the application data directory: `$HOME/.st6-trainer/`.
+/// Resolve the application data directory: `$HOME/.sf6-trainer/`.
 ///
 /// Creates the directory (and `models/` subdirectory) if they do not exist.
 /// Returns an error if the home directory cannot be resolved or directories
 /// cannot be created.
 pub fn resolve_app_data_dir() -> Result<PathBuf, String> {
     let home = dirs_next::home_dir().ok_or_else(|| {
-        "Failed to resolve home directory ($HOME/.st6-trainer)".to_string()
+        "Failed to resolve home directory ($HOME/.sf6-trainer)".to_string()
     })?;
     let app_dir = home.join(APP_DIR_NAME);
 
@@ -49,19 +49,19 @@ pub fn resolve_app_data_dir() -> Result<PathBuf, String> {
     Ok(app_dir)
 }
 
-/// Resolve the config file path: `$HOME/.st6-trainer/config.json`.
+/// Resolve the config file path: `$HOME/.sf6-trainer/config.json`.
 pub fn resolve_config_path() -> Result<PathBuf, String> {
     let app_dir = resolve_app_data_dir()?;
     Ok(app_dir.join(CONFIG_FILE_NAME))
 }
 
-/// Resolve the models directory path: `$HOME/.st6-trainer/models/`.
+/// Resolve the models directory path: `$HOME/.sf6-trainer/models/`.
 pub fn resolve_models_dir() -> Result<PathBuf, String> {
     let app_dir = resolve_app_data_dir()?;
     Ok(app_dir.join(MODELS_DIR_NAME))
 }
 
-/// Resolve the frame data directory path: `$HOME/.st6-trainer/frame_data/`.
+/// Resolve the frame data directory path: `$HOME/.sf6-trainer/frame_data/`.
 ///
 /// Creates the directory if it does not exist.
 pub fn resolve_frame_data_dir() -> Result<PathBuf, String> {
@@ -80,7 +80,7 @@ pub fn resolve_frame_data_dir() -> Result<PathBuf, String> {
 /// Resolve the bundled frame data directory path: `src-tauri/frame_data/`.
 ///
 /// Used during development to locate the source JSON files before they are
-/// copied into `$HOME/.st6-trainer/frame_data/`.
+/// copied into `$HOME/.sf6-trainer/frame_data/`.
 pub fn resolve_bundled_frame_data_dir() -> Result<PathBuf, String> {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let bundled = manifest_dir.join(FRAME_DATA_DIR_NAME);
@@ -93,13 +93,13 @@ pub fn resolve_bundled_frame_data_dir() -> Result<PathBuf, String> {
     Ok(bundled)
 }
 
-/// Resolve the SQLite database path: `$HOME/.st6-trainer/st6_trainer.db`.
+/// Resolve the SQLite database path: `$HOME/.sf6-trainer/sf6_trainer.db`.
 pub fn resolve_db_path() -> Result<PathBuf, String> {
     let app_dir = resolve_app_data_dir()?;
     Ok(app_dir.join(DB_FILE_NAME))
 }
 
-/// Resolve the extraction database path: `$HOME/.st6-trainer/extraction.db`.
+/// Resolve the extraction database path: `$HOME/.sf6-trainer/extraction.db`.
 pub fn resolve_extraction_db_path() -> Result<PathBuf, String> {
     let app_dir = resolve_app_data_dir()?;
     Ok(app_dir.join(EXTRACTION_DB_FILE_NAME))
@@ -111,7 +111,7 @@ pub fn resolve_model_path(model_file_name: &str) -> Result<PathBuf, String> {
     Ok(models_dir.join(model_file_name))
 }
 
-/// Resolve the scan cache directory path: `$HOME/.st6-trainer/scan_cache/`.
+/// Resolve the scan cache directory path: `$HOME/.sf6-trainer/scan_cache/`.
 ///
 /// Creates the directory if it does not exist.
 pub fn resolve_scan_cache_dir() -> Result<PathBuf, String> {

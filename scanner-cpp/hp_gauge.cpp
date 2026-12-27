@@ -13,7 +13,7 @@
 using namespace cv;
 using namespace std;
 
-namespace st6
+namespace sf6
 {
     namespace
     {
@@ -887,4 +887,4 @@ namespace st6
         roi_cache_valid_ = true;
     }
 
-} // namespace st6
+} // namespace sf6

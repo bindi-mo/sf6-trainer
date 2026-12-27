@@ -10,7 +10,7 @@
 using namespace cv;
 using namespace std;
 
-namespace st6
+namespace sf6
 {
 
     namespace
@@ -362,4 +362,4 @@ namespace st6
         return r;
     }
 
-} // namespace st6
+} // namespace sf6

@@ -46,7 +46,7 @@ Tauri Rust FFI migration and saving results from the Tauri app are out of scope 
   - `read_bars(normalized_frame, p1, p2)` returns false if the bar area is absent/dark.
   - Provide compact bright-run output (e.g. `"G3 M3 B7"`) for JSONL facts.
   - Remove the old `cvtColor(BGR2GRAY)` on grayscale, minus=0 and 4-block digit code (or keep unused compatibility stubs only if scanner.cpp still needs them).
-- **Verification:** compile `st6_scanner` (`cmake --build build --config Debug --target st6_scanner`); run reader on extracted video frames.
+- **Verification:** compile `sf6_scanner` (`cmake --build build --config Debug --target sf6_scanner`); run reader on extracted video frames.
 
 ### Task 3: Expose per-frame meter facts through scanner API
 
@@ -56,7 +56,7 @@ Tauri Rust FFI migration and saving results from the Tauri app are out of scope 
   - In `analyze_battle_frame`: read bars from `norm_result.normalized_frame`, copy cells, set flag.
   - Initialize/reset frame meter detector without digit templates.
   - Keep legacy `MoveEventNew` fields zero or filled with basic current values (no crash).
-- **Verification:** `cmake --build build --config Debug --target st6_scanner`; existing `test_smoke` / `test_frame_meter` compile.
+- **Verification:** `cmake --build build --config Debug --target sf6_scanner`; existing `test_smoke` / `test_frame_meter` compile.
 
 ### Task 4: Frame state tracker and outcome facts
 

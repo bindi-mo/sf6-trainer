@@ -1,22 +1,22 @@
-# 🛠️ ST6 Trainer - Build & Environment Setup Guide
+# 🛠️ SF6 Trainer - Build & Environment Setup Guide
 
-This document outlines the complete environment setup and build procedures for the **ST6 Trainer Tauri Application**, specifically covering the C++ scanner DLL (`st6_scanner`) with statically linked OpenCV and the overall Tauri project structure.
+This document outlines the complete environment setup and build procedures for the **SF6 Trainer Tauri Application**, specifically covering the C++ scanner DLL (`sf6_scanner`) with statically linked OpenCV and the overall Tauri project structure.
 
 ---
 
 ## 📋 Project Architecture Overview
 
 ```text
-st6-trainer/
+sf6-trainer/
 ├── src/                      # Tauri Frontend (TypeScript)
 ├── src-tauri/                # Tauri backend (Rust)
-│   ├── src/                  # Rust source code (loads st6_scanner.dll via FFI)
+│   ├── src/                  # Rust source code (loads sf6_scanner.dll via FFI)
 │   ├── tauri.conf.json       # configures app settings and window properties.
 │   └── Cargo.toml            # manages Rust dependencies and package metadata.
 ├── scanner-cpp/              # C++ Scanner DLL Project
 │   ├── opencv-4.12.0/        # OpenCV Source Code
 │   ├── opencv-build/         # OpenCV Static Build Output (generated)
-│   ├── build/                # st6_scanner Build Output (generated)
+│   ├── build/                # sf6_scanner Build Output (generated)
 │   ├── CMakeLists.txt        # C++ build configuration
 │   ├── scanner.cpp           # Scanner implementation
 │   └── scanner_api.h         # FFI Header file
@@ -40,7 +40,7 @@ Ensure your development environment meets the following requirements:
 
 See the dedicated **[scanner-cpp/README.md](scanner-cpp/README.md)** for complete build instructions including:
 - Downloading and building OpenCV 4.12.0 statically (`/MT`)
-- Building the `st6_scanner.dll`
+- Building the `sf6_scanner.dll`
 - Template pack setup
 - API documentation and usage examples
 
@@ -74,7 +74,7 @@ Once the C++ scanner DLL is successfully compiled, you can proceed with the stan
    ```powershell
    npm run tauri build
    ```
-   *Note: Ensure `st6_scanner.dll` is bundled correctly by Tauri's external binaries configuration (`tauri.conf.json`) if required for production deployment.*
+   *Note: Ensure `sf6_scanner.dll` is bundled correctly by Tauri's external binaries configuration (`tauri.conf.json`) if required for production deployment.*
 
 ---
 

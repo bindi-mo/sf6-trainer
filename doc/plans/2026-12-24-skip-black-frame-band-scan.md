@@ -25,7 +25,7 @@
 - Build profile and run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`.
 - Confirm the full output (gauge/round/match lines excluding timing/profile summary) is identical to the pre-change log.
 - Compare `scan.skip_black_frame`, `scanner_scan`, and wall time before/after; document results here.
-- Rebuild normal Release, run `test_round_flow.exe` and `test_smoke.exe`, and confirm `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Rebuild normal Release, run `test_round_flow.exe` and `test_smoke.exe`, and confirm `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 
 ## Measurement Results
 
@@ -43,4 +43,4 @@
 | `open.find_fight_frame` | 11,625.37 ms | 9,605.96 ms | -2,019.41 ms |
 
 - Most gameplay frames exit in the first 128-row band; the black-frame decision is unchanged because every band is checked when no bright pixel is found.
-- Normal Release build was rebuilt afterwards; `test_round_flow.exe` and `test_smoke.exe` on the target video both pass, and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Normal Release build was rebuilt afterwards; `test_round_flow.exe` and `test_smoke.exe` on the target video both pass, and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).

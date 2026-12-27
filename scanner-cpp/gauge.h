@@ -6,7 +6,7 @@
 #include "drive_gauge.h"
 #include <opencv2/core.hpp>
 
-namespace st6
+namespace sf6
 {
 
     // フレーム全体のゲージ読み取り結果 (3つの検出器の結果を集約)
@@ -33,6 +33,6 @@ namespace st6
         DriveGaugeConfig drive_config;
     };
 
-} // namespace st6
+} // namespace sf6
 
 #endif // GAUGE_H

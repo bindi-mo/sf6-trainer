@@ -1,4 +1,4 @@
-//! Direct FFI driver for `st6_scanner.dll`.
+//! Direct FFI driver for `sf6_scanner.dll`.
 //!
 //! Bypasses `Scanner::new` (which needs a Tauri `AppHandle` for resource
 //! resolution) and drives the DLL through the same symbol lookups, using the
@@ -7,7 +7,7 @@
 use std::ffi::{CStr, CString};
 use std::path::Path;
 
-use st6_trainer_lib::scanner_ffi::{
+use sf6_trainer_lib::scanner_ffi::{
     FrameTelemetry, MatchMetadata, ScanConfig, ScannerVersion, c_arr_to_string_pub,
 };
 
@@ -59,9 +59,9 @@ pub struct ScannerLib {
 }
 
 impl ScannerLib {
-    /// Load `st6_scanner.dll` from the manifest dir.
+    /// Load `sf6_scanner.dll` from the manifest dir.
     pub fn load() -> Result<Self, String> {
-        let dll_path = manifest_dir().join("st6_scanner.dll");
+        let dll_path = manifest_dir().join("sf6_scanner.dll");
         Self::load_from(&dll_path)
     }
 

@@ -1,12 +1,12 @@
 //! Phase 9: LLM IPC protocol definition.
 //!
 //! JSONL (JSON Lines) framing over Named Pipe between the Rust backend and the
-//! `st6_llm_worker` subprocess. All messages are single-line JSON objects.
+//! `sf6_llm_worker` subprocess. All messages are single-line JSON objects.
 
 use serde::{Deserialize, Serialize};
 
 /// Protocol version header sent with the first message after pipe connection.
-pub const PROTOCOL_VERSION: &str = "st6-llm-ipc/1.0";
+pub const PROTOCOL_VERSION: &str = "sf6-llm-ipc/1.0";
 
 /// Request message sent from the Rust backend to the worker subprocess.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

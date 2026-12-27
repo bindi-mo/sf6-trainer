@@ -28,13 +28,13 @@ works.
 
 ## Legacy notes (original single-file smoke test)
 
-### `error[E0432]: unresolved import 'st6_trainer_lib::scanner_ffi'`
+### `error[E0432]: unresolved import 'sf6_trainer_lib::scanner_ffi'`
 
-→ Check whether the `scanner_ffi` module is `pub` in `st6_trainer_lib`'s `Cargo.toml`
+→ Check whether the `scanner_ffi` module is `pub` in `sf6_trainer_lib`'s `Cargo.toml`
 
 ### `DLL not found at ...`
 
-→ Check whether `src-tauri/st6_scanner.dll` exists (copy of build artifacts may be required)
+→ Check whether `src-tauri/sf6_scanner.dll` exists (copy of build artifacts may be required)
 
 ### `error[E0277]: the trait bound '...: Default' is not satisfied`
 

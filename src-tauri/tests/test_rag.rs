@@ -7,7 +7,7 @@ use tempfile::tempdir;
 #[test]
 #[serial]
 fn test_rag_estimate_tokens() {
-    use st6_trainer_lib::rag::estimate_tokens;
+    use sf6_trainer_lib::rag::estimate_tokens;
 
     assert_eq!(estimate_tokens(""), 0);
     assert!(estimate_tokens("Hello world") > 0);
@@ -19,7 +19,7 @@ fn test_rag_estimate_tokens() {
 #[test]
 #[serial]
 fn test_rag_fit_to_budget_under_limit() {
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let template_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("prompts");
@@ -32,7 +32,7 @@ fn test_rag_fit_to_budget_under_limit() {
 #[test]
 #[serial]
 fn test_rag_fit_to_budget_over_limit() {
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let template_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("prompts");
@@ -49,7 +49,7 @@ fn test_rag_fit_to_budget_over_limit() {
 #[test]
 #[serial]
 fn test_rag_with_ctx_size() {
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let template_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("prompts");
@@ -63,7 +63,7 @@ fn test_rag_with_ctx_size() {
 #[test]
 #[serial]
 fn test_rag_default_infer_params() {
-    use st6_trainer_lib::rag::default_infer_params;
+    use sf6_trainer_lib::rag::default_infer_params;
 
     let params = default_infer_params();
     assert_eq!(params.temperature, Some(0.7));
@@ -75,8 +75,8 @@ fn test_rag_default_infer_params() {
 #[test]
 #[serial]
 fn test_rag_render_analyze_damage_with_empty_db() {
-    use st6_trainer_lib::db::{init_schema, open_db_at};
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::db::{init_schema, open_db_at};
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let dir = tempdir().expect("tempdir");
@@ -99,8 +99,8 @@ fn test_rag_render_analyze_damage_with_empty_db() {
 #[test]
 #[serial]
 fn test_rag_render_verify_punish_with_empty_db() {
-    use st6_trainer_lib::db::{init_schema, open_db_at};
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::db::{init_schema, open_db_at};
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let dir = tempdir().expect("tempdir");
@@ -121,8 +121,8 @@ fn test_rag_render_verify_punish_with_empty_db() {
 #[test]
 #[serial]
 fn test_rag_render_training_menu_with_empty_db() {
-    use st6_trainer_lib::db::{init_schema, open_db_at};
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::db::{init_schema, open_db_at};
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let dir = tempdir().expect("tempdir");
@@ -143,8 +143,8 @@ fn test_rag_render_training_menu_with_empty_db() {
 #[test]
 #[serial]
 fn test_rag_render_analyze_damage_with_match() {
-    use st6_trainer_lib::db::{insert_match, init_schema, open_db_at, MatchSummary};
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::db::{insert_match, init_schema, open_db_at, MatchSummary};
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let dir = tempdir().expect("tempdir");
@@ -187,8 +187,8 @@ fn test_rag_render_analyze_damage_with_match() {
 #[test]
 #[serial]
 fn test_rag_render_verify_punish_with_match() {
-    use st6_trainer_lib::db::{insert_match, init_schema, open_db_at, MatchSummary};
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::db::{insert_match, init_schema, open_db_at, MatchSummary};
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let dir = tempdir().expect("tempdir");
@@ -231,8 +231,8 @@ fn test_rag_render_verify_punish_with_match() {
 #[test]
 #[serial]
 fn test_rag_render_training_menu_with_match() {
-    use st6_trainer_lib::db::{insert_match, init_schema, open_db_at, MatchSummary};
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::db::{insert_match, init_schema, open_db_at, MatchSummary};
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let dir = tempdir().expect("tempdir");
@@ -272,8 +272,8 @@ fn test_rag_render_training_menu_with_match() {
 #[test]
 #[serial]
 fn test_rag_prompt_contains_match_context() {
-    use st6_trainer_lib::db::{insert_match, init_schema, open_db_at, MatchSummary};
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::db::{insert_match, init_schema, open_db_at, MatchSummary};
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let dir = tempdir().expect("tempdir");
@@ -333,8 +333,8 @@ fn test_rag_template_files_exist() {
 fn test_rag_cleanup_temp_db_file() {
     let dir = tempdir().expect("tempdir");
     let db_path = dir.path().join("test.db");
-    let conn = st6_trainer_lib::db::open_db_at(&db_path).expect("open_db_at");
-    st6_trainer_lib::db::init_schema(&conn).expect("init_schema");
+    let conn = sf6_trainer_lib::db::open_db_at(&db_path).expect("open_db_at");
+    sf6_trainer_lib::db::init_schema(&conn).expect("init_schema");
     drop(conn);
     // TempDir drop cleans up the directory
     let _ = dir.close();

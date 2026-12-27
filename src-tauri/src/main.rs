@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    st6_trainer_lib::run()
+    sf6_trainer_lib::run()
 }

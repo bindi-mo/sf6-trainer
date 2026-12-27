@@ -1,6 +1,6 @@
 # Troubleshooting Guide
 
-Common issues and solutions for ST6 Trainer.
+Common issues and solutions for SF6 Trainer.
 
 ---
 
@@ -111,7 +111,7 @@ netstat -ano | findstr :142
 - **Fix:** Try different video; report issue with video sample
 
 ### "Failed to save manual offsets"
-- Check write permissions to `%APPDATA%\st6-trainer\scan_cache\`
+- Check write permissions to `%APPDATA%\sf6-trainer\scan_cache\`
 - Disk full?
 - Antivirus blocking write?
 
@@ -125,7 +125,7 @@ netstat -ano | findstr :142
 **Fix:**
 ```bash
 # Check directory exists
-ls %APPDATA%\st6-trainer\models\
+ls %APPDATA%\sf6-trainer\models\
 
 # Should contain .gguf files
 # If not, download models (see LLM Guide)
@@ -186,7 +186,7 @@ ls %APPDATA%\st6-trainer\models\
 ## Cache Issues
 
 ### Match History empty after scans
-1. Check cache directory: `%APPDATA%\st6-trainer\scan_cache\`
+1. Check cache directory: `%APPDATA%\sf6-trainer\scan_cache\`
 2. Should contain `.json` and `.meta.json` files
 3. If empty → scans not caching (check disk space, permissions)
 
@@ -202,7 +202,7 @@ ls %APPDATA%\st6-trainer\models\
 ### Disk space full from cache
 ```bash
 # Check size
-du -sh %APPDATA%\st6-trainer\scan_cache\
+du -sh %APPDATA%\sf6-trainer\scan_cache\
 
 # Clear old entries manually or use "Clear All Cache"
 ```
@@ -235,9 +235,9 @@ du -sh %APPDATA%\st6-trainer\scan_cache\
 ### App crashes on startup
 1. **Check logs:**
    - Dev mode: Console output
-   - Release: `%APPDATA%\st6-trainer\logs\`
+   - Release: `%APPDATA%\sf6-trainer\logs\`
 2. **Common causes:**
-   - Corrupted config → Delete `%APPDATA%\st6-trainer\`
+   - Corrupted config → Delete `%APPDATA%\sf6-trainer\`
    - GPU driver crash → Update drivers
    - Antivirus blocking Tauri → Add exception
 
@@ -260,11 +260,11 @@ du -sh %APPDATA%\st6-trainer\scan_cache\
 | Log Type | Location |
 |----------|----------|
 | Frontend (dev) | Browser DevTools → Console |
-| Frontend (release) | `%APPDATA%\st6-trainer\logs\frontend.log` |
-| Backend (Rust) | `%APPDATA%\st6-trainer\logs\backend.log` |
-| Tauri | `%APPDATA%\st6-trainer\logs\tauri.log` |
-| Scan cache | `%APPDATA%\st6-trainer\scan_cache\` |
-| Models | `%APPDATA%\st6-trainer\models\` |
+| Frontend (release) | `%APPDATA%\sf6-trainer\logs\frontend.log` |
+| Backend (Rust) | `%APPDATA%\sf6-trainer\logs\backend.log` |
+| Tauri | `%APPDATA%\sf6-trainer\logs\tauri.log` |
+| Scan cache | `%APPDATA%\sf6-trainer\scan_cache\` |
+| Models | `%APPDATA%\sf6-trainer\models\` |
 
 ---
 
@@ -301,8 +301,8 @@ du -sh %APPDATA%\st6-trainer\scan_cache\
 
 ### Where to Report
 
-- **GitHub Issues:** https://github.com/bindi-mo/st6-trainer/issues
-- **Discussions:** https://github.com/bindi-mo/st6-trainer/discussions
+- **GitHub Issues:** https://github.com/bindi-mo/sf6-trainer/issues
+- **Discussions:** https://github.com/bindi-mo/sf6-trainer/discussions
 
 ---
 

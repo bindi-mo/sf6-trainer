@@ -4,7 +4,7 @@
 
 using namespace std;
 
-namespace st6
+namespace sf6
 {
 
     namespace
@@ -427,4 +427,4 @@ namespace st6
         return out;
     }
 
-} // namespace st6
+} // namespace sf6

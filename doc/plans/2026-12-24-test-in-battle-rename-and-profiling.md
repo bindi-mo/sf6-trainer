@@ -4,7 +4,7 @@
 - Unify the test binary name to `test_in_battle` (retire `test_in_battle_gauge`). Update the README to match the actual behavior of the source.
 - Add stage-level timers to `scanner_scan` in `scanner.cpp`, enabled only when `SCANNER_PROFILE` is defined.
 - Build for measurement with RelWithDebInfo + `/DSCANNER_PROFILE` and run against video `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv` to obtain the time breakdown.
-- After measurement, rebuild normal Release so that `src-tauri/st6_scanner.dll` (overwritten by POST_BUILD) is restored to the normal version.
+- After measurement, rebuild normal Release so that `src-tauri/sf6_scanner.dll` (overwritten by POST_BUILD) is restored to the normal version.
 
 ## Impacted Files
 - `scanner-cpp/test_in_battle_gauge.cpp` (Rename to `test_in_battle.cpp`)
@@ -13,7 +13,7 @@
 - `scanner-cpp/README.md` (Modify)
 - `scanner-cpp/scanner.cpp` (Modify: add `SCANNER_PROFILE` measurement code)
 - `scanner-cpp/build-profile/` (Create: measurement build directory, generated)
-- `src-tauri/st6_scanner.dll` (Updated by POST_BUILD; must be restored to normal Release version at the end)
+- `src-tauri/sf6_scanner.dll` (Updated by POST_BUILD; must be restored to normal Release version at the end)
 
 ## Tasks
 
@@ -29,7 +29,7 @@
 - **Details:**
   - Change lines 48–49 to:
     - `add_executable(test_in_battle test_in_battle.cpp)`
-    - `target_link_libraries(test_in_battle PRIVATE st6_scanner)`
+    - `target_link_libraries(test_in_battle PRIVATE sf6_scanner)`
   - Leave all other targets unchanged.
 - **Verification:** `cd scanner-cpp; cmake -S . -B build -A x64` succeeds, and `cmake --build build --config Release --target test_in_battle` succeeds.
 
@@ -69,10 +69,10 @@
 - **Target Files:** `scanner-cpp/build-profile/` (generated)
 - **Details:**
   - Create the measurement build with:
-    - `cd C:\Users\aquab\work\st6-trainer\scanner-cpp`
+    - `cd C:\Users\aquab\work\sf6-trainer\scanner-cpp`
     - `cmake -S . -B build-profile -A x64 -DCMAKE_CXX_FLAGS="/DSCANNER_PROFILE"`
     - `cmake --build build-profile --config RelWithDebInfo --target test_in_battle`
-  - Note: at this point `src-tauri/st6_scanner.dll` is overwritten with the measurement build (restored in Task 7).
+  - Note: at this point `src-tauri/sf6_scanner.dll` is overwritten with the measurement build (restored in Task 7).
 - **Verification:** `build-profile\RelWithDebInfo\test_in_battle.exe` exists.
 
 ### Task 6: Run measurement and record results
@@ -86,15 +86,15 @@
 - **Verification:** Output contains values for all stages, and the sum of stages roughly matches total time.
 
 ### Task 7: Restore normal Release build
-- **Target Files:** `scanner-cpp/build/` (generated), `src-tauri/st6_scanner.dll` (updated by POST_BUILD)
+- **Target Files:** `scanner-cpp/build/` (generated), `src-tauri/sf6_scanner.dll` (updated by POST_BUILD)
 - **Details:**
-  - `cd C:\Users\aquab\work\st6-trainer\scanner-cpp`
+  - `cd C:\Users\aquab\work\sf6-trainer\scanner-cpp`
   - `cmake -S . -B build -A x64`
   - `cmake --build build --config Release`
-  - This restores `src-tauri/st6_scanner.dll` to the normal version.
+  - This restores `src-tauri/sf6_scanner.dll` to the normal version.
   - Rebuild `test_in_battle.exe` in Release as needed (`--target test_in_battle`).
 - **Verification:**
-  - `build\Release\st6_scanner.dll` and `src-tauri\st6_scanner.dll` have matching timestamps.
+  - `build\Release\sf6_scanner.dll` and `src-tauri\sf6_scanner.dll` have matching timestamps.
   - `build\Release\test_in_battle.exe` works (optional).
   - Measurement summary output does not appear in the normal Release build.
 
@@ -134,5 +134,5 @@
 
 ## Done Criteria
 - The name `test_in_battle_gauge` is gone from source, CMake, and README.
-- Normal Release build succeeds and `src-tauri/st6_scanner.dll` is the normal version.
+- Normal Release build succeeds and `src-tauri/sf6_scanner.dll` is the normal version.
 - Stage-level time breakdown has been reported.

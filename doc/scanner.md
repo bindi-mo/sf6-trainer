@@ -193,7 +193,7 @@ Scans are cached to disk (keyed by video SHA-256 + scanner config version).
 ### Cache Location
 
 ```
-%APPDATA%\st6-trainer\scan_cache\
+%APPDATA%\sf6-trainer\scan_cache\
   ├── <cache_key>.json      # Scan result
   └── <cache_key>.meta.json # Metadata only (for list)
 ```

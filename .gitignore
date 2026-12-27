@@ -13,8 +13,8 @@ dist-ssr
 *.local
 
 # LLM worker
-st6_llm_worker/target
-st6_llm_worker.exe
+sf6_llm_worker/target
+sf6_llm_worker.exe
 
 # scanner dll
 scanner-cpp/opencv-*

@@ -47,9 +47,9 @@
 
 ## Verification
 - Build profile (`RelWithDebInfo`, `/DSCANNER_PROFILE`): `cmake --build build-profile --config RelWithDebInfo --target test_in_battle`.
-- Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare full runtime output excluding profile/timing lines with the pre-change log (`st6_profile_hp_opt.log`) and confirm identical round/logo/match events.
+- Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare full runtime output excluding profile/timing lines with the pre-change log (`sf6_profile_hp_opt.log`) and confirm identical round/logo/match events.
 - Record `detect_round_end_logo`, `detect_fight_logo_fast`, `detect_match_end_logo`, `detect_round_start_logo`, `open.find_fight_frame`, and total stage timings below.
-- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 - Record measurement results in this plan.
 
 ## Measurement Results
@@ -57,7 +57,7 @@
 - Target video: `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv` (MSMF / hardware decoding ID 2)
 - Build: `build-profile` (RelWithDebInfo, `/DSCANNER_PROFILE`), `test_in_battle.exe`
 - Result: 3 rounds, score 2-1, winner P1, 8533 frames processed, PASS.
-- Runtime output comparison against `st6_profile_hp_opt.log`: **IDENTICAL** excluding per-block timing suffixes and `[Profile]` summary lines (round/logo/match events and all gauge/telemetry output match).
+- Runtime output comparison against `sf6_profile_hp_opt.log`: **IDENTICAL** excluding per-block timing suffixes and `[Profile]` summary lines (round/logo/match events and all gauge/telemetry output match).
 
 ### Stage comparison
 
@@ -73,4 +73,4 @@
 
 - `detect_round_end_logo()` now uses cached half templates and a direct same-size NCC score instead of DFT-based `matchTemplate`; all other half-resolution logo detectors reuse templates cached at load.
 - Wall time and `open.find_fight_frame` include MSMF decode/read variance (`scan.cap.read` 130,340.86 -> 139,025.67 ms between these runs), so the per-stage logo measurements above are the relevant comparison.
-- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256 `52999185311A3F2888F72FED79468A602560E308D28AD3B2A86AF290B6DB9927`).
+- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256 `52999185311A3F2888F72FED79468A602560E308D28AD3B2A86AF290B6DB9927`).

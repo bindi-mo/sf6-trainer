@@ -3,7 +3,7 @@
 ## 0. Prerequisites and Constraints
 
 ### 0.1 Build System
-- C++ Scanner: `scanner-cpp/` (CMake/MSVC → `st6_scanner.dll`)
+- C++ Scanner: `scanner-cpp/` (CMake/MSVC → `sf6_scanner.dll`)
 - Application: `src-tauri/` (Cargo/Tauri 2.x)
 - Language boundary: C++ (OpenCV image processing) ⇄ Rust (Tauri/output) fixed via `scanner_api.h`
 
@@ -14,7 +14,7 @@
 | `scanner_api.h` (4 structures + iterator API) | **Exists** (Phase 0 complete) |
 | `scanner.cpp` | **Stub** (fixed-value dummy output only) |
 | `scanner_ffi.rs` (§7 structure mapping) | **Exists** |
-| `st6_scanner.dll` (built) | **Exists** (`scanner-cpp/build/Release/` → `src-tauri/` via POST_BUILD copy) |
+| `sf6_scanner.dll` (built) | **Exists** (`scanner-cpp/build/Release/` → `src-tauri/` via POST_BUILD copy) |
 | Templates | **Exists** (`src-tauri/templates/`) |
 | `scanner_config.json` | **Exists** (`src-tauri/config/`) |
 | `app_config.json` | **Exists** (`src-tauri/config/`, created in Phase 0) |
@@ -42,7 +42,7 @@
 |-------|------|------------|--------------|--------------|--------|
 | **0** | Environment & Interface Fix | `scanner_api.h` extension, CMake/Cargo integration check, config separation implementation | Stable FFI boundary, `scanner_config.json`, `app_config.json` | — | **Complete** |
 | **1** | Template & Config Preparation | Anchor/glyph/digit/attack property/control type template fulfillment and inventory | `src-tauri/templates/`, `src-tauri/config/` | Phase 0 | **Complete** |
-| **2** | Raster Normalization & Calibration | `scanner.cpp`: normalization (§6.1), anchor Y search & consensus (§2), fail-closed | `st6_scanner.dll` (v1) | Phase 0, 1 | **Complete** (simplified method, see §2.5) |
+| **2** | Raster Normalization & Calibration | `scanner.cpp`: normalization (§6.1), anchor Y search & consensus (§2), fail-closed | `sf6_scanner.dll` (v1) | Phase 0, 1 | **Complete** (simplified method, see §2.5) |
 | **3** | Input History Tracking | 19-row slots, slot0 reading, signature/counter state machine (§4) | `input_events` output support | Phase 2 | **Complete** (build successful) |
 | **4** | Gauge & Frame Meter | HSV gauges (§3.2, §5), 2 ROI groups / 3-frame latch / attack property (§3.3) | `frame_telemetry`, `move_events` | Phase 2 | **Complete** |
 | **5** | Rust FFI & Output Pipeline | `scanner_ffi.rs` extension, intermediate JSONL→SQLite conversion, invariant check | Tauri commands | Phase 2–4 | **Complete** |
@@ -73,7 +73,7 @@ The 4 tables of spec §7 (`match_metadata`, `frame_telemetry`, `input_events`, `
 
 ### 2.3 CMake / Cargo Integration Check — **Complete**
 
-- CMake POST_BUILD copies `st6_scanner.dll` to `src-tauri/`
+- CMake POST_BUILD copies `sf6_scanner.dll` to `src-tauri/`
 - `build.rs` checks DLL existence (panics explicitly if not built)
 - `scanner_ffi.rs::get_dll_path()` resolves both `resource_dir` (production) and `CARGO_MANIFEST_DIR` (development)
 - `tauri.conf.json` `bundle.resources` includes `config/*.json` and `templates/**/*`
@@ -186,9 +186,9 @@ Phase 3 implemented "input history tracking". `scanner_next_input_event()` extra
 
 - `CMakeLists.txt` added `input_tracker.cpp`
 - `scanner_api_version()` updated to **0.3.0**
-- Added `using namespace st6;` to `scanner.cpp` (since `InputTracker` etc. are in the `st6` namespace)
+- Added `using namespace sf6;` to `scanner.cpp` (since `InputTracker` etc. are in the `sf6` namespace)
 - Fixed duplicate/early closing bug in `scanner_next_input_event()`
-- **Build result**: `st6_scanner.dll` built successfully (no errors, C4819 warning only)
+- **Build result**: `sf6_scanner.dll` built successfully (no errors, C4819 warning only)
 
 ### 2B.5 Known Constraints & Handoff to Phase 4
 
@@ -294,7 +294,7 @@ Phase 5 completed "Rust FFI & output pipeline". Below is the completion record.
 
 ### 2D.4 Build & Test
 
-- C++ DLL: `st6_scanner.dll` built successfully (C4819 warning only, no errors)
+- C++ DLL: `sf6_scanner.dll` built successfully (C4819 warning only, no errors)
 - Rust: `cargo build` successful, all 12 `cargo test` tests passed
 - Deleted `video_types.rs` (unused, old type)
 
@@ -356,7 +356,7 @@ Phase 6 completed "Manual Calibration UI". Below is the completion record.
 
 ### 2E.7 Build & Verification
 
-- C++ DLL: `st6_scanner.dll` built successfully
+- C++ DLL: `sf6_scanner.dll` built successfully
 - Rust: `cargo build` successful, all 12 `cargo test` tests passed
 - Frontend: TypeScript compilation successful
 
@@ -381,7 +381,7 @@ Phase 7 completed "Integration, Verification, Release". Below is the completion 
 
 ### 2F.4 Release Build
 
-- C++ DLL: Release build successful (`scanner-cpp/build/Release/st6_scanner.dll` → `src-tauri/` via POST_BUILD copy)
+- C++ DLL: Release build successful (`scanner-cpp/build/Release/sf6_scanner.dll` → `src-tauri/` via POST_BUILD copy)
 - Rust: `cargo build --release` successful (optimized binary)
 
 ### 2F.5 Test Report
@@ -394,7 +394,7 @@ Phase 7 completed "Integration, Verification, Release". Below is the completion 
 ### 2F.6 Known Issues and Countermeasures
 
 - **E2E test failure (`sa_p2 out of range at frame 148`)**: Added SA gauge clamp in C++ `scanner.cpp` (`if (out->sa_p2 < 0) out->sa_p2 = 0; if (out->sa_p2 > 3) out->sa_p2 = 3;`). Also added double clamp in Rust FFI side `Scanner::next_telemetry()` to pass the test.
-- **DLL cache issue**: Multiple `st6_scanner.dll` copies exist (`build/Release/`, `src-tauri/`, `target/debug/`, `target/release/`). Updated `src-tauri/st6_scanner.dll` via CMake POST_BUILD so the test binary always loads the latest DLL.
+- **DLL cache issue**: Multiple `sf6_scanner.dll` copies exist (`build/Release/`, `src-tauri/`, `target/debug/`, `target/release/`). Updated `src-tauri/sf6_scanner.dll` via CMake POST_BUILD so the test binary always loads the latest DLL.
 
 ## 3. Risks and Countermeasures (Repository-Specific)
 
@@ -411,7 +411,7 @@ Phase 7 completed "Integration, Verification, Release". Below is the completion 
 ## 4. Directory Structure (Target)
 
 ```
-st6-trainer/
+sf6-trainer/
 ├── scanner-cpp/
 │   ├── CMakeLists.txt
 │   ├── scanner_api.h            # Compliant with spec §7 (4 structures + iterator API)

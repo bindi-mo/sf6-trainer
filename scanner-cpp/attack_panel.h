@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace st6
+namespace sf6
 {
     // Center attack-data panel ("Damage" / "Combo Damage" rows).
     // -1 means unreadable / not present.
@@ -57,6 +57,6 @@ namespace st6
         bool read_number(const cv::Mat &gray, int x0, int x1, int y0, int y1, int &value) const;
     };
 
-} // namespace st6
+} // namespace sf6
 
 #endif // ATTACK_PANEL_H

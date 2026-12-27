@@ -2,7 +2,7 @@
 
 ## Overview
 
-This report summarizes the test results for Phase 15 (Integration, Verification, Release) of ST6-Trainer.
+This report summarizes the test results for Phase 15 (Integration, Verification, Release) of SF6-Trainer.
 Test period: 2026-11-24
 
 ## Test Suite Composition
@@ -30,13 +30,13 @@ Test period: 2026-11-24
 | Token estimation speed | — | < 1 ms (40 KB text) | ✅ OK |
 | Config save/load | — | < 10 ms | ✅ OK |
 
-Note: Full video scan (3 min, 60 FPS), First Token Latency, streaming speed, and VRAM usage were not measured in this environment because the actual video file (`replay_00.mkv`) and LLM worker executable (`st6_llm_worker.exe`) are not distributed. These remain as post-release-build physical machine verification items.
+Note: Full video scan (3 min, 60 FPS), First Token Latency, streaming speed, and VRAM usage were not measured in this environment because the actual video file (`replay_00.mkv`) and LLM worker executable (`sf6_llm_worker.exe`) are not distributed. These remain as post-release-build physical machine verification items.
 
 ## Test Details
 
 ### 15.1 Configuration & Model Management (`test_config.rs`)
 
-- Path resolution: `$HOME/.st6-trainer/` directory creation, config.json/models/st6_trainer.db path resolution
+- Path resolution: `$HOME/.sf6-trainer/` directory creation, config.json/models/sf6_trainer.db path resolution
 - Default config values: LLM fields (model_url, ctx_size, gpu_layers, pipe_name, config_version) validation
 - Config JSON roundtrip: serialization/deserialization consistency
 - Config save/load: persistence and restoration to/from home directory config.json
@@ -106,7 +106,7 @@ Note: Full video scan (3 min, 60 FPS), First Token Latency, streaming speed, and
 - RAG prompt generation: read match data from DB → generate analyze_damage/verify_punish/training_menu prompts
 - Frame data import: move save to DB and bundled JSON file parsing verification
 - LLM worker startup failure: appropriate error handling for nonexistent binary
-- Path consistency: config/models/DB all under `$HOME/.st6-trainer/`
+- Path consistency: config/models/DB all under `$HOME/.sf6-trainer/`
 
 ### 15.7 Performance (`test_perf.rs`)
 
@@ -121,7 +121,7 @@ Note: Full video scan (3 min, 60 FPS), First Token Latency, streaming speed, and
 ## Release Build
 
 - `cargo build --release`: ✅ Success (approx. 4 minutes)
-- Output binary: `src-tauri/target/release/st6-trainer.exe` (and related DLLs)
+- Output binary: `src-tauri/target/release/sf6-trainer.exe` (and related DLLs)
 - Optimization: LTO enabled, codegen-units=1, opt-level=3, strip=true
 
 ## Unmeasured Items (Physical Machine Verification Required)
@@ -131,7 +131,7 @@ The following non-functional requirements could not be measured in this environm
 | Metric | Target | Status |
 |---|---|---|
 | Full video scan (3 min, 60 FPS) | ≤ 15 s | `replay_00.mkv` not distributed |
-| First Token Latency (LLM) | ≤ 2.0 s | `st6_llm_worker.exe` + GGUF model not distributed |
+| First Token Latency (LLM) | ≤ 2.0 s | `sf6_llm_worker.exe` + GGUF model not distributed |
 | Streaming speed | ≥ 20 tok/s | Same as above |
 | VRAM usage (LLM) | ≤ 4 GB | Same as above |
 

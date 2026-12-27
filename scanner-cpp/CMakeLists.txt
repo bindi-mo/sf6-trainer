@@ -7,7 +7,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded" CACHE STRING "MSVC runtime librar
 # (Avoid _DEBUG to prevent conflicts with release-built OpenCV static libs)
 add_compile_definitions($<$<CONFIG:Debug>:SCANNER_DEBUG>)
 
-project(st6_scanner LANGUAGES CXX)
+project(sf6_scanner LANGUAGES CXX)
 
 # C++ Standard Settings
 set(CMAKE_CXX_STANDARD 17)
@@ -25,7 +25,7 @@ endif()
 set(OpenCV_INSTALL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/opencv-build/install")
 
 # Creating a DLL
-add_library(st6_scanner SHARED
+add_library(sf6_scanner SHARED
     scanner.cpp
     round_flow.cpp
     calibration.cpp
@@ -41,13 +41,13 @@ add_library(st6_scanner SHARED
 
 # Test executables
 add_executable(test_smoke test_smoke.cpp)
-target_link_libraries(test_smoke PRIVATE st6_scanner)
+target_link_libraries(test_smoke PRIVATE sf6_scanner)
 
 add_executable(test_calibration test_calibration.cpp)
-target_link_libraries(test_calibration PRIVATE st6_scanner)
+target_link_libraries(test_calibration PRIVATE sf6_scanner)
 
 add_executable(test_in_battle test_in_battle.cpp)
-target_link_libraries(test_in_battle PRIVATE st6_scanner)
+target_link_libraries(test_in_battle PRIVATE sf6_scanner)
 
 add_executable(test_round_flow test_round_flow.cpp round_flow.cpp)
 target_include_directories(test_round_flow PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -56,7 +56,7 @@ if(WIN32)
 endif()
 
 add_executable(test_match_flow test_match_flow.cpp)
-target_link_libraries(test_match_flow PRIVATE st6_scanner)
+target_link_libraries(test_match_flow PRIVATE sf6_scanner)
 
 add_executable(test_frame_meter test_frame_meter.cpp frame_meter.cpp frame_meter_tracker.cpp attack_panel.cpp input_tracker.cpp hp_gauge.cpp drive_gauge.cpp)
 target_include_directories(test_frame_meter PRIVATE
@@ -75,13 +75,13 @@ if(WIN32)
 endif()
 
 # Configuring Include Directories
-target_include_directories(st6_scanner PRIVATE
+target_include_directories(sf6_scanner PRIVATE
     ${OpenCV_INSTALL_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 # Links to OpenCV and the necessary additional dependencies
-set(ST6_OPENCV_LIBS
+set(SF6_OPENCV_LIBS
     # OpenCV Main Static Library
     ${OpenCV_INSTALL_DIR}/x64/vc17/staticlib/opencv_world4120.lib
 
@@ -106,31 +106,31 @@ set(ST6_OPENCV_LIBS
     User32.lib
 )
 
-target_link_libraries(st6_scanner PRIVATE ${ST6_OPENCV_LIBS})
-target_link_libraries(test_input_tracker PRIVATE ${ST6_OPENCV_LIBS})
-target_link_libraries(test_frame_meter PRIVATE ${ST6_OPENCV_LIBS})
+target_link_libraries(sf6_scanner PRIVATE ${SF6_OPENCV_LIBS})
+target_link_libraries(test_input_tracker PRIVATE ${SF6_OPENCV_LIBS})
+target_link_libraries(test_frame_meter PRIVATE ${SF6_OPENCV_LIBS})
 
 # Installing Header Files
 install(FILES scanner_api.h DESTINATION include)
 
 # Installing a DLL
-install(TARGETS st6_scanner
+install(TARGETS sf6_scanner
     RUNTIME DESTINATION bin
     LIBRARY DESTINATION lib
     ARCHIVE DESTINATION lib
 )
 
 # Setting Target Name Properties
-set_target_properties(st6_scanner PROPERTIES
-    OUTPUT_NAME "st6_scanner"
+set_target_properties(sf6_scanner PROPERTIES
+    OUTPUT_NAME "sf6_scanner"
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR}
 )
 
 # Windows: Automatically copy to the Tauri resources directory (bundled with app)
 if(WIN32)
-    add_custom_command(TARGET st6_scanner POST_BUILD
-        COMMAND cmd /c "cmake -E copy_if_different \"$<TARGET_FILE:st6_scanner>\" \"${CMAKE_CURRENT_SOURCE_DIR}/../src-tauri/st6_scanner.dll\" || (echo 'Warning: Failed to copy DLL to src-tauri' & exit 0)"
+    add_custom_command(TARGET sf6_scanner POST_BUILD
+        COMMAND cmd /c "cmake -E copy_if_different \"$<TARGET_FILE:sf6_scanner>\" \"${CMAKE_CURRENT_SOURCE_DIR}/../src-tauri/sf6_scanner.dll\" || (echo 'Warning: Failed to copy DLL to src-tauri' & exit 0)"
         COMMENT "Copying scanner DLL to src-tauri for Tauri bundler"
     )
 endif()

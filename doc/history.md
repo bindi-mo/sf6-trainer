@@ -6,7 +6,7 @@ Complete reference for browsing past matches, viewing statistics dashboards, and
 
 ## Overview
 
-ST6 Trainer automatically caches every scan. The **Match History** sidebar and **Statistics Dashboard** let you:
+SF6 Trainer automatically caches every scan. The **Match History** sidebar and **Statistics Dashboard** let you:
 - Load previous matches instantly (no re-scan)
 - View aggregate statistics across matches
 - Reference frame data for any character/move
@@ -58,7 +58,7 @@ Right pane, top section — **"Match History"**
 ### Cache Persistence
 
 - Cache survives app restarts
-- Stored in `%APPDATA%\st6-trainer\scan_cache\`
+- Stored in `%APPDATA%\sf6-trainer\scan_cache\`
 - Keyed by video SHA-256 + scanner config version
 - Manual calibration creates new cache entry (new match ID)
 

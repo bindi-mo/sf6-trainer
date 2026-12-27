@@ -5,11 +5,11 @@
 `plan-frame_data_extraction.md` のフェーズ0-7（スキャナー・FFI・パイプライン・UI）は完了している。しかし、詳細設計書 `sf6_trainer_detailed_design_ja.md` で規定されている以下の主要機能が未実装：
 
 1. **LLM 推論モジュール** (§4) — **子プロセス方式 (llama.cpp + LFM3-1.7B GGUF, Named Pipe IPC)**
-2. **SQLite 構造化対戦データベース** (§3.1) — `st6_trainer.db` への本格統合 (match_metadata テーブル等)
+2. **SQLite 構造化対戦データベース** (§3.1) — `sf6_trainer.db` への本格統合 (match_metadata テーブル等)
 3. **フレームデータマスター JSON インポート** (§3.2) — キャラクターフレームデータの SQLite 取り込み
 4. **フロントエンド機能** (§5) — キャラ選択、タイムラインナビ、統計ダッシュボード、レポートビューア (Phase 14 完了)
-5. **設定ファイル管理** — `$HOME/.st6-trainer/config.json`
-6. **モデルダウンロード・管理** — `$HOME/.st6-trainer/models/`
+5. **設定ファイル管理** — `$HOME/.sf6-trainer/config.json`
+6. **モデルダウンロード・管理** — `$HOME/.sf6-trainer/models/`
 
 ---
 
@@ -30,7 +30,7 @@
 
 | Phase | 名称 | 主タスク | 依存 | 状態 |
 |-------|------|----------|------|------|
-| **8** | 設定ファイル・モデル管理基盤 | `$HOME/.st6-trainer/config.json`、`models/` ディレクトリ、モデルダウンロード | Phase 0-7 | 完了 |
+| **8** | 設定ファイル・モデル管理基盤 | `$HOME/.sf6-trainer/config.json`、`models/` ディレクトリ、モデルダウンロード | Phase 0-7 | 完了 |
 | **9** | LLM 推論モジュール (子プロセス + Named Pipe) | `llm_worker.rs`、Named Pipe IPC、モデルロード・推論・ストリーミング | Phase 8 | 完了 |
 | **10** | 構造化 RAG & コンテキストアセンブリ | SQLite からスキャン結果読み取り、handlebars テンプレートでプロンプト組み立て | Phase 9 | 完了 |
 | **11** | LLM Tauri コマンド・フロントエンド UI | `llm_infer`/`llm_stream` コマンド、チャット/レポート UI | Phase 9, 10 | 完了 |
@@ -50,19 +50,19 @@
 
 | # | タスク | ファイル | 内容 | 状態 |
 |---|--------|----------|------|------|
-| 8.1 | パス解決ユーティリティ | `src-tauri/src/paths.rs` (新規) | `$HOME/.st6-trainer/` 解決、ディレクトリ作成、権限チェック、`config.json`/`models/`/`st6_trainer.db` パス提供 | 完了 |
+| 8.1 | パス解決ユーティリティ | `src-tauri/src/paths.rs` (新規) | `$HOME/.sf6-trainer/` 解決、ディレクトリ作成、権限チェック、`config.json`/`models/`/`sf6_trainer.db` パス提供 | 完了 |
 | 8.2 | 設定構造体定義 | `src-tauri/src/config.rs` | `AppConfig` に LLM 関連フィールド追加 (model_path, model_url, ctx_size, gpu_layers, pipe_name 等) | 完了 |
-| 8.3 | 設定読み書き | `src-tauri/src/config.rs` | `$HOME/.st6-trainer/config.json` の読み込み・保存・デフォルト生成・マイグレーション | 完了 |
-| 8.4 | モデル管理 | `src-tauri/src/model_manager.rs` (新規) | `$HOME/.st6-trainer/models/` 管理、GGUF ヘッダー検証、SHA256 チェックサム検証、存在チェック | 完了 |
+| 8.3 | 設定読み書き | `src-tauri/src/config.rs` | `$HOME/.sf6-trainer/config.json` の読み込み・保存・デフォルト生成・マイグレーション | 完了 |
+| 8.4 | モデル管理 | `src-tauri/src/model_manager.rs` (新規) | `$HOME/.sf6-trainer/models/` 管理、GGUF ヘッダー検証、SHA256 チェックサム検証、存在チェック | 完了 |
 | 8.5 | モデルダウンロード | `src-tauri/src/model_downloader.rs` (新規) | Hugging Face から `LFM3-1.7B-Q8_0.gguf` をダウンロード (`reqwest` + 進捗コールバック)、再開対応 | 完了 |
 | 8.6 | Tauri コマンド | `src-tauri/src/commands.rs` | `get_app_config`, `update_app_config`, `download_model`, `check_model_exists`, `verify_model` | 完了 |
 | 8.7 | ビルド設定 | `src-tauri/Cargo.toml` | `reqwest`, `tokio`, `sha2`, `dirs-next`, `handlebars` 等を追加 | 完了 |
 
 ### 成果物
-- `$HOME/.st6-trainer/config.json` の読み書き・マイグレーション機能
-- `$HOME/.st6-trainer/models/` ディレクトリ管理・モデル検証
+- `$HOME/.sf6-trainer/config.json` の読み書き・マイグレーション機能
+- `$HOME/.sf6-trainer/models/` ディレクトリ管理・モデル検証
 - モデルダウンロード機能 (進捗表示・再開対応)
-- Named Pipe 名 (`\\.\pipe\st6_llm_worker`) の設定・管理
+- Named Pipe 名 (`\\.\pipe\sf6_llm_worker`) の設定・管理
 
 ---
 
@@ -76,7 +76,7 @@ llama.cpp を子プロセスとして起動し、Named Pipe (Windows) で推論�
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │ Rust バックエンド (Tauri)                                        │
-│  ┌──────────────┐    Named Pipe (\\.\pipe\st6_llm_worker)      │
+│  ┌──────────────┐    Named Pipe (\\.\pipe\sf6_llm_worker)      │
 │  │ LLMWorker    │ ◄──────────────────────────────────────►      │
 │  │  - 起動/停止  │    JSONL フレーミング (改行区切り)            │
 │  │  - キュー管理  │                                             │
@@ -86,7 +86,7 @@ llama.cpp を子プロセスとして起動し、Named Pipe (Windows) で推論�
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│ 子プロセス: st6_llm_worker.exe (llama.cpp ベース)               │
+│ 子プロセス: sf6_llm_worker.exe (llama.cpp ベース)               │
 │  - モデルロード (起動時 1 回)                                    │
 │  - 推論ループ: リクエスト受信 → 推論 → ストリーミング送信        │
 │  - Named Pipe サーバー (CreateNamedPipe + ConnectNamedPipe)     │
@@ -126,10 +126,10 @@ llama.cpp を子プロセスとして起動し、Named Pipe (Windows) で推論�
 | 9.6 | ストリーミング受信 | `src-tauri/src/llm_worker.rs` | トークン単位でコールバック/チャネル経由でフロントエンドへ転送 | 完了 |
 | 9.7 | エラーハンドリング | `src-tauri/src/llm_worker.rs` | 起動失敗、ロード失敗、Pipe 断、タイムアウト、プロトコルエラー、自動再接続 (最大 3 回) | 完了 |
 | 9.8 | 状態管理 | `src-tauri/src/llm_worker.rs` | `Uninitialized`/`Starting`/`Connecting`/`LoadingModel`/`Ready`/`Busy`/`Error`/`ShuttingDown` | 完了 |
-| 9.9 | 子プロセス実装 | `st6_llm_worker/` (新規 Cargo プロジェクト) | llama.cpp ベースのスタンドアロン実行ファイル、Named Pipe サーバー、推論ループ | 完了 |
+| 9.9 | 子プロセス実装 | `sf6_llm_worker/` (新規 Cargo プロジェクト) | llama.cpp ベースのスタンドアロン実行ファイル、Named Pipe サーバー、推論ループ | 完了 |
 
 ### 成果物
-- LLM ワーカー子プロセス (`st6_llm_worker.exe`) の起動・停止・管理
+- LLM ワーカー子プロセス (`sf6_llm_worker.exe`) の起動・停止・管理
 - Named Pipe (Windows) による双方向ストリーミング通信
 - JSONL フレーミングプロトコル (リクエスト/レスポンス/トークン/エラー)
 - シングルトンキューによる順次推論処理
@@ -221,7 +221,7 @@ src-tauri/prompts/
 ## Phase 12 — SQLite データベース本格統合
 
 ### 目的
-`st6_trainer.db` に試合記録・フレームデータを保存・参照する基盤を構築する。`rusqlite` の `user_version` プラグマでスキーマバージョン管理を行う。
+`sf6_trainer.db` に試合記録・フレームデータを保存・参照する基盤を構築する。`rusqlite` の `user_version` プラグマでスキーマバージョン管理を行う。
 
 ### スキーマ設計 (v1)
 
@@ -349,7 +349,7 @@ CREATE INDEX IF NOT EXISTS idx_moves_character_control ON moves(character_id, co
 
 | # | タスク | ファイル | 内容 | 状態 |
 |---|--------|----------|------|------|
-| 12.1 | データベースパス解決 | `src-tauri/src/paths.rs` | `$HOME/.st6-trainer/st6_trainer.db` 解決、ディレクトリ作成 | 完了 (Phase 8) |
+| 12.1 | データベースパス解決 | `src-tauri/src/paths.rs` | `$HOME/.sf6-trainer/sf6_trainer.db` 解決、ディレクトリ作成 | 完了 (Phase 8) |
 | 12.2 | 接続プール・WAL モード | `src-tauri/src/db.rs` | `rusqlite::Connection` 管理、WAL モード有効化、busy_timeout 設定 | 完了 (Phase 10) |
 | 12.3 | スキーマ初期化・マイグレーション | `src-tauri/src/db.rs` | `user_version` チェック、v1 スキーマ適用、将来のマイグレーション関数雛形 | 完了 (Phase 10) |
 | 12.4 | matches テーブル操作 | `src-tauri/src/db.rs` | `insert_match`, `get_match`, `list_matches`, `update_match_result` | 完了 (Phase 10) |
@@ -358,7 +358,7 @@ CREATE INDEX IF NOT EXISTS idx_moves_character_control ON moves(character_id, co
 | 12.7 | RAG 用クエリ関数 | `src-tauri/src/db.rs` | `get_match_with_details`, `get_moves_for_character`, `get_recent_matches` | 完了 (Phase 10) |
 
 ### 成果物
-- `st6_trainer.db` のフルスキーマ (v1, user_version 管理)
+- `sf6_trainer.db` のフルスキーマ (v1, user_version 管理)
 - WAL モード・トランザクション対応の DB アクセス層 (`src-tauri/src/db.rs`)
 - 試合記録の保存・取得・一覧機能
 - 既存パイプライン (`scan_video` → `run_pipeline` → DB保存) の完全統合
@@ -433,7 +433,7 @@ CREATE INDEX IF NOT EXISTS idx_moves_character_control ON moves(character_id, co
 
 ```
 +-----------------------------------------------------------------------------------+
-| ST6 AI Trainer v1.6.1                           [ 🎬 動画読込 ] [ LLM: Ready🟢 ] |
+| SF6 AI Trainer v1.6.1                           [ 🎬 動画読込 ] [ LLM: Ready🟢 ] |
 | [自キャラ: A.K.I.▼] [敵キャラ: Ken▼] [操作: モダン▼] [デバイス: パッド▼]           |
 +--------------------------+--------------------------------------------------------+
 | 検出タイムライン         | レポート詳細表示エリア (Markdown Renderer)               |
@@ -532,18 +532,18 @@ CREATE INDEX IF NOT EXISTS idx_moves_character_control ON moves(character_id, co
 動画ファイル
     │
     ▼
-[スキャナー (C++ DLL: st6_scanner.dll)]
+[スキャナー (C++ DLL: sf6_scanner.dll)]
     │  OpenCV 解析 (ラスタ正規化・キャリブレーション・入力追跡・ゲージ/フレームメーター)
     ▼
-SQLite (st6_trainer.db) ◄──── [フレームデータマスター JSON インポート (frame_data/*.json)]
+SQLite (sf6_trainer.db) ◄──── [フレームデータマスター JSON インポート (frame_data/*.json)]
     │  (matches, frame_telemetry, input_events, move_events, moves)
     │
     ├─► [RAG & コンテキストアセンブリ] ──► handlebars テンプレート ──► プロンプト生成
     │      SQLite から試合データ・フレームデータ読み取り
     │
     ▼
-[LLM ワーカー子プロセス (st6_llm_worker.exe)]
-    │  Named Pipe (\\.\pipe\st6_llm_worker) で JSONL 通信
+[LLM ワーカー子プロセス (sf6_llm_worker.exe)]
+    │  Named Pipe (\\.\pipe\sf6_llm_worker) で JSONL 通信
     │  llama.cpp (LFM3-1.7B-Q8_0.gguf) で推論実行
     ▼
 ストリーミングトークン / 完了レスポンス

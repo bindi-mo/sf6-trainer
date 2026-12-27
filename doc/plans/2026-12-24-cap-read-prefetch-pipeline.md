@@ -34,7 +34,7 @@
 - Build profile and run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`.
 - Confirm the full output (gauge/round/match lines excluding timing/profile summary) is identical to the pre-change log.
 - Compare wall time, `scanner_scan` total, and `scan.cap.read` stage before/after; document results here.
-- Rebuild normal Release, run `test_round_flow.exe` and `test_smoke.exe`/`test_in_battle.exe` as feasible, and confirm `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Rebuild normal Release, run `test_round_flow.exe` and `test_smoke.exe`/`test_in_battle.exe` as feasible, and confirm `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 
 ## Measurement Results
 
@@ -54,4 +54,4 @@
 
 - `scan.cap.read` now measures only the consumer wait for a prefetched frame: the GPU decode + BGRA-to-BGR conversion runs on the dedicated worker thread while the main thread runs black-frame check, gauge analysis, and logo detection. Processing stages themselves stayed in the same range; their small increases are run-to-run variance.
 - Prefetch runs only during the `scanner_scan` main loop; `open_video`, `find_fight_frame`, calibration, and sync reads use the same worker via synchronous commands with unchanged frame order.
-- Normal Release build was rebuilt afterwards; `test_round_flow.exe` and `test_smoke.exe` on the target video both pass, and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Normal Release build was rebuilt afterwards; `test_round_flow.exe` and `test_smoke.exe` on the target video both pass, and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).

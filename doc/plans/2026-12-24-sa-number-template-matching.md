@@ -32,7 +32,7 @@
 ## Verification
 - Build profile: `cmake --build build-profile --config RelWithDebInfo --target test_in_battle`.
 - Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare `analyze.sa_detect` and ensure the entire test output is identical to the pre-change log (excluding timings/profile summary).
-- Build normal Release afterwards; run `test_round_flow.exe`; confirm `build\Release\st6_scanner.dll` and `src-tauri\st6_scanner.dll` SHA256 match.
+- Build normal Release afterwards; run `test_round_flow.exe`; confirm `build\Release\sf6_scanner.dll` and `src-tauri\sf6_scanner.dll` SHA256 match.
 
 ## Measurement Results
 
@@ -54,4 +54,4 @@
 - SA number template matching searches a narrow band around the learned offset and falls back to full ROI on edge peaks.
 - Full-frame grayscale conversion in `SaGaugeDetector::detect` is removed.
 - Profile run produces identical gauge/round/match output and reduces `analyze.sa_detect`.
-- Normal Release build succeeds and `src-tauri/st6_scanner.dll` is the normal version.
+- Normal Release build succeeds and `src-tauri/sf6_scanner.dll` is the normal version.

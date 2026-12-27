@@ -10,7 +10,7 @@ use tempfile::tempdir;
 #[test]
 #[serial]
 fn test_frame_data_import_json_parsing() {
-    use st6_trainer_lib::frame_data_importer::{
+    use sf6_trainer_lib::frame_data_importer::{
         build_move_record, FrameDataCommand, FrameDataDriveGauge, FrameDataFrame, FrameDataMove,
     };
 
@@ -74,7 +74,7 @@ fn test_frame_data_import_json_parsing() {
 #[test]
 #[serial]
 fn test_frame_data_import_upsert_idempotent() {
-    use st6_trainer_lib::db::{get_moves_for_character, init_schema, open_db_at, upsert_move, MoveRecord};
+    use sf6_trainer_lib::db::{get_moves_for_character, init_schema, open_db_at, upsert_move, MoveRecord};
 
     let dir = tempdir().expect("tempdir");
     let db_path = dir.path().join("test.db");
@@ -129,7 +129,7 @@ fn test_frame_data_import_upsert_idempotent() {
 #[test]
 #[serial]
 fn test_frame_data_import_control_type_expansion() {
-    use st6_trainer_lib::db::{get_moves_for_character, init_schema, open_db_at, upsert_move, MoveRecord};
+    use sf6_trainer_lib::db::{get_moves_for_character, init_schema, open_db_at, upsert_move, MoveRecord};
 
     let dir = tempdir().expect("tempdir");
     let db_path = dir.path().join("test.db");
@@ -184,7 +184,7 @@ fn test_frame_data_import_control_type_expansion() {
 #[test]
 #[serial]
 fn test_frame_data_import_empty_moves() {
-    use st6_trainer_lib::frame_data_importer::{
+    use sf6_trainer_lib::frame_data_importer::{
         build_move_record, FrameDataCommand, FrameDataDriveGauge, FrameDataFrame, FrameDataMove,
     };
 
@@ -238,7 +238,7 @@ fn test_frame_data_import_empty_moves() {
 #[serial]
 fn test_frame_data_import_real_json_structure() {
     // Verify the real bundled luke.json parses correctly with our structs
-    use st6_trainer_lib::frame_data_importer::FrameDataJson;
+    use sf6_trainer_lib::frame_data_importer::FrameDataJson;
     use std::path::PathBuf;
 
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));

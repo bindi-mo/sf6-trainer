@@ -33,7 +33,7 @@ Enable **hardware decoding via DXVA2 / D3D11VA** on Windows by switching the vid
 
 ```powershell
 # 1. Navigate to the project directory
-cd C:\Users\aquab\work\st6-trainer\scanner-cpp
+cd C:\Users\aquab\work\sf6-trainer\scanner-cpp
 
 # 2. Build
 cmake --build build --config Release
@@ -43,12 +43,12 @@ cmake --build build --config Release
 
 | File | Path |
 |------|------|
-| Scanner DLL | `scanner-cpp/build/Release/st6_scanner.dll` |
+| Scanner DLL | `scanner-cpp/build/Release/sf6_scanner.dll` |
 | Test executable | `scanner-cpp/build/test_scanner.dir/Release/test_scanner.exe` |
 
 ### Notes
 
-- If you get an error copying to `src-tauri/st6_scanner.dll`, the Tauri app may be using the DLL. Close the app and rebuild.
+- If you get an error copying to `src-tauri/sf6_scanner.dll`, the Tauri app may be using the DLL. Close the app and rebuild.
 - Even if the copy step fails, the DLL is still generated and the test can be run.
 
 ---
@@ -59,10 +59,10 @@ cmake --build build --config Release
 
 ```powershell
 # 1. Navigate to the test executable directory
-cd C:\Users\aquab\work\st6-trainer\scanner-cpp\build\test_scanner.dir\Release
+cd C:\Users\aquab\work\sf6-trainer\scanner-cpp\build\test_scanner.dir\Release
 
 # 2. Copy the DLL (first time only)
-Copy-Item "..\..\Release\st6_scanner.dll" . -Force
+Copy-Item "..\..\Release\sf6_scanner.dll" . -Force
 
 # 3. Run with a video file
 .\test_scanner.exe "E:\OBS\StreetFighter6\2026-11-27 00-43-45.mkv"
@@ -126,7 +126,7 @@ Added to `open_video()` in `scanner.cpp`:
 ### DLL Copy Error
 
 ```
-Error copying file ... st6_scanner.dll ... because it is being used by another process
+Error copying file ... sf6_scanner.dll ... because it is being used by another process
 ```
 
 **Fix**: Close any process using the DLL (e.g., the Tauri app) and rebuild.

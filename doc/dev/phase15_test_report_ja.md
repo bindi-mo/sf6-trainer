@@ -2,7 +2,7 @@
 
 ## 概要
 
-本レポートは、ST6-Trainer の Phase 15（統合・検証・リリース）におけるテスト結果をまとめたものです。
+本レポートは、SF6-Trainer の Phase 15（統合・検証・リリース）におけるテスト結果をまとめたものです。
 実施期間: 2026-11-24
 
 ## テストスイート構成
@@ -30,13 +30,13 @@
 | トークン見積もり速度 | — | < 1 ms (40KB テキスト) | ✅ 問題なし |
 | 設定保存/読み込み | — | < 10 ms | ✅ 問題なし |
 
-注: フル動画スキャン (3 分・60FPS)、First Token Latency、ストリーミング速度、VRAM 使用量については、実際の動画ファイル (`replay_00.mkv`) と LLM ワーカー実行ファイル (`st6_llm_worker.exe`) が未配布のため、本環境では測定対象外としました。これらはリリースビルド後の実機検証項目として残します。
+注: フル動画スキャン (3 分・60FPS)、First Token Latency、ストリーミング速度、VRAM 使用量については、実際の動画ファイル (`replay_00.mkv`) と LLM ワーカー実行ファイル (`sf6_llm_worker.exe`) が未配布のため、本環境では測定対象外としました。これらはリリースビルド後の実機検証項目として残します。
 
 ## テスト詳細
 
 ### 15.1 設定・モデル管理 (`test_config.rs`)
 
-- パス解決: `$HOME/.st6-trainer/` ディレクトリ作成、config.json/models/st6_trainer.db パス解決
+- パス解決: `$HOME/.sf6-trainer/` ディレクトリ作成、config.json/models/sf6_trainer.db パス解決
 - 設定デフォルト値: LLM フィールド (model_url, ctx_size, gpu_layers, pipe_name, config_version) の検証
 - 設定 JSON ラウンドトリップ: シリアライズ/デシリアライズ整合性
 - 設定保存/読み込み: ホームディレクトリ config.json への永続化と復元
@@ -106,7 +106,7 @@
 - RAG プロンプト生成: DB から試合データ読み取り → analyze_damage/verify_punish/training_menu 生成
 - フレームデータインポート: DB への移動保存と bundled JSON ファイルのパース検証
 - LLM ワーカー起動失敗: 存在しないバイナリでの適切なエラー処理
-- パス整合性: config/models/DB がすべて `$HOME/.st6-trainer/` 配下にあること
+- パス整合性: config/models/DB がすべて `$HOME/.sf6-trainer/` 配下にあること
 
 ### 15.7 パフォーマンス (`test_perf.rs`)
 
@@ -121,7 +121,7 @@
 ## リリースビルド
 
 - `cargo build --release`: ✅ 成功 (約 4 分)
-- 出力バイナリ: `src-tauri/target/release/st6-trainer.exe` (および関連 DLL)
+- 出力バイナリ: `src-tauri/target/release/sf6-trainer.exe` (および関連 DLL)
 - 最適化: LTO 有効, codegen-units=1, opt-level=3, strip=true
 
 ## 未測定項目（実機検証が必要）
@@ -131,7 +131,7 @@
 | 指標 | 目標値 | 状況 |
 |---|---|---|
 | フル動画スキャン (3 分・60FPS) | ≤ 15 秒 | `replay_00.mkv` 未配布 |
-| First Token Latency (LLM) | ≤ 2.0 秒 | `st6_llm_worker.exe` + GGUF モデル未配布 |
+| First Token Latency (LLM) | ≤ 2.0 秒 | `sf6_llm_worker.exe` + GGUF モデル未配布 |
 | ストリーミング速度 | ≥ 20 tok/s | 同上 |
 | VRAM 使用量 (LLM) | ≤ 4 GB | 同上 |
 

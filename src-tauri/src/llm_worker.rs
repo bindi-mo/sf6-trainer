@@ -1,6 +1,6 @@
 //! Phase 9: LLM worker manager.
 //!
-//! Manages the `st6_llm_worker` subprocess lifecycle, Named Pipe connection,
+//! Manages the `sf6_llm_worker` subprocess lifecycle, Named Pipe connection,
 //! request queue (single queue, sequential processing), streaming responses,
 //! and state management.
 
@@ -56,7 +56,7 @@ pub struct WorkerConfig {
 impl Default for WorkerConfig {
     fn default() -> Self {
         Self {
-            worker_bin_path: PathBuf::from("st6_llm_worker.exe"),
+            worker_bin_path: PathBuf::from("sf6_llm_worker.exe"),
             model_path: String::new(),
             ctx_size: 4096,
             gpu_layers: 35,

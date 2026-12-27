@@ -8,7 +8,7 @@
 
 ## Current Architecture
 
-- **C++ DLL** (`scanner-cpp/st6_scanner.dll`): Processes video frame by frame using OpenCV. Performs normalization, gauge detection, input tracking, and frame meter reading
+- **C++ DLL** (`scanner-cpp/sf6_scanner.dll`): Processes video frame by frame using OpenCV. Performs normalization, gauge detection, input tracking, and frame meter reading
 - **Rust FFI** (`src-tauri/src/scanner_ffi.rs`): Wraps the DLL and provides an iterator via the `Scanner` structure
 - **Tauri command** (`src-tauri/src/commands.rs`): `scan_video` rescans the video from the beginning with **three separate scanner instances** for telemetry / input_events / move_events, and returns all results after storing them in memory
 - **Frontend** (`src/App.tsx`): Awaits `invoke("scan_video")` with no progress display until completion

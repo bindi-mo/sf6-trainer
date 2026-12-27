@@ -13,7 +13,7 @@
 
 using namespace cv;
 
-namespace st6
+namespace sf6
 {
 
     namespace
@@ -933,4 +933,4 @@ namespace st6
         out_p2.level = level_p2;
     }
 
-} // namespace st6
+} // namespace sf6

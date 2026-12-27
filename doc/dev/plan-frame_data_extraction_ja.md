@@ -3,7 +3,7 @@
 ## 0. 前提・制約
 
 ### 0.1 ビルド系
-- C++ スキャナー: `scanner-cpp/` (CMake/MSVC → `st6_scanner.dll`)
+- C++ スキャナー: `scanner-cpp/` (CMake/MSVC → `sf6_scanner.dll`)
 - アプリ本体: `src-tauri/` (Cargo/Tauri 2.x)
 - 言語境界: C++ (OpenCV 画像処理) ⇄ Rust (Tauri/出力) は `scanner_api.h` で固定
 
@@ -14,7 +14,7 @@
 | `scanner_api.h`（4構造体 + イテレータAPI） | **あり**（Phase 0 完了） |
 | `scanner.cpp` | **スタブ**（固定値ダミー出力のみ） |
 | `scanner_ffi.rs`（§7構造体マッピング） | **あり** |
-| `st6_scanner.dll`（ビルド済み） | **あり**（`scanner-cpp/build/Release/` → `src-tauri/` へ POST_BUILD コピー） |
+| `sf6_scanner.dll`（ビルド済み） | **あり**（`scanner-cpp/build/Release/` → `src-tauri/` へ POST_BUILD コピー） |
 | テンプレート | **あり**（`src-tauri/templates/`） |
 | `scanner_config.json` | **あり**（`src-tauri/config/`） |
 | `app_config.json` | **あり**（`src-tauri/config/`、Phase 0 で作成） |
@@ -42,7 +42,7 @@
 |-------|------|----------|--------|------|------|
 | **0** | 環境・インターフェース固定 | `scanner_api.h` 拡張、CMake/Cargo 連携確認、設定分離実装 | 安定した FFI 境界、`scanner_config.json`, `app_config.json` | — | **完了** |
 | **1** | テンプレート・設定準備 | アンカー/グリフ/数字/攻撃属性/操作系テンプレートの充足と棚卸し | `src-tauri/templates/`, `src-tauri/config/` | Phase 0 | **完了** |
-| **2** | ラスタ正規化・キャリブレーション | `scanner.cpp`: 正規化(§6.1)、アンカーY探索・コンセンサス(§2)、fail-closed | `st6_scanner.dll` (v1) | Phase 0, 1 | **完了**（簡易方式・§2.5 参照） |
+| **2** | ラスタ正規化・キャリブレーション | `scanner.cpp`: 正規化(§6.1)、アンカーY探索・コンセンサス(§2)、fail-closed | `sf6_scanner.dll` (v1) | Phase 0, 1 | **完了**（簡易方式・§2.5 参照） |
 | **3** | 入力履歴追跡 | 19行スロット・slot0読み・シグネチャ/カウンター状態マシン(§4) | `input_events` 出力対応 | Phase 2 | **完了**（ビルド成功） |
 | **4** | ゲージ・フレームメーター | HSVゲージ(§3.2, §5)、2ROIグループ・3フレームラッチ・攻撃属性(§3.3) | `frame_telemetry`, `move_events` | Phase 2 | **完了** |
 | **5** | Rust FFI・出力パイプライン | `scanner_ffi.rs` 拡充、中間JSONL→SQLite 変換、インバリアントチェック | Tauri コマンド | Phase 2–4 | **完了** |
@@ -71,7 +71,7 @@ Phase 0 の 4 タスクはすべて完了しています。以下は完了内容
 `Scanner::new()` は `config_json` が未指定なら `scanner_config.json` を自動読み込みする。
 
 ### 2.3 CMake / Cargo 連携確認 — **完了**
-- CMake POST_BUILD で `st6_scanner.dll` を `src-tauri/` へコピー
+- CMake POST_BUILD で `sf6_scanner.dll` を `src-tauri/` へコピー
 - `build.rs` が DLL 存在をチェック（未ビルドなら panic で明示）
 - `scanner_ffi.rs::get_dll_path()` が `resource_dir`（本番）と `CARGO_MANIFEST_DIR`（開発）の両方を解決
 - `tauri.conf.json` の `bundle.resources` に `config/*.json` と `templates/**/*` を追加済み
@@ -183,9 +183,9 @@ Phase 3 は「入力履歴追跡」を実装した。`scanner_next_input_event()
 
 - `CMakeLists.txt` に `input_tracker.cpp` を追加
 - `scanner_api_version()` を **0.3.0** に更新
-- `scanner.cpp` に `using namespace st6;` を追加（`InputTracker` 等が `st6` 名前空間にあるため）
+- `scanner.cpp` に `using namespace sf6;` を追加（`InputTracker` 等が `sf6` 名前空間にあるため）
 - `scanner_next_input_event()` の重複/早期クロージングバグを修正
-- **ビルド結果**: `st6_scanner.dll` が正常にビルド成功（エラーなし、C4819 警告のみ）
+- **ビルド結果**: `sf6_scanner.dll` が正常にビルド成功（エラーなし、C4819 警告のみ）
 
 ### 2B.5 既知の制約・Phase 4 への申し送り
 
@@ -291,7 +291,7 @@ Phase 5 は「Rust FFI・出力パイプライン」を完了した。以下は�
 
 ### 2D.4 ビルド・テスト
 
-- C++ DLL: `st6_scanner.dll` が正常にビルド成功（C4819 警告のみ、エラーなし）
+- C++ DLL: `sf6_scanner.dll` が正常にビルド成功（C4819 警告のみ、エラーなし）
 - Rust: `cargo build` 成功、`cargo test` 12 件すべて成功
 - `video_types.rs` を削除（未使用・旧型）
 
@@ -353,7 +353,7 @@ Phase 6 は「手動キャリブレーション UI」を完了した。以下は
 
 ### 2E.7 ビルド・検証
 
-- C++ DLL: `st6_scanner.dll` が正常にビルド成功
+- C++ DLL: `sf6_scanner.dll` が正常にビルド成功
 - Rust: `cargo build` 成功、`cargo test` 12 件すべて成功
 - フロントエンド: TypeScript コンパイル成功
 
@@ -378,7 +378,7 @@ Phase 7 は「統合・検証・リリース」を完了した。以下は完了
 
 ### 2F.4 リリースビルド
 
-- C++ DLL: Release ビルド成功（`scanner-cpp/build/Release/st6_scanner.dll` → `src-tauri/` へ POST_BUILD コピー）
+- C++ DLL: Release ビルド成功（`scanner-cpp/build/Release/sf6_scanner.dll` → `src-tauri/` へ POST_BUILD コピー）
 - Rust: `cargo build --release` 成功（最適化済みバイナリ）
 
 ### 2F.5 テストレポート
@@ -391,7 +391,7 @@ Phase 7 は「統合・検証・リリース」を完了した。以下は完了
 ### 2F.6 既知の問題と対策
 
 - **E2E テスト失敗（sa_p2 out of range at frame 148）**: C++ 側の `scanner.cpp` に SA ゲージクランプ（`if (out->sa_p2 < 0) out->sa_p2 = 0; if (out->sa_p2 > 3) out->sa_p2 = 3;`）を追加。さらに Rust FFI 側の `Scanner::next_telemetry()` でも二重クランプを追加し、テストをパス。
-- **DLL キャッシュ問題**: 複数の `st6_scanner.dll` コピーが存在（`build/Release/`, `src-tauri/`, `target/debug/`, `target/release/`）。CMake POST_BUILD で `src-tauri/st6_scanner.dll` を更新することで、テストバイナリが常に最新 DLL を読み込むようにした。
+- **DLL キャッシュ問題**: 複数の `sf6_scanner.dll` コピーが存在（`build/Release/`, `src-tauri/`, `target/debug/`, `target/release/`）。CMake POST_BUILD で `src-tauri/sf6_scanner.dll` を更新することで、テストバイナリが常に最新 DLL を読み込むようにした。
 
 ## 3. リスクと対策（リポジトリ固有）
 
@@ -408,7 +408,7 @@ Phase 7 は「統合・検証・リリース」を完了した。以下は完了
 ## 4. ディレクトリ構成（目標）
 
 ```
-st6-trainer/
+sf6-trainer/
 ├── scanner-cpp/
 │   ├── CMakeLists.txt
 │   ├── scanner_api.h            # 仕様書§7準拠（4構造体 + イテレータAPI）

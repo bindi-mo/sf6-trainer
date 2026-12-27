@@ -46,9 +46,9 @@
 
 ## Verification
 - Build profile (`RelWithDebInfo`, `/DSCANNER_PROFILE`): `cmake --build build-profile --config RelWithDebInfo --target test_in_battle`.
-- Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare full runtime output excluding profile/timing lines with the pre-change log (`st6_profile_logo_opt.log`) and confirm `IDENTICAL`.
+- Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare full runtime output excluding profile/timing lines with the pre-change log (`sf6_profile_logo_opt.log`) and confirm `IDENTICAL`.
 - Record `analyze.drive_detect` stage timing and share below.
-- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 - Record measurement results in this plan.
 
 ## Measurement Results
@@ -56,7 +56,7 @@
 - Target video: `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv` (MSMF / hardware decoding ID 2)
 - Build: `build-profile` (RelWithDebInfo, `/DSCANNER_PROFILE`), `test_in_battle.exe`
 - Result: 3 rounds, score 2-1, winner P1, 8533 frames processed, PASS.
-- Runtime output comparison against `st6_profile_logo_opt.log`: **IDENTICAL** excluding per-block timing suffixes and `[Profile]` summary lines.
+- Runtime output comparison against `sf6_profile_logo_opt.log`: **IDENTICAL** excluding per-block timing suffixes and `[Profile]` summary lines.
 
 ### Stage comparison
 
@@ -69,4 +69,4 @@
 
 - The per-frame path now skips debug-only continuity/Laplacian diagnostics unless `SCANNER_DEBUG` is defined, converts BGR to gray before a single-channel P2 flip, uses precomputed mask pixel-offset lists and direct threshold loops, caches the recovery parallelogram mask, and reuses gray working buffers per detector.
 - Wall time remained dominated by `scan.cap.read` variance (139,025.67 -> 141,386.92 ms across these runs), so the `analyze.drive_detect` stage comparison is the relevant measurement.
-- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256 `D2FDA686644743962ABEC1FB3C71AD2F7F48749FD3EEEBCA3AA88A645427415C`).
+- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256 `D2FDA686644743962ABEC1FB3C71AD2F7F48749FD3EEEBCA3AA88A645427415C`).

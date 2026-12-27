@@ -1,4 +1,4 @@
-//! Phase 9: Model interface for st6_llm_worker.
+//! Phase 9: Model interface for sf6_llm_worker.
 //!
 //! Placeholder model interface. In production, this would bind to llama.cpp
 //! (via llama-cpp-sys or similar) to run the LFM3-1.7B GGUF model.

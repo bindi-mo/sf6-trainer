@@ -1,6 +1,6 @@
 # Quick Start Guide
 
-Get ST6 Trainer running and analyze your first match in 5 minutes.
+Get SF6 Trainer running and analyze your first match in 5 minutes.
 
 ---
 
@@ -15,8 +15,8 @@ Get ST6 Trainer running and analyze your first match in 5 minutes.
 
 ```bash
 # Clone and enter project
-git clone https://github.com/bindi-mo/st6-trainer.git
-cd st6-trainer
+git clone https://github.com/bindi-mo/sf6-trainer.git
+cd sf6-trainer
 
 # Install frontend dependencies
 bun install
@@ -151,7 +151,7 @@ Reports appear below the buttons as formatted Markdown.
 ## ✅ You're Ready!
 
 You've now:
-- ✅ Installed and launched ST6 Trainer
+- ✅ Installed and launched SF6 Trainer
 - ✅ Scanned your first SF6 replay
 - ✅ (Optional) Calibrated HUD offsets
 - ✅ Started the LLM worker

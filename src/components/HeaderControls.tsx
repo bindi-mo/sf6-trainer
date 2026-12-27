@@ -41,7 +41,7 @@ export function HeaderControls(props: HeaderControlsProps) {
   return (
     <header className="app-header">
       <div className="header-title">
-        <h1>ST6 Trainer</h1>
+        <h1>SF6 Trainer</h1>
         <div className="header-subtitle">Street Fighter 6 対戦分析・トレーニング支援</div>
       </div>
       <div className="header-controls">

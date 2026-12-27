@@ -6,7 +6,7 @@ Complete reference for the integrated LLM (Large Language Model) features — mo
 
 ## Overview
 
-ST6 Trainer includes a **local LLM worker** (llama.cpp-based) that runs entirely on your machine. No data leaves your computer.
+SF6 Trainer includes a **local LLM worker** (llama.cpp-based) that runs entirely on your machine. No data leaves your computer.
 
 ### Capabilities
 
@@ -26,7 +26,7 @@ Models are **not bundled** — you must download them.
 
 1. Click the model dropdown (shows "Select a model...")
 2. If empty, you'll see: *"No models found. Download models first."*
-3. Models are stored in: `%APPDATA%\st6-trainer\models\`
+3. Models are stored in: `%APPDATA%\sf6-trainer\models\`
 
 ### Recommended Models
 
@@ -45,7 +45,7 @@ Models are **not bundled** — you must download them.
 ```bash
 # Example using huggingface-cli
 huggingface-cli download bartowski/Llama-3.2-3B-Instruct-GGUF \
-  --local-dir %APPDATA%\st6-trainer\models \
+  --local-dir %APPDATA%\sf6-trainer\models \
   --include "*.gguf"
 ```
 
@@ -53,7 +53,7 @@ huggingface-cli download bartowski/Llama-3.2-3B-Instruct-GGUF \
 1. Visit [Hugging Face](https://huggingface.co/models?library=gguf&sort=downloads)
 2. Search for your preferred model (e.g., "llama-3.2-3b-instruct")
 3. Download `.gguf` file (Q4_K_M quantization recommended)
-4. Place in `%APPDATA%\st6-trainer\models\`
+4. Place in `%APPDATA%\sf6-trainer\models\`
 
 **Option C: In-app download (planned)**
 Future versions will include a model downloader UI.
@@ -273,7 +273,7 @@ Set via `OMP_NUM_THREADS` env var or `llama.cpp` default (auto = physical cores)
 
 | Issue | Solution |
 |-------|----------|
-| "No models found" | Download `.gguf` to `%APPDATA%\st6-trainer\models\` |
+| "No models found" | Download `.gguf` to `%APPDATA%\sf6-trainer\models\` |
 | Worker fails to start | Check VRAM; reduce `gpu_layers`; try smaller model |
 | "Out of memory" | Close other apps; use Q4_K_M; reduce context size |
 | Slow generation | Enable GPU layers; use smaller model; check CPU usage |

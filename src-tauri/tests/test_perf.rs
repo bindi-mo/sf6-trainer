@@ -13,7 +13,7 @@ use tempfile::tempdir;
 #[test]
 #[serial]
 fn test_perf_sqlite_write_latency() {
-    use st6_trainer_lib::db::{MatchSummary, init_schema, insert_match, open_db_at};
+    use sf6_trainer_lib::db::{MatchSummary, init_schema, insert_match, open_db_at};
 
     let dir = tempdir().expect("tempdir");
     let db_path = dir.path().join("perf.db");
@@ -51,7 +51,7 @@ fn test_perf_sqlite_write_latency() {
 #[test]
 #[serial]
 fn test_perf_sqlite_batch_write_latency() {
-    use st6_trainer_lib::db::{MatchSummary, init_schema, insert_match, open_db_at};
+    use sf6_trainer_lib::db::{MatchSummary, init_schema, insert_match, open_db_at};
 
     let dir = tempdir().expect("tempdir");
     let db_path = dir.path().join("perf_batch.db");
@@ -93,8 +93,8 @@ fn test_perf_sqlite_batch_write_latency() {
 #[test]
 #[serial]
 fn test_perf_frame_data_import_all_characters() {
-    use st6_trainer_lib::db::{init_schema, open_db_at, upsert_move};
-    use st6_trainer_lib::frame_data_importer::build_move_record;
+    use sf6_trainer_lib::db::{init_schema, open_db_at, upsert_move};
+    use sf6_trainer_lib::frame_data_importer::build_move_record;
 
     let dir = tempdir().expect("tempdir");
     let db_path = dir.path().join("perf_import.db");
@@ -102,7 +102,7 @@ fn test_perf_frame_data_import_all_characters() {
     init_schema(&conn).expect("init_schema");
 
     // Simulate importing all bundled frame_data JSON files (35 characters × ~100 moves × 3 control types)
-    let bundled_dir = st6_trainer_lib::paths::resolve_bundled_frame_data_dir()
+    let bundled_dir = sf6_trainer_lib::paths::resolve_bundled_frame_data_dir()
         .expect("resolve_bundled_frame_data_dir");
     let json_files: Vec<_> = fs::read_dir(&bundled_dir)
         .expect("read frame_data dir")
@@ -120,7 +120,7 @@ fn test_perf_frame_data_import_all_characters() {
     let tx = conn.transaction().expect("begin transaction");
     for json_file in &json_files {
         let content = fs::read_to_string(json_file.path()).expect("read frame data json");
-        let data: st6_trainer_lib::frame_data_importer::FrameDataJson =
+        let data: sf6_trainer_lib::frame_data_importer::FrameDataJson =
             serde_json::from_str(&content).expect("parse frame data json");
 
         let version = if data.version.is_empty() {
@@ -162,7 +162,7 @@ fn test_perf_frame_data_import_all_characters() {
 #[test]
 #[serial]
 fn test_perf_config_save_load_latency() {
-    use st6_trainer_lib::config::{AppConfig, load_app_config_from_home, save_app_config_to_home};
+    use sf6_trainer_lib::config::{AppConfig, load_app_config_from_home, save_app_config_to_home};
 
     let cfg = AppConfig::default();
 
@@ -193,8 +193,8 @@ fn test_perf_config_save_load_latency() {
 #[test]
 #[serial]
 fn test_perf_rag_prompt_render_latency() {
-    use st6_trainer_lib::db::{MatchSummary, init_schema, insert_match, open_db_at};
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::db::{MatchSummary, init_schema, insert_match, open_db_at};
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let dir = tempdir().expect("tempdir");
@@ -244,7 +244,7 @@ fn test_perf_rag_prompt_render_latency() {
 #[test]
 #[serial]
 fn test_perf_estimate_tokens_speed() {
-    use st6_trainer_lib::rag::estimate_tokens;
+    use sf6_trainer_lib::rag::estimate_tokens;
 
     let text = "This is a performance test string for token estimation. ".repeat(1000);
     let start = Instant::now();
@@ -263,7 +263,7 @@ fn test_perf_estimate_tokens_speed() {
 #[test]
 #[serial]
 fn test_perf_move_upsert_batch() {
-    use st6_trainer_lib::db::{MoveRecord, init_schema, open_db_at, upsert_move};
+    use sf6_trainer_lib::db::{MoveRecord, init_schema, open_db_at, upsert_move};
 
     let dir = tempdir().expect("tempdir");
     let db_path = dir.path().join("perf_upsert.db");

@@ -1,7 +1,7 @@
 //! Phase 10/12: SQLite database access layer for RAG and match data.
 //!
 //! Provides connection management (WAL mode, busy_timeout) and query functions
-//! for reading scan results and frame data from `$HOME/.st6-trainer/st6_trainer.db`.
+//! for reading scan results and frame data from `$HOME/.sf6-trainer/sf6_trainer.db`.
 
 use crate::paths;
 use rusqlite::{Connection, params, OptionalExtension};

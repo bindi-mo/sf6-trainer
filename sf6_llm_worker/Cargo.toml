@@ -1,11 +1,11 @@
 [package]
-name = "st6_llm_worker"
+name = "sf6_llm_worker"
 version = "0.1.0"
 description = "SF6-Trainer LLM worker subprocess (llama.cpp + Named Pipe IPC)"
 edition = "2024"
 
 [[bin]]
-name = "st6_llm_worker"
+name = "sf6_llm_worker"
 path = "src/main.rs"
 
 [dependencies]

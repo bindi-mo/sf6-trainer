@@ -38,7 +38,7 @@
 - Build profile and run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`.
 - Confirm output (all gauge/round/match lines excluding timing and profile summary) is identical to the pre-change log.
 - Record `analyze.normalize` before/after in this document.
-- Rebuild normal Release, run `test_round_flow.exe`, and confirm `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Rebuild normal Release, run `test_round_flow.exe`, and confirm `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 
 ## Measurement Results
 
@@ -55,4 +55,4 @@
 - The decoded frame already matches the canonical 1920x1080 size, so the previous `resize` was an expensive full-frame identity copy; the new size check returns the cropped frame directly.
 - Skipping the duplicate black-frame grayscale/minMax pass and removing the unused `cvtColor` in `detect_content_region` accounted for the rest.
 - Remaining `analyze_battle_frame` cost is dominated by SA detection (~9.4 s), HP detection (~4.5 s), and Drive detection (~2.7 s).
-- Normal Release build was rebuilt after measurement and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Normal Release build was rebuilt after measurement and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).

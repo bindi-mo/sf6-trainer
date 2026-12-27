@@ -1,6 +1,6 @@
-# ST6 Trainer — User Guide
+# SF6 Trainer — User Guide
 
-**ST6 Trainer** is a desktop application for analyzing Street Fighter 6 match videos. It scans your replay videos, extracts frame-by-frame input data, drive gauge status, system notifications, and frame meter data — then lets you analyze matches with an integrated LLM assistant.
+**SF6 Trainer** is a desktop application for analyzing Street Fighter 6 match videos. It scans your replay videos, extracts frame-by-frame input data, drive gauge status, system notifications, and frame meter data — then lets you analyze matches with an integrated LLM assistant.
 
 ---
 
@@ -68,7 +68,7 @@ bun run tauri build
 ## 📁 Project Structure
 
 ```
-st6-trainer/
+sf6-trainer/
 ├── src/                    # React frontend
 │   ├── components/         # UI components
 │   ├── hooks/              # Custom React hooks

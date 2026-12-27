@@ -8,7 +8,7 @@
 #[path = "common/mod.rs"]
 mod common;
 
-use st6_trainer_lib::scanner_ffi::{
+use sf6_trainer_lib::scanner_ffi::{
     FrameTelemetry, InputEvent, MatchMetadata, MoveEvent, c_arr_to_string_pub,
 };
 
@@ -29,7 +29,7 @@ fn main() {
     println!("struct defaults OK");
 
     // DLL must sit next to the manifest.
-    let dll_path = manifest_dir().join("st6_scanner.dll");
+    let dll_path = manifest_dir().join("sf6_scanner.dll");
     if !dll_path.exists() {
         failures.push(format!("DLL not found at {}", dll_path.display()));
         report(failures);

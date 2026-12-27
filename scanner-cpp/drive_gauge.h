@@ -7,7 +7,7 @@
 #include <deque>
 #include <array>
 
-namespace st6
+namespace sf6
 {
 
     // 単一ブロックの検出結果
@@ -202,6 +202,6 @@ private:
     bool save_debug_roi_ = false;
 };
 
-} // namespace st6
+} // namespace sf6
 
 #endif // DRIVE_GAUGE_H

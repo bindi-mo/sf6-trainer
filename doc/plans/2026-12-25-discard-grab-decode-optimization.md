@@ -1,7 +1,7 @@
 # Implementation Plan: Grab-Only Frame Skip for Discarded Frames
 
 ## Goal & Overview
-- The latest profile (`st6_profile_latest.log`) is dominated by `scan.cap.read` (68,786 ms / 87.1% of 78,992 ms total). Frames are decoded on the prefetch worker via `cap_.read()`, which runs `grab()` plus BGR conversion and a Mat copy.
+- The latest profile (`sf6_profile_latest.log`) is dominated by `scan.cap.read` (68,786 ms / 87.1% of 78,992 ms total). Frames are decoded on the prefetch worker via `cap_.read()`, which runs `grab()` plus BGR conversion and a Mat copy.
 - Two paths advance the capture without using the frame pixels:
   - Post-round discard loop (`discard_until` in `scanner_scan()`, 447 frames, 2,256 ms in `scan.discard`).
   - Fight-intro frame skip in `find_fight_frame()` (reads up to `fight_intro_frames` frames before the round start, only the last one is kept).
@@ -47,9 +47,9 @@
 
 ## Verification
 - Build profile (`RelWithDebInfo`, `/DSCANNER_PROFILE`): `cmake --build build-profile --config RelWithDebInfo --target test_in_battle`.
-- Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare full runtime output excluding profile/timing lines with the pre-change log (`st6_profile_latest.log`) and confirm `IDENTICAL` (including FIGHT confidence, all gauge values, and round/match events).
+- Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare full runtime output excluding profile/timing lines with the pre-change log (`sf6_profile_latest.log`) and confirm `IDENTICAL` (including FIGHT confidence, all gauge values, and round/match events).
 - Confirm `scan.discard` and `open.find_fight_frame` timings improve.
-- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 - Record measurement results below.
 
 ## Measurement Results
@@ -57,7 +57,7 @@
 - Target video: `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv` (MSMF / hardware decoding ID 2)
 - Build: `build-profile` (RelWithDebInfo, `/DSCANNER_PROFILE`), `test_in_battle.exe`
 - Result: 3 rounds, score 2-1, winner P1, 8533 frames processed, PASS.
-- Runtime output comparison against `st6_profile_latest.log`: **IDENTICAL** excluding per-block timing suffixes and `[Profile]` summary lines, including the FIGHT logo confidence, round start/end frames, and all gauge/telemetry values. Repeated on a second profile run with the same `IDENTICAL` result.
+- Runtime output comparison against `sf6_profile_latest.log`: **IDENTICAL** excluding per-block timing suffixes and `[Profile]` summary lines, including the FIGHT logo confidence, round start/end frames, and all gauge/telemetry values. Repeated on a second profile run with the same `IDENTICAL` result.
 
 ### Stage comparison
 
@@ -73,4 +73,4 @@
 
 - Decode throughput varied between runs: `scan.cap.read` avg dropped from 7,206.51 µs (pre-change run) to ~3,945–3,993 µs in both post-change runs, so the raw wall-time reduction includes environment variance.
 - Within the post-change runs, the skip path averages ~2,563–2,623 µs/frame versus ~3,944–3,993 µs/frame for a decoded `read()` frame, i.e. grab-only advancing avoids roughly 1.3–1.4 ms/frame on discarded and fight-intro frames while keeping exact output.
-- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256 `63FD8222F5B1FF0314600C1E9247DA958B03F2F90536F0F02CAB7D6D8354207A`).
+- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256 `63FD8222F5B1FF0314600C1E9247DA958B03F2F90536F0F02CAB7D6D8354207A`).

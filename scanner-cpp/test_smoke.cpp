@@ -3,7 +3,7 @@
 #include <string>
 
 /**
- * test_smoke.cpp - Smoke test for the st6_scanner library.
+ * test_smoke.cpp - Smoke test for the sf6_scanner library.
  *
  * Purpose: Verifies the scanner can open a video file, stream frames via the
  * callback-based API, and report basic telemetry (HP, Drive, SA gauges) for

@@ -1,4 +1,4 @@
-# ST6 Trainer
+# SF6 Trainer
 
 ⚠️ **Still under development — not yet ready for training.**
 

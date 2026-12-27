@@ -17,7 +17,7 @@
 | Error Code Strings (`test_error_code_strings`) | ✅ Pass | All 11 error codes correctly defined |
 | Temp Directory Creation (`test_temp_directory_creation`) | ✅ Pass | Successfully created and removed |
 | Release Build (`cargo build --release`) | ✅ Success | Optimized binary generated |
-| C++ DLL Release Build | ✅ Success | `st6_scanner.dll` copied to `src-tauri/` via POST_BUILD |
+| C++ DLL Release Build | ✅ Success | `sf6_scanner.dll` copied to `src-tauri/` via POST_BUILD |
 
 **Total**: 6/6 tests passed, build successful
 
@@ -62,7 +62,7 @@
 ### 3.1 C++ DLL (Release)
 
 ```
-st6_scanner.vcxproj -> C:\Users\aquab\work\st6-trainer\scanner-cpp\build\Release\st6_scanner.dll
+sf6_scanner.vcxproj -> C:\Users\aquab\work\sf6-trainer\scanner-cpp\build\Release\sf6_scanner.dll
 Copying scanner DLL to src-tauri for Tauri bundler
 ```
 
@@ -70,7 +70,7 @@ Copying scanner DLL to src-tauri for Tauri bundler
 
 ```
 cargo build --release
-   Compiling st6-trainer v0.1.0
+   Compiling sf6-trainer v0.1.0
    Finished release [optimized] target(s) in 2m 45s
 ```
 
@@ -91,9 +91,9 @@ cargo build --release
 
 | Deliverable | Path |
 |-------------|------|
-| C++ Scanner DLL (Release) | `scanner-cpp/build/Release/st6_scanner.dll` |
-| Tauri Bundled DLL (POST_BUILD copy) | `src-tauri/st6_scanner.dll` |
-| Rust Release Binary | `src-tauri/target/release/st6-trainer` |
+| C++ Scanner DLL (Release) | `scanner-cpp/build/Release/sf6_scanner.dll` |
+| Tauri Bundled DLL (POST_BUILD copy) | `src-tauri/sf6_scanner.dll` |
+| Rust Release Binary | `src-tauri/target/release/sf6-trainer` |
 | Phase 7 Integration Tests (6 tests) | `src-tauri/tests/integration_test.rs` |
 | Implementation Plan (Phase 7 complete, §2F added) | `doc/dev/plan-frame_data_extraction_ja.md` |
 

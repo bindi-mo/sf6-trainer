@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace st6
+namespace sf6
 {
 
     struct FmActionFact
@@ -87,6 +87,6 @@ namespace st6
         std::deque<Sample> history_;
     };
 
-} // namespace st6
+} // namespace sf6
 
 #endif // FRAME_METER_TRACKER_H

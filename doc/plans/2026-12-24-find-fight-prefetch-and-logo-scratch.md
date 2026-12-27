@@ -47,9 +47,9 @@
 
 ## Verification
 - Build profile (`RelWithDebInfo`, `/DSCANNER_PROFILE`): `cmake --build build-profile --config RelWithDebInfo --target test_in_battle`.
-- Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare full runtime output excluding profile/timing lines with the pre-change log (`st6_profile_drive_opt.log`) and confirm `IDENTICAL` (including FIGHT confidence and all round/match events).
+- Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare full runtime output excluding profile/timing lines with the pre-change log (`sf6_profile_drive_opt.log`) and confirm `IDENTICAL` (including FIGHT confidence and all round/match events).
 - Record `open.find_fight_frame` and logo stage timings below.
-- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 - Record measurement results in this plan.
 
 ## Measurement Results
@@ -57,7 +57,7 @@
 - Target video: `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv` (MSMF / hardware decoding ID 2)
 - Build: `build-profile` (RelWithDebInfo, `/DSCANNER_PROFILE`), `test_in_battle.exe`
 - Result: 3 rounds, score 2-1, winner P1, 8533 frames processed, PASS.
-- Runtime output comparison against `st6_profile_drive_opt.log`: **IDENTICAL** excluding per-block timing suffixes and `[Profile]` summary lines, including the FIGHT logo confidence, round start/end frames, and all gauge/telemetry values.
+- Runtime output comparison against `sf6_profile_drive_opt.log`: **IDENTICAL** excluding per-block timing suffixes and `[Profile]` summary lines, including the FIGHT logo confidence, round start/end frames, and all gauge/telemetry values.
 
 ### Stage comparison
 
@@ -71,4 +71,4 @@
 | `scan.detect_round_end_logo` | 400.66 ms | 337.08 ms | 355.36 ms | -45.30 ms |
 
 - Decode throughput also recovered during the later runs (`scan.cap.read` 141.4 s in `drive_opt`, 37.5 s in `findfight_opt`, 37.0 s in `findfight_dft`), so wall-time differences include environment variance. The direct same-environment effect of the cached DFT path is visible between `findfight_opt` and `findfight_dft`: `open.find_fight_frame` 5,842.32 -> 4,744.80 ms (-18.8%), and `detect_round_start_logo` avg 6,185.01 -> 4,073.46 µs (-34.1%).
-- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256 `483F4575013EE5E496154A9E588086CF979B332753C82806A2625272ACE40DEB`).
+- Normal Release build was rebuilt afterwards. `test_round_flow.exe` passed, `test_smoke.exe` scanned the target video (8533 frames) and passed, and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256 `483F4575013EE5E496154A9E588086CF979B332753C82806A2625272ACE40DEB`).

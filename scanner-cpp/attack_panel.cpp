@@ -16,7 +16,7 @@
 using namespace cv;
 using namespace std;
 
-namespace st6
+namespace sf6
 {
     AttackPanelReader::AttackPanelReader() {}
     AttackPanelReader::~AttackPanelReader() {}
@@ -448,4 +448,4 @@ namespace st6
         return out.available;
     }
 
-} // namespace st6
+} // namespace sf6

@@ -1,4 +1,4 @@
-//! Phase 9: IPC protocol types for st6_llm_worker.
+//! Phase 9: IPC protocol types for sf6_llm_worker.
 //!
 //! Mirrors the protocol definitions in the main backend crate.
 

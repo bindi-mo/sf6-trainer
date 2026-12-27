@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace st6
+namespace sf6
 {
     namespace
     {
@@ -701,7 +701,7 @@ namespace st6
             if (save_debug_roi_)
             {
                 std::string p = is_1p_ ? "p1" : "p2";
-                std::string path = "C:\\Users\\aquab\\AppData\\Local\\Temp\\st6-trainer\\dg_" + p + "_f" +
+                std::string path = "C:\\Users\\aquab\\AppData\\Local\\Temp\\sf6-trainer\\dg_" + p + "_f" +
                                    std::to_string(current_frame) + ".png";
                 cv::imwrite(path, debug_img);
             }
@@ -1022,4 +1022,4 @@ namespace st6
         out_p2.drive_low = (out_p2.filled_blocks <= config_.low_drive_threshold_blocks);
     }
 
-} // namespace st6
+} // namespace sf6

@@ -1,4 +1,4 @@
-// Integration tests for ST6-Trainer backend
+// Integration tests for SF6-Trainer backend
 // These tests verify Tauri commands and backend functionality
 
 use serial_test::serial;
@@ -66,7 +66,7 @@ fn test_error_code_strings() {
 // Phase 7: Pipeline invariant tests (§7.5)
 #[test]
 fn test_pipeline_input_invariants_all_pass() {
-    use st6_trainer_lib::pipeline::{JsonlInputEvent, check_input_invariants};
+    use sf6_trainer_lib::pipeline::{JsonlInputEvent, check_input_invariants};
 
     let inputs = vec![
         JsonlInputEvent {
@@ -118,7 +118,7 @@ fn test_pipeline_input_invariants_all_pass() {
 
 #[test]
 fn test_pipeline_schema_invariants_all_pass() {
-    use st6_trainer_lib::pipeline::{JsonlFrameTelemetry, check_schema_invariants};
+    use sf6_trainer_lib::pipeline::{JsonlFrameTelemetry, check_schema_invariants};
 
     let telemetry = vec![
         JsonlFrameTelemetry {
@@ -170,7 +170,7 @@ fn test_pipeline_schema_invariants_all_pass() {
 #[test]
 #[serial]
 fn test_scanner_e2e_round_trip() {
-    use st6_trainer_lib::scanner_ffi::{Scanner, c_arr_to_string_pub};
+    use sf6_trainer_lib::scanner_ffi::{Scanner, c_arr_to_string_pub};
     use std::path::PathBuf;
 
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));

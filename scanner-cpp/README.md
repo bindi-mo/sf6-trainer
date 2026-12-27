@@ -1,8 +1,8 @@
-# st6-scanner
+# sf6-scanner
 
 Street Fighter 6 match video scanner library. Extracts per-frame telemetry (HP, Drive, SA gauges), player inputs, frame data, round results, and match results from recorded SF6 match videos.
 
-Built with **C++17 + OpenCV 4.12.0** on **Windows (MSVC)**. Produces a DLL (`st6_scanner.dll`) that is bundled into the Tauri desktop app.
+Built with **C++17 + OpenCV 4.12.0** on **Windows (MSVC)**. Produces a DLL (`sf6_scanner.dll`) that is bundled into the Tauri desktop app.
 
 ---
 
@@ -135,7 +135,7 @@ cmake --build . --config Release --target ALL_BUILD /m
 cmake --build . --config Release --target INSTALL /m
 ```
 
-### Step 2: Build the C++ Scanner DLL (`st6_scanner.dll`)
+### Step 2: Build the C++ Scanner DLL (`sf6_scanner.dll`)
 
 Return to the `scanner-cpp/` directory (if you're in `opencv-build/`, run `cd ..`), then configure and build:
 
@@ -149,11 +149,11 @@ cmake --build build --config Release
 
 | Artifact | Path |
 |----------|------|
-| Scanner DLL | `scanner-cpp/build/Release/st6_scanner.dll` |
-| Import lib | `scanner-cpp/build/Release/st6_scanner.lib` |
+| Scanner DLL | `scanner-cpp/build/Release/sf6_scanner.dll` |
+| Import lib | `scanner-cpp/build/Release/sf6_scanner.lib` |
 | Test executables | `scanner-cpp/build/Release/<test_name>.exe` |
 
-The DLL is automatically copied to `../src-tauri/st6_scanner.dll` after build for Tauri bundling.
+The DLL is automatically copied to `../src-tauri/sf6_scanner.dll` after build for Tauri bundling.
 
 ### Running Tests
 

@@ -3,7 +3,7 @@
 #include <string>
 
 /**
- * test_calibration.cpp - Calibration test for the st6_scanner library.
+ * test_calibration.cpp - Calibration test for the sf6_scanner library.
  *
  * Purpose: Verifies anchor-based HUD calibration works correctly. Opens a
  * video, scans for round start, and checks that calibration completes with

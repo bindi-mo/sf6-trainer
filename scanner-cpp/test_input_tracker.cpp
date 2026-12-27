@@ -29,7 +29,7 @@
  *   p1_control / p2_control: classic | modern   (default: classic)
  */
 
-using namespace st6;
+using namespace sf6;
 
 static std::string join_labels(const std::vector<std::string> &labels)
 {

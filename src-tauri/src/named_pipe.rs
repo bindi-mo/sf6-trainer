@@ -1,7 +1,7 @@
 //! Phase 9: Named Pipe client for Windows IPC.
 //!
 //! Async Named Pipe client using `tokio::net::windows::named_pipe` for
-//! bidirectional streaming communication with the `st6_llm_worker` subprocess.
+//! bidirectional streaming communication with the `sf6_llm_worker` subprocess.
 
 use crate::llm_protocol::{deserialize_response, serialize_response, ResponseEnvelope};
 use std::io;
@@ -12,7 +12,7 @@ use tokio::net::windows::named_pipe::{
 };
 
 /// Default pipe name for the LLM worker.
-pub const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\st6_llm_worker";
+pub const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\sf6_llm_worker";
 
 /// Error type for Named Pipe operations.
 #[derive(Debug, thiserror::Error)]

@@ -42,7 +42,7 @@
 ## Verification
 - Build profile: `cmake --build build-profile --config RelWithDebInfo --target test_in_battle`.
 - Run on `E:\OBS\StreetFighter6\2026-12-13 02-28-11.mkv`; compare the entire output (excluding timings/profile summary) with the pre-change log and confirm `analyze.sa_detect` reduction.
-- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Build normal Release; run `test_round_flow.exe` and `test_smoke.exe`; confirm `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).
 - Record measurement results in this plan.
 
 ## Measurement Results
@@ -71,4 +71,4 @@
 
 - The specialized single-row NCC matcher removes the per-call OpenCV DFT/integral overhead; template statistics are computed once at initialization and ROI window statistics are built once per player/frame. The fill profiler now avoids the P2 flip copy and integer/float per-pixel overhead.
 - Wall time in these runs was dominated by `scan.cap.read` variance (58-171 s across runs), so the stage timing above is the relevant comparison.
-- Normal Release build was rebuilt afterwards; `test_round_flow.exe` and `test_smoke.exe` on the target video both pass, and `build\Release\st6_scanner.dll` matches `src-tauri\st6_scanner.dll` (SHA256).
+- Normal Release build was rebuilt afterwards; `test_round_flow.exe` and `test_smoke.exe` on the target video both pass, and `build\Release\sf6_scanner.dll` matches `src-tauri\sf6_scanner.dll` (SHA256).

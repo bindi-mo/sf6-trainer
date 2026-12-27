@@ -30,7 +30,7 @@
  *   {"type":"action_fact","player":1,"start":..,...,"measured":{...},"outcome":"..",...}
  */
 
-using namespace st6;
+using namespace sf6;
 
 static std::string json_escape(const std::string &s)
 {

@@ -46,7 +46,7 @@
 
 using namespace cv;
 using namespace std;
-using namespace st6;
+using namespace sf6;
 
 #include "scanner_profile.h"
 
@@ -1563,7 +1563,7 @@ extern "C"
     {
         const char *temp_env = getenv("TEMP");
         string temp_dir = temp_env ? temp_env : "C:\\Temp";
-        out_dir = temp_dir + "\\st6-trainer";
+        out_dir = temp_dir + "\\sf6-trainer";
         namespace fs = std::filesystem;
         fs::create_directories(out_dir);
         cout << "[Scanner] Saved ROI images to " << out_dir << endl;

@@ -9,8 +9,8 @@ use tempfile::tempdir;
 #[test]
 #[serial]
 fn test_e2e_scan_to_db_round_trip() {
-    use st6_trainer_lib::db::{MatchSummary, get_match, init_schema, open_db_at};
-    use st6_trainer_lib::pipeline::{
+    use sf6_trainer_lib::db::{MatchSummary, get_match, init_schema, open_db_at};
+    use sf6_trainer_lib::pipeline::{
         InvariantResult, JsonlFrameTelemetry, JsonlInputEvent, JsonlMoveEvent, run_pipeline,
     };
 
@@ -21,7 +21,7 @@ fn test_e2e_scan_to_db_round_trip() {
     {
         let conn = open_db_at(&db_path).expect("open_db_at");
         init_schema(&conn).expect("init_schema");
-        let version = st6_trainer_lib::db::get_schema_version(&conn).expect("get_schema_version");
+        let version = sf6_trainer_lib::db::get_schema_version(&conn).expect("get_schema_version");
         assert_eq!(version, 1);
         drop(conn);
     }
@@ -128,18 +128,18 @@ fn test_e2e_scan_to_db_round_trip() {
         assert_eq!(m.opponent_character, "Ken");
         assert_eq!(m.result, "WIN");
 
-        let telemetry = st6_trainer_lib::db::get_frame_telemetry(&conn, "e2e-match-001")
+        let telemetry = sf6_trainer_lib::db::get_frame_telemetry(&conn, "e2e-match-001")
             .expect("get_frame_telemetry");
         assert_eq!(telemetry.len(), 1);
         assert_eq!(telemetry[0].frame_index, 0);
 
-        let inputs = st6_trainer_lib::db::get_input_events(&conn, "e2e-match-001")
+        let inputs = sf6_trainer_lib::db::get_input_events(&conn, "e2e-match-001")
             .expect("get_input_events");
         assert_eq!(inputs.len(), 1);
         assert_eq!(inputs[0].player, "P1");
 
         let move_events =
-            st6_trainer_lib::db::get_move_events(&conn, "e2e-match-001").expect("get_move_events");
+            sf6_trainer_lib::db::get_move_events(&conn, "e2e-match-001").expect("get_move_events");
         assert_eq!(move_events.len(), 1);
         assert_eq!(move_events[0].damage_p2, Some(300));
 
@@ -159,7 +159,7 @@ fn test_e2e_scan_to_db_round_trip() {
 
     {
         let conn = open_db_at(&db_path).expect("open_db_at");
-        let matches = st6_trainer_lib::db::list_matches(&conn, 10).expect("list_matches");
+        let matches = sf6_trainer_lib::db::list_matches(&conn, 10).expect("list_matches");
         assert_eq!(matches.len(), 1, "Re-run should not duplicate match");
         drop(conn);
     }
@@ -170,9 +170,9 @@ fn test_e2e_scan_to_db_round_trip() {
 #[test]
 #[serial]
 fn test_e2e_pipeline_invariant_violations_detected() {
-    use st6_trainer_lib::db::MatchSummary;
-    use st6_trainer_lib::db::{init_schema, open_db_at};
-    use st6_trainer_lib::pipeline::{
+    use sf6_trainer_lib::db::MatchSummary;
+    use sf6_trainer_lib::db::{init_schema, open_db_at};
+    use sf6_trainer_lib::pipeline::{
         JsonlFrameTelemetry, JsonlInputEvent, JsonlMoveEvent, run_pipeline,
     };
 
@@ -304,8 +304,8 @@ fn test_e2e_pipeline_invariant_violations_detected() {
 #[test]
 #[serial]
 fn test_e2e_rag_prompt_generation_from_db() {
-    use st6_trainer_lib::db::{MatchSummary, init_schema, insert_match, open_db_at};
-    use st6_trainer_lib::rag::RagEngine;
+    use sf6_trainer_lib::db::{MatchSummary, init_schema, insert_match, open_db_at};
+    use sf6_trainer_lib::rag::RagEngine;
     use std::path::PathBuf;
 
     let dir = tempdir().expect("tempdir");
@@ -376,7 +376,7 @@ fn test_e2e_rag_prompt_generation_from_db() {
 #[test]
 #[serial]
 fn test_e2e_frame_data_import_to_db() {
-    use st6_trainer_lib::db::{get_moves_for_character, init_schema, open_db_at};
+    use sf6_trainer_lib::db::{get_moves_for_character, init_schema, open_db_at};
 
     let dir = tempdir().expect("tempdir");
     let db_path = dir.path().join("e2e_frame_data.db");
@@ -388,9 +388,9 @@ fn test_e2e_frame_data_import_to_db() {
         init_schema(&conn).expect("init_schema");
 
         // Simulate importing one move for luke (classic)
-        st6_trainer_lib::db::upsert_move(
+        sf6_trainer_lib::db::upsert_move(
             &conn,
-            &st6_trainer_lib::db::MoveRecord {
+            &sf6_trainer_lib::db::MoveRecord {
                 move_id: "luke-classic-Standing Light Punch".to_string(),
                 character_id: "luke".to_string(),
                 character_name: "LUKE".to_string(),
@@ -426,7 +426,7 @@ fn test_e2e_frame_data_import_to_db() {
     }
 
     // Verify bundled frame_data JSON files exist and parse
-    let bundled_dir = st6_trainer_lib::paths::resolve_bundled_frame_data_dir()
+    let bundled_dir = sf6_trainer_lib::paths::resolve_bundled_frame_data_dir()
         .expect("resolve_bundled_frame_data_dir");
     let json_files: Vec<_> = fs::read_dir(&bundled_dir)
         .expect("read frame_data dir")
@@ -447,7 +447,7 @@ fn test_e2e_frame_data_import_to_db() {
     let luke_path = bundled_dir.join("luke.json");
     if luke_path.exists() {
         let content = fs::read_to_string(&luke_path).expect("read luke.json");
-        let data: st6_trainer_lib::frame_data_importer::FrameDataJson =
+        let data: sf6_trainer_lib::frame_data_importer::FrameDataJson =
             serde_json::from_str(&content).expect("parse luke.json");
         assert_eq!(data.character_id, "luke");
         assert!(!data.moves.is_empty());
@@ -461,7 +461,7 @@ fn test_e2e_frame_data_import_to_db() {
 fn test_e2e_llm_worker_status_without_binary() {
     // When no worker binary exists, start() should fail gracefully.
     // This tests the error path of the LLM worker.
-    use st6_trainer_lib::llm_worker::{LlmWorker, WorkerConfig};
+    use sf6_trainer_lib::llm_worker::{LlmWorker, WorkerConfig};
     use std::path::PathBuf;
 
     let config = WorkerConfig {
@@ -469,7 +469,7 @@ fn test_e2e_llm_worker_status_without_binary() {
         model_path: String::new(),
         ctx_size: 4096,
         gpu_layers: 35,
-        pipe_name: r"\\.\pipe\st6_llm_worker_test".to_string(),
+        pipe_name: r"\\.\pipe\sf6_llm_worker_test".to_string(),
         request_timeout_secs: 5,
         max_reconnect_attempts: 1,
     };
@@ -488,15 +488,15 @@ fn test_e2e_llm_worker_status_without_binary() {
 #[test]
 #[serial]
 fn test_e2e_config_model_paths_consistency() {
-    // Verify that config paths, model paths, and DB paths are all under $HOME/.st6-trainer/
-    let app_dir = st6_trainer_lib::paths::resolve_app_data_dir().expect("resolve_app_data_dir");
-    let config_path = st6_trainer_lib::paths::resolve_config_path().expect("resolve_config_path");
-    let models_dir = st6_trainer_lib::paths::resolve_models_dir().expect("resolve_models_dir");
-    let db_path = st6_trainer_lib::paths::resolve_db_path().expect("resolve_db_path");
+    // Verify that config paths, model paths, and DB paths are all under $HOME/.sf6-trainer/
+    let app_dir = sf6_trainer_lib::paths::resolve_app_data_dir().expect("resolve_app_data_dir");
+    let config_path = sf6_trainer_lib::paths::resolve_config_path().expect("resolve_config_path");
+    let models_dir = sf6_trainer_lib::paths::resolve_models_dir().expect("resolve_models_dir");
+    let db_path = sf6_trainer_lib::paths::resolve_db_path().expect("resolve_db_path");
 
     assert!(config_path.starts_with(&app_dir));
     assert!(models_dir.starts_with(&app_dir));
     assert!(db_path.starts_with(&app_dir));
     assert!(config_path.file_name().unwrap() == "config.json");
-    assert!(db_path.file_name().unwrap() == "st6_trainer.db");
+    assert!(db_path.file_name().unwrap() == "sf6_trainer.db");
 }
