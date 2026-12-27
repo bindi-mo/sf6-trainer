@@ -36,6 +36,7 @@ add_library(st6_scanner SHARED
     hp_gauge.cpp
     drive_gauge.cpp
     frame_meter.cpp
+    frame_meter_tracker.cpp
 )
 
 # Test executables
@@ -56,6 +57,12 @@ endif()
 
 add_executable(test_match_flow test_match_flow.cpp)
 target_link_libraries(test_match_flow PRIVATE st6_scanner)
+
+add_executable(test_frame_meter test_frame_meter.cpp frame_meter.cpp frame_meter_tracker.cpp input_tracker.cpp hp_gauge.cpp drive_gauge.cpp)
+target_include_directories(test_frame_meter PRIVATE
+    ${OpenCV_INSTALL_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
 
 # Input history verification probe (links input_tracker.cpp directly)
 add_executable(test_input_tracker test_input_tracker.cpp input_tracker.cpp)
@@ -101,6 +108,7 @@ set(ST6_OPENCV_LIBS
 
 target_link_libraries(st6_scanner PRIVATE ${ST6_OPENCV_LIBS})
 target_link_libraries(test_input_tracker PRIVATE ${ST6_OPENCV_LIBS})
+target_link_libraries(test_frame_meter PRIVATE ${ST6_OPENCV_LIBS})
 
 # Installing Header Files
 install(FILES scanner_api.h DESTINATION include)

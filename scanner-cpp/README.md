@@ -565,3 +565,53 @@ The error buffer (`scanner_get_last_error`) is **thread-local**. Scanner handles
 ## License
 
 Internal project — see repository for licensing details.
+
+---
+
+## Frame Meter Probe and Action Judge
+
+The frame meter reader classifies the two 80-cell bars (P1 top, P2 bottom) by
+colour and brightness (bright = current timeline, dim = old background). It
+replaces the old digit-template reader (which crashed on grayscale input).
+
+### 1. Normalize frame data
+
+```
+bun run src-tauri/scripts/normalize_frame_data.ts
+```
+
+Reads `src-tauri/frame_data/*.json` and writes integer-only
+`src-tauri/frame_data/normalized/*.json` plus `_report.json`.
+`total = active_end + recovery` (in-game 全体). Unusable moves are skipped and
+counted in the report.
+
+### 2. Run the probe on a video range
+
+```
+.\build\Debug\test_frame_meter.exe ..\src-tauri\templates "<video.mkv>" <startF> <endF> <facts.jsonl> classic modern
+```
+
+Outputs JSON Lines facts:
+
+- `frame`: HP/Drive, current `fm` state, bright bar runs (`"G3 A3 R7"`) and
+  center attack-data panel (`panel.p1` / `panel.p2` = Damage value, `p1c` / `p2c` = Combo Damage)
+- `input`: completed input-history events
+- `action_fact`: measured `startup/active/recovery/total`, active window and
+  raw outcome (`hit` / `counter` / `block` / `whiff` / `unknown`)
+
+Outcome uses the **center attack-data panel** (Damage row, read with the
+`num/*.png` digit templates) together with the opponent's frame-meter yellow
+state (`post_damage_block_recovery` = Post-Damage/Block Recovery Period,
+cannot act): hit/counter = Damage > 0 at contact, block = Damage == 0 with
+opponent in post-damage/block recovery, whiff = no contact. HP/Drive gauges
+are only a fallback when the panel is hidden or unreadable.
+
+### 3. Judge actions against normalized data
+
+```
+bun run src-tauri/scripts/judge_actions.ts <facts.jsonl> ..\src-tauri\frame_data\normalized ken aki results\match.jsonl --p1-control classic --p2-control modern
+```
+
+Writes final JSONL with `frame` rows and `action` rows (`move_id`,
+`move_name`, `input`, `meter`, `expected`, `outcome`, `hit_frame`,
+`confidence`). Tauri-side FFI/JSONL saving is not wired yet.

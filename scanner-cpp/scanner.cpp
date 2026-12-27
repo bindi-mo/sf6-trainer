@@ -2249,7 +2249,7 @@ extern "C"
             }
         }
 
-        // Initialize frame meter detector
+        // Initialize frame meter detector (bar colour reader; no digit templates)
         if (!impl->frame_meter_detector_initialized)
         {
             impl->frame_meter_detector = make_unique<FrameMeterDetector>();
@@ -2496,9 +2496,22 @@ extern "C"
             }
         }
 
-        // Frame meter detection
+        // Frame meter detection: emit raw bar cells as facts.
+        // Action/judging is done in the shared logic layer, not here.
         if (impl->frame_meter_detector_initialized && impl->frame_meter_detector)
         {
+            FrameMeterBars bars;
+            if (impl->frame_meter_detector->read_bars(norm_result.normalized_frame, bars))
+            {
+                for (int k = 0; k < FM_CELL_COUNT; ++k)
+                {
+                    tel->fm_p1[k] = bars.p1.cells[k];
+                    tel->fm_p2[k] = bars.p2.cells[k];
+                }
+                tel->frame_meter_detected = 1;
+            }
+
+            // Legacy MoveEventNew fill (kept for existing consumers).
             FrameMeterReading fm = impl->frame_meter_detector->detect(norm_result.normalized_frame, impl->current_frame);
             if (fm.detected)
             {
@@ -2508,8 +2521,7 @@ extern "C"
                 mov->advantage_on_block = fm.advantage;
                 mov->advantage_on_hit = fm.advantage;
                 mov->move_type = 1; // Special
-                mov->confidence = fm.confidence;
-                tel->frame_meter_detected = 1;
+                mov->confidence = static_cast<float>(fm.confidence);
             }
         }
         return true;

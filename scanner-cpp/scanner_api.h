@@ -85,6 +85,13 @@ extern "C"
 
         // 1 on the first battle frame of a round, 0 otherwise
         int hp_reset;
+
+        // Frame meter bar cells (80 per player). Encoded byte:
+        // bits 0-3 = state (0 none, 1 startup, 2 active, 3 recovery,
+        // 4 post-damage/block recovery (cannot act), 5 other recovery, 8 other),
+        // bit 4 = bright (current timeline).
+        unsigned char fm_p1[80];
+        unsigned char fm_p2[80];
     } FrameTelemetryNew;
 
     // Input event (every frame, battle only)

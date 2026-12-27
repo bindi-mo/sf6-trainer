@@ -38,3 +38,4 @@ scanner-cpp/build-profile
 
 # cache
 src-tauri/scripts/html_cache
+src-tauri/frame_data/normalized

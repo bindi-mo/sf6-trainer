@@ -2,9 +2,11 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <algorithm>
-#include <iostream>
-#include <cstring>
+#include <cmath>
 #include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
 
 using namespace cv;
 using namespace std;
@@ -12,17 +14,269 @@ using namespace std;
 namespace st6
 {
 
-    FrameMeterDetector::FrameMeterDetector()
+    namespace
     {
-        config_.latch_frames = 3;
-        config_.threshold = 0.90;
-        config_.roi_y_start = 756;
-        config_.roi_y_end = 1080;
-        stable_count_ = 0;
-        last_frame_index_ = -1;
-        templates_initialized_ = false;
+        struct PaletteEntry
+        {
+            int r, g, b;
+            FmState state;
+            bool bright;
+        };
+
+        // Measured pixel colours (1920x1080 normalized frames).
+        // Bright = current timeline, dim = older sequence left as background.
+        const PaletteEntry kPalette[] = {
+            {0, 175, 140, FmState::Startup, true},
+            {0, 123, 98, FmState::Startup, false},
+            {197, 35, 88, FmState::Active, true},
+            {139, 21, 64, FmState::Active, false},
+            {0, 102, 184, FmState::Recovery, true},
+            {0, 71, 131, FmState::Recovery, false},
+            {253, 247, 39, FmState::PostDamageBlockRecovery, true},
+            {180, 175, 25, FmState::PostDamageBlockRecovery, false},
+            {56, 246, 250, FmState::OtherRecovery, true},
+            {37, 176, 176, FmState::OtherRecovery, true},
+            {194, 117, 0, FmState::Other, false},
+            {129, 121, 36, FmState::Other, false},
+        };
+
+        inline int color_dist2(int r1, int g1, int b1, int r2, int g2, int b2)
+        {
+            const int dr = r1 - r2, dg = g1 - g2, db = b1 - b2;
+            return dr * dr + dg * dg + db * db;
+        }
+
+        struct CellVote
+        {
+            int votes = 0;
+            FmState state = FmState::Empty;
+            bool bright = false;
+            int white = 0;
+            int colored = 0;
+        };
+
+        CellVote classify_cell(const Mat &frame, int x0, int y0)
+        {
+            // Majority over the whole cell rect; glyph pixels (white / black
+            // outline) do not match any palette entry and are ignored.
+            int counts[32] = {0};
+            CellVote best;
+
+            for (int y = y0; y < y0 + FM_BAR_H; ++y)
+            {
+                const Vec3b *row = frame.ptr<Vec3b>(y);
+                for (int x = x0; x < x0 + FM_CELL_W; ++x)
+                {
+                    const int b = row[x][0], g = row[x][1], r = row[x][2];
+                    const int mx = std::max(r, std::max(g, b));
+                    const int mn = std::min(r, std::min(g, b));
+                    if (mx > 150 && mn > 140)
+                    {
+                        best.white++;
+                        continue; // white digit glyph
+                    }
+                    if (mx < 45)
+                        continue; // dark border / empty background
+
+                    int bestIdx = -1;
+                    int bestD = 6000; // squared distance threshold
+                    const int n = static_cast<int>(sizeof(kPalette) / sizeof(kPalette[0]));
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const PaletteEntry &p = kPalette[i];
+                        const int d = color_dist2(r, g, b, p.r, p.g, p.b);
+                        if (d < bestD)
+                        {
+                            bestD = d;
+                            bestIdx = i;
+                        }
+                    }
+                    if (bestIdx >= 0)
+                    {
+                        counts[bestIdx]++;
+                        best.colored++;
+                    }
+                }
+            }
+
+            const int n = static_cast<int>(sizeof(kPalette) / sizeof(kPalette[0]));
+            int bestVotes = 0;
+            int bestIdx = -1;
+            for (int i = 0; i < n; ++i)
+            {
+                if (counts[i] > bestVotes)
+                {
+                    bestVotes = counts[i];
+                    bestIdx = i;
+                }
+            }
+
+            // Require a reasonable majority; noise from the bar background
+            // should not turn an empty cell into a state.
+            if (bestIdx >= 0 && bestVotes >= 10)
+            {
+                best.votes = bestVotes;
+                best.state = kPalette[bestIdx].state;
+                best.bright = kPalette[bestIdx].bright;
+            }
+            return best;
+        }
+
+        FrameMeterBar read_bar(const Mat &frame, int y0)
+        {
+            FrameMeterBar bar;
+            CellVote votes[FM_CELL_COUNT];
+
+            for (int k = 0; k < FM_CELL_COUNT; ++k)
+            {
+                const int x0 = (FM_CELL_X0 - FM_CELL_W / 2) + FM_CELL_PITCH * k;
+                votes[k] = classify_cell(frame, x0, y0);
+            }
+
+            // Fill digit cells: digits are drawn at the end of a block over a
+            // dimmed background with white glyph pixels. If the left neighbour
+            // is a bright block and this cell contains glyph pixels (and is
+            // either empty or the same state), it belongs to that block.
+            for (int k = 1; k < FM_CELL_COUNT; ++k)
+            {
+                const CellVote &left = votes[k - 1];
+                if (votes[k].white >= 2 && left.state != FmState::Empty && left.bright &&
+                    (votes[k].state == FmState::Empty || votes[k].state == left.state))
+                {
+                    votes[k].state = left.state;
+                    votes[k].bright = true;
+                }
+            }
+            // Also bridge a one-cell empty hole between two identical bright blocks.
+            for (int k = 1; k + 1 < FM_CELL_COUNT; ++k)
+            {
+                if (votes[k].state == FmState::Empty)
+                {
+                    const CellVote &l = votes[k - 1];
+                    const CellVote &r = votes[k + 1];
+                    if (l.state != FmState::Empty && l.state == r.state && l.bright == r.bright)
+                    {
+                        votes[k].state = l.state;
+                        votes[k].bright = l.bright;
+                    }
+                }
+            }
+
+            int colored = 0;
+            for (int k = 0; k < FM_CELL_COUNT; ++k)
+            {
+                if (votes[k].state != FmState::Empty)
+                {
+                    bar.cells[k] = fm_make_cell(votes[k].state, votes[k].bright);
+                    colored++;
+                }
+                else
+                {
+                    bar.cells[k] = 0;
+                }
+            }
+
+            // A visible bar has more than a couple of painted cells. Guards
+            // against stray coloured HUD pixels on menus / finishers.
+            bar.visible = colored >= 3;
+            return bar;
+        }
+    } // namespace
+
+    const char *fm_state_name(FmState s)
+    {
+        switch (s)
+        {
+        case FmState::Startup:
+            return "startup";
+        case FmState::Active:
+            return "active";
+        case FmState::Recovery:
+            return "recovery";
+        case FmState::PostDamageBlockRecovery:
+            return "post_damage_block_recovery";
+        case FmState::OtherRecovery:
+            return "other_recovery";
+        case FmState::Parry:
+            return "parry";
+        case FmState::Invincible:
+            return "invincible";
+        case FmState::Other:
+            return "other";
+        case FmState::Unknown:
+            return "unknown";
+        case FmState::Empty:
+        default:
+            return "none";
+        }
     }
 
+    const char *fm_state_letter(FmState s)
+    {
+        switch (s)
+        {
+        case FmState::Startup:
+            return "G";
+        case FmState::Active:
+            return "A";
+        case FmState::Recovery:
+            return "R";
+        case FmState::PostDamageBlockRecovery:
+            return "Y";
+        case FmState::OtherRecovery:
+            return "C";
+        case FmState::Parry:
+            return "P";
+        case FmState::Invincible:
+            return "I";
+        case FmState::Other:
+            return "O";
+        default:
+            return "?";
+        }
+    }
+
+    vector<MeterRun> fm_extract_runs(const FrameMeterBar &bar, bool bright_only)
+    {
+        vector<MeterRun> runs;
+        int k = 0;
+        while (k < FM_CELL_COUNT)
+        {
+            const uint8_t code = bar.cells[k];
+            const FmState st = fm_cell_state(code);
+            const bool br = fm_cell_bright(code);
+            if (st == FmState::Empty || st == FmState::Unknown || (bright_only && !br))
+            {
+                ++k;
+                continue;
+            }
+            const int start = k;
+            while (k < FM_CELL_COUNT)
+            {
+                const uint8_t c2 = bar.cells[k];
+                if (fm_cell_state(c2) != st || fm_cell_bright(c2) != br)
+                    break;
+                ++k;
+            }
+            runs.push_back(MeterRun{st, start, k - start, br});
+        }
+        return runs;
+    }
+
+    string fm_runs_to_string(const vector<MeterRun> &runs)
+    {
+        string out;
+        for (size_t i = 0; i < runs.size(); ++i)
+        {
+            if (i > 0)
+                out += " ";
+            out += fm_state_letter(runs[i].state);
+            out += to_string(runs[i].length);
+        }
+        return out;
+    }
+
+    FrameMeterDetector::FrameMeterDetector() {}
     FrameMeterDetector::~FrameMeterDetector() {}
 
     void FrameMeterDetector::set_config(const FrameMeterConfig &cfg)
@@ -30,255 +284,236 @@ namespace st6
         config_ = cfg;
     }
 
-    void FrameMeterDetector::set_template_pack_path(const std::string &path)
+    void FrameMeterDetector::set_template_pack_path(const string &path)
     {
-        template_pack_path_ = path;
-        templates_initialized_ = false;
+        if (template_pack_path_ != path)
+        {
+            template_pack_path_ = path;
+            templates_loaded_ = false;
+        }
     }
 
     void FrameMeterDetector::init_templates()
     {
-        if (templates_initialized_)
+        if (templates_loaded_)
+            return;
+        templates_loaded_ = true;
+        digit_templates_ = {};
+        if (template_pack_path_.empty())
             return;
 
         namespace fs = std::filesystem;
-        fs::path num_dir = fs::path(template_pack_path_) / "num";
-        if (!fs::exists(num_dir))
+        const fs::path num_dir = fs::path(template_pack_path_) / "num";
+        for (int d = 0; d <= 9; ++d)
         {
-            templates_initialized_ = true;
-            return;
-        }
-
-        const vector<string> digit_names = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F", "minus"};
-
-        for (const auto &name : digit_names)
-        {
-            fs::path tmpl_path = num_dir / (name + ".png");
-            if (!fs::exists(tmpl_path))
+            const fs::path p = num_dir / (to_string(d) + ".png");
+            if (!fs::exists(p))
                 continue;
-
-            TemplateEntry entry;
-            entry.name = name;
-            entry.gray_image = imread(tmpl_path.string(), IMREAD_GRAYSCALE);
-            if (entry.gray_image.empty())
-                continue;
-
-            // Validate template is grayscale (CV_8UC1)
-            if (entry.gray_image.type() != CV_8UC1)
-            {
-                std::cerr << "[FrameMeter] Template is not grayscale: " << tmpl_path.string()
-                          << " type=" << entry.gray_image.type() << std::endl;
-                continue;
-            }
-
-            digit_templates_[name] = std::move(entry);
-        }
-
-        templates_initialized_ = true;
-    }
-
-    void FrameMeterDetector::reset()
-    {
-        latch_buffer_.clear();
-        stable_count_ = 0;
-        last_frame_index_ = -1;
-    }
-
-    int FrameMeterDetector::read_digit(const Mat &roi, int /*frame_index*/)
-    {
-        // キャッシュされた数字テンプレートでテンプレートマッチング
-        // テンプレートは init_templates() で初期化時に1回読み込み済み
-        if (!templates_initialized_)
-            init_templates();
-
-        Mat roi_gray;
-        cvtColor(roi, roi_gray, COLOR_BGR2GRAY);
-
-        const vector<string> digit_names = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F", "minus"};
-
-        double best_conf = 0.0;
-        string best_label;
-
-        for (const auto &name : digit_names)
-        {
-            auto it = digit_templates_.find(name);
-            if (it == digit_templates_.end())
-                continue;
-
-            const TemplateEntry &entry = it->second;
-            const Mat &tmpl_gray = entry.gray_image;
-
-            // テンプレートが ROI より大きい場合はスキップ
-            if (tmpl_gray.cols > roi_gray.cols || tmpl_gray.rows > roi_gray.rows)
-                continue;
-
-            Mat result;
-            matchTemplate(roi_gray, tmpl_gray, result, TM_CCOEFF_NORMED);
-            double min_val, max_val;
-            Point min_loc, max_loc;
-            minMaxLoc(result, &min_val, &max_val, &min_loc, &max_loc);
-
-            if (max_val > best_conf && max_val >= config_.threshold)
-            {
-                best_conf = max_val;
-                best_label = name;
-            }
-        }
-
-        if (best_label.empty())
-            return -1; // 未検出
-
-        if (best_label == "F")
-            return -1; // F = 不明/フリーズ
-        if (best_label == "minus")
-            return 0;
-
-        try
-        {
-            return stoi(best_label);
-        }
-        catch (...)
-        {
-            return -1;
+            Mat tmpl = imread(p.string(), IMREAD_GRAYSCALE);
+            if (!tmpl.empty() && tmpl.type() == CV_8UC1)
+                digit_templates_[d] = tmpl;
         }
     }
 
-    FrameMeterReading FrameMeterDetector::read_meter_block(const Mat &frame)
+    // Read an unsigned integer from a ROI by digit template matching.
+    // Digits are matched left-to-right; a gap larger than ~18 px ends the
+    // number (this skips the following "(xx%)" scaling text).
+    bool FrameMeterDetector::read_number(const Mat &gray, int x0, int x1, int y0, int y1, int &value) const
     {
-        FrameMeterReading reading;
-        reading.startup_frames = 0;
-        reading.active_frames = 0;
-        reading.recovery_frames = 0;
-        reading.advantage = 0;
-        reading.confidence = 0.0;
-        reading.detected = false;
+        value = -1;
+        if (!templates_loaded_)
+            return false;
+        if (x0 < 0 || y0 < 0 || x1 > gray.cols || y1 > gray.rows || x1 <= x0 || y1 <= y0)
+            return false;
+        const Mat roi = gray(Rect(x0, y0, x1 - x0, y1 - y0));
 
-        // 下部 HUD 領域を切り出し (フレームメーターは下部に配置)
-        int y_start = config_.roi_y_start;
-        int y_end = config_.roi_y_end;
-        if (y_end > frame.rows)
-            y_end = frame.rows;
-        if (y_start >= y_end)
-            return reading;
-
-        Mat meter_roi = frame.rowRange(y_start, y_end);
-
-        // グレースケール変換
-        Mat gray;
-        cvtColor(meter_roi, gray, COLOR_BGR2GRAY);
-
-        // フレームメーターの存在を簡易チェック (コントラストがある領域)
-        double min_val, max_val;
-        minMaxLoc(gray, &min_val, &max_val);
-
-        if (max_val < 30.0)
+        struct Cand
         {
-            // コントラストが低い = フレームメーター未表示
-            reading.detected = false;
-            reading.confidence = 0.0;
-            return reading;
-        }
-
-        // フレームメーター数字読み取り (Phase 6: テンプレートマッチング精緻化)
-        // フレームメーター表示エリアを 4 ブロックに分割:
-        //   startup (左), active (中左), recovery (中右), advantage (右)
-        int meter_width = gray.cols;
-        int block_w = meter_width / 4;
-
-        auto read_block_digit = [&](int block_idx) -> int
-        {
-            int x_start = block_idx * block_w;
-            int x_end = (block_idx + 1) * block_w;
-            if (x_end > gray.cols)
-                x_end = gray.cols;
-            if (x_start >= x_end)
-                return -1;
-
-            Mat digit_roi = gray.colRange(x_start, x_end);
-            return read_digit(digit_roi, 0);
+            double cx;
+            double score;
+            int digit;
         };
+        vector<Cand> cands;
 
-        int startup = read_block_digit(0);
-        int active = read_block_digit(1);
-        int recovery = read_block_digit(2);
-        int advantage = read_block_digit(3);
-
-        // すべての数字が検出された場合のみ detected = true
-        if (startup >= 0 && active >= 0 && recovery >= 0 && advantage >= 0)
+        for (int d = 0; d <= 9; ++d)
         {
-            reading.detected = true;
-            reading.startup_frames = startup;
-            reading.active_frames = active;
-            reading.recovery_frames = recovery;
-            reading.advantage = advantage;
-            reading.confidence = config_.threshold; // テンプレートマッチング閾値を信頼度として使用
-        }
-        else
-        {
-            // 部分検出: detected = false、デフォルト値
-            reading.detected = false;
-            reading.confidence = 0.0;
-        }
-
-        return reading;
-    }
-
-    FrameMeterReading FrameMeterDetector::detect(const Mat &frame, int frame_index)
-    {
-        // 3フレームラッチ: 同一読み取りが latch_frames 連続で確定した場合のみ出力
-        FrameMeterReading raw = read_meter_block(frame);
-
-        // ラッチバッファに追加
-        latch_buffer_.push_back(raw);
-
-        // バッファサイズを latch_frames に制限
-        while (static_cast<int>(latch_buffer_.size()) > config_.latch_frames)
-        {
-            latch_buffer_.erase(latch_buffer_.begin());
-        }
-
-        // 同一読み取りの連続カウント
-        if (raw.detected && latch_buffer_.size() >= static_cast<size_t>(config_.latch_frames))
-        {
-            bool all_same = true;
-            for (size_t i = 1; i < latch_buffer_.size(); i++)
+            const Mat &tmpl = digit_templates_[d];
+            if (tmpl.empty() || tmpl.cols > roi.cols || tmpl.rows > roi.rows)
+                continue;
+            Mat res;
+            matchTemplate(roi, tmpl, res, TM_CCOEFF_NORMED);
+            for (int y = 0; y < res.rows; ++y)
             {
-                if (latch_buffer_[i].startup_frames != latch_buffer_[0].startup_frames ||
-                    latch_buffer_[i].active_frames != latch_buffer_[0].active_frames ||
-                    latch_buffer_[i].recovery_frames != latch_buffer_[0].recovery_frames ||
-                    latch_buffer_[i].advantage != latch_buffer_[0].advantage)
+                for (int x = 0; x < res.cols; ++x)
                 {
-                    all_same = false;
-                    break;
+                    const float s = res.at<float>(y, x);
+                    if (s < 0.72f)
+                        continue;
+                    // local maximum in a 3x3 neighbourhood
+                    bool isMax = true;
+                    for (int dy = -1; dy <= 1 && isMax; ++dy)
+                    {
+                        for (int dx = -1; dx <= 1; ++dx)
+                        {
+                            const int yy = y + dy, xx = x + dx;
+                            if (yy < 0 || xx < 0 || yy >= res.rows || xx >= res.cols)
+                                continue;
+                            if (res.at<float>(yy, xx) > s)
+                            {
+                                isMax = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (!isMax)
+                        continue;
+                    // Use the template centre; wider templates include margin.
+                    cands.push_back({static_cast<double>(x0 + x) + tmpl.cols * 0.5, s, d});
                 }
             }
+        }
+        if (cands.empty())
+            return false;
 
-            if (all_same)
+        // Cluster candidates at (nearly) the same horizontal position.
+        sort(cands.begin(), cands.end(), [](const Cand &a, const Cand &b)
+             {
+                 if (a.cx != b.cx) return a.cx < b.cx;
+                 return a.score > b.score; });
+        struct Cluster
+        {
+            double cx;
+            double score;
+            int digit;
+        };
+        vector<Cluster> clusters;
+        for (const Cand &c : cands)
+        {
+            if (!clusters.empty() && fabs(c.cx - clusters.back().cx) <= 6.0)
             {
-                stable_count_++;
+                if (c.score > clusters.back().score)
+                {
+                    clusters.back().score = c.score;
+                    clusters.back().digit = c.digit;
+                    clusters.back().cx = (clusters.back().cx + c.cx) * 0.5;
+                }
             }
             else
             {
-                stable_count_ = 0;
+                clusters.push_back({c.cx, c.score, c.digit});
             }
         }
-        else
-        {
-            stable_count_ = 0;
-        }
 
-        // ラッチ完了: stable_count_ >= latch_frames で出力
-        if (stable_count_ >= config_.latch_frames)
+        // The number starts at the leftmost cluster. Stop at a big gap or a
+        // low-confidence cluster (punctuation / background noise).
+        sort(clusters.begin(), clusters.end(), [](const Cluster &a, const Cluster &b) { return a.cx < b.cx; });
+        string digits;
+        double prev_cx = 0.0;
+        for (size_t i = 0; i < clusters.size(); ++i)
         {
-            last_frame_index_ = frame_index;
-            return latch_buffer_[0];
+            const Cluster &cl = clusters[i];
+            if (cl.score < 0.75)
+            {
+                if (!digits.empty())
+                    break;
+                continue;
+            }
+            if (!digits.empty() && (cl.cx - prev_cx) > 14.5)
+                break;
+            digits.push_back(static_cast<char>('0' + cl.digit));
+            prev_cx = cl.cx;
+            if (digits.size() >= 6)
+                break;
         }
+        if (digits.empty())
+            return false;
+        try
+        {
+            value = stoi(digits);
+        }
+        catch (...)
+        {
+            value = -1;
+            return false;
+        }
+        return true;
+    }
 
-        // ラッチ未完了: 未検出として返す
-        FrameMeterReading pending;
-        pending.detected = false;
-        pending.confidence = 0.0;
-        return pending;
+    bool FrameMeterDetector::read_panel(const Mat &normalized_frame, PanelData &out) const
+    {
+        out = PanelData{};
+        if (normalized_frame.empty() || normalized_frame.type() != CV_8UC3)
+            return false;
+        if (normalized_frame.cols < 1300 || normalized_frame.rows < 240)
+            return false;
+
+        Mat gray;
+        cvtColor(normalized_frame, gray, COLOR_BGR2GRAY);
+
+        // Measured panel number rows (1920x1080):
+        //   Damage row:       y = 174..197
+        //   Combo Damage row: y = 204..227
+        // Left column (P1) is right-aligned around x=723; right column (P2)
+        // starts around x=1141.
+        int v = -1;
+        if (read_number(gray, 660, 730, 174, 198, v))
+            out.p1_damage = v;
+        if (read_number(gray, 1138, 1260, 174, 198, v))
+            out.p2_damage = v;
+        if (read_number(gray, 660, 730, 204, 228, v))
+            out.p1_combo = v;
+        if (read_number(gray, 1138, 1260, 204, 228, v))
+            out.p2_combo = v;
+
+        out.available = out.p1_damage >= 0 || out.p2_damage >= 0 || out.p1_combo >= 0 || out.p2_combo >= 0;
+        return out.available;
+    }
+
+    bool FrameMeterDetector::read_bars(const Mat &normalized_frame, FrameMeterBars &out) const
+    {
+        out = FrameMeterBars{};
+        if (normalized_frame.empty() || normalized_frame.type() != CV_8UC3)
+            return false;
+        const int neededRows = FM_P2_BAR_Y + FM_BAR_H;
+        const int neededCols = FM_CELL_X0 - FM_CELL_W / 2 + FM_CELL_PITCH * (FM_CELL_COUNT - 1) + FM_CELL_W;
+        if (normalized_frame.rows < neededRows || normalized_frame.cols < neededCols)
+            return false;
+
+        out.p1 = read_bar(normalized_frame, FM_P1_BAR_Y);
+        out.p2 = read_bar(normalized_frame, FM_P2_BAR_Y);
+        out.visible = out.p1.visible || out.p2.visible;
+        return out.visible;
+    }
+
+    FrameMeterReading FrameMeterDetector::detect(const Mat &frame, int /*frame_index*/)
+    {
+        FrameMeterReading r;
+        FrameMeterBars bars;
+        if (!read_bars(frame, bars))
+            return r;
+
+        const auto runs = fm_extract_runs(bars.p1, true);
+        if (runs.empty())
+            return r;
+
+        // Derive the currently displayed move phases from the visible bright
+        // runs (compatibility only; new code uses FrameMeterTracker).
+        int startup = 0, active = 0, recovery = 0;
+        for (const auto &run : runs)
+        {
+            if (run.state == FmState::Startup)
+                startup = run.length + 1;
+            else if (run.state == FmState::Active)
+                active += run.length;
+            else if (run.state == FmState::Recovery)
+                recovery += run.length;
+        }
+        r.detected = startup > 0 || active > 0 || recovery > 0;
+        r.startup_frames = startup;
+        r.active_frames = active;
+        r.recovery_frames = recovery;
+        r.confidence = r.detected ? 1.0 : 0.0;
+        return r;
     }
 
 } // namespace st6

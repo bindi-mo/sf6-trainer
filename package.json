@@ -10,7 +10,9 @@
     "tauri": "tauri",
     "test": "bunx --bun vitest",
     "test:ui": "bunx --bun vitest --ui",
-    "test:run": "bunx --bun vitest run"
+    "test:run": "bunx --bun vitest run",
+    "normalize:frame_data": "bun run src-tauri/scripts/normalize_frame_data.ts",
+    "judge:actions": "bun run src-tauri/scripts/judge_actions.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
