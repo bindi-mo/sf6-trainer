@@ -2,6 +2,7 @@
 #include <iostream>
 #include <string>
 #include <cstdio>
+#include <cstdlib>
 #include <chrono>
 
 /**
@@ -13,7 +14,7 @@
  * block_elapsed_sec is the wall-clock processing time of each 60-frame block.
  *
  * Usage (from scanner-cpp/ directory):
- *   .\build\Release\test_in_battle.exe <template_pack_path> <video_path>
+ *   .\build\Release\test_in_battle.exe <template_pack_path> <video_path> [max_frames]
  */
 
 // Global state for callbacks (avoid lambda capture issues with C function pointers)
@@ -107,6 +108,7 @@ int main(int argc, char *argv[])
 
     const char *template_pack_path = argv[1];
     const char *video_path = argv[2];
+    const int max_frames = argc > 3 ? std::atoi(argv[3]) : 0;
 
     if (!template_pack_path || template_pack_path[0] == '\0')
     {
@@ -119,6 +121,11 @@ int main(int argc, char *argv[])
         std::cerr << "Error: video_path must not be empty" << std::endl;
         return 1;
     }
+    if (max_frames < 0)
+    {
+        std::cerr << "Error: max_frames must not be negative" << std::endl;
+        return 1;
+    }
 
     std::cout << "[Test] Template pack path: " << template_pack_path << std::endl;
     std::cout << "[Test] Creating scanner for: " << video_path << std::endl;
@@ -128,7 +135,7 @@ int main(int argc, char *argv[])
     config.on_calib_failure = CALIB_ASK;
     config.frame_stride = 1;
     config.hud_redetect_interval = 60;
-    config.max_frames = 0;     // Scan the full video (0 = all frames)
+    config.max_frames = max_frames; // 0 = full video; otherwise stop at this absolute frame
     config.debug_save_roi = 0; // Enable gauge ROI image saving for debugging
 
     ScannerHandle handle = scanner_open(video_path, &config);
