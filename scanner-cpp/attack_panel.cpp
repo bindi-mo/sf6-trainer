@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -26,7 +27,7 @@ namespace st6
         {
             template_pack_path_ = path;
             templates_loaded_ = false;
-            cache_valid_ = false;
+            roi_cache_valid_.fill(false);
         }
     }
 
@@ -325,14 +326,22 @@ namespace st6
         SCANNER_PROF_END(scanner_profile::Stage::AttackPanelGray, t_panel_gray);
 
         // 数字グリフは高輝度（白）なので、しきい値 200 の二値マスクで
-        // 背景の透過変化を無視して前フレームと比較する。マスクがほぼ同じなら
-        // 読み取り結果も同じとみなし、OCR を省略する。
+        // 背景の透過変化を無視して前フレームと比較する。ROIごとにマスクが
+        // ほぼ同じなら前回の読み取り値を再利用し、変化したROIだけOCRする。
         constexpr int kRoiX0[4] = {0, 478, 0, 478};
         constexpr int kRoiX1[4] = {70, 560, 70, 560};
         constexpr int kRoiY0[4] = {0, 0, 30, 30};
         constexpr int kRoiY1[4] = {24, 24, 54, 54};
-        constexpr size_t kMaskSize = (size_t)(70 * 24 + 82 * 24 + 70 * 24 + 82 * 24);
-        constexpr int kMaxMaskDiff = 1;
+        constexpr size_t kRoiMaskOffset[5] = {
+            0,
+            (size_t)(70 * 24),
+            (size_t)(70 * 24 + 82 * 24),
+            (size_t)(70 * 24 + 82 * 24 + 70 * 24),
+            (size_t)(70 * 24 + 82 * 24 + 70 * 24 + 82 * 24)};
+        constexpr size_t kMaskSize = kRoiMaskOffset[4];
+        // -1 = always re-run OCR (P1 damage has a value transition with an
+        // identical threshold mask, so it is intentionally not cached).
+        constexpr int kMaxMaskDiff[4] = {-1, 8, 8, 0};
         if (cur_mask_.size() != kMaskSize)
         {
             cur_mask_.resize(kMaskSize);
@@ -348,52 +357,94 @@ namespace st6
                     cur_mask_[mask_pos++] = gp[x - kRoiX0[r]] > 200 ? 1 : 0;
             }
         }
-        if (cache_valid_ &&
-            cache_panel_.p1_damage >= 0 && cache_panel_.p2_damage >= 0 &&
-            cache_panel_.p1_combo >= 0 && cache_panel_.p2_combo >= 0)
+        bool recompute[4] = {true, true, true, true};
+        for (int r = 0; r < 4; ++r)
         {
+            const int limit = kMaxMaskDiff[r];
+            if (!roi_cache_valid_[r] || limit < 0)
+                continue;
+            const size_t begin = kRoiMaskOffset[r];
+            const size_t end = kRoiMaskOffset[r + 1];
             int mask_diff = 0;
-            for (size_t i = 0; i < kMaskSize; ++i)
+            for (size_t i = begin; i < end; ++i)
             {
-                if (cur_mask_[i] != cache_mask_[i] &&
-                    ++mask_diff > kMaxMaskDiff)
+                if (cur_mask_[i] != cache_mask_[i] && ++mask_diff > limit)
                     break;
             }
-            if (mask_diff <= kMaxMaskDiff)
+            if (mask_diff <= limit)
+                recompute[r] = false;
+        }
+
+        out = PanelData{};
+        int v = -1;
+        if (recompute[0])
+        {
+            SCANNER_PROF_BEGIN(t_p1_damage);
+            const bool ok = read_number(gray, 0, 70, 0, 24, v);
+            SCANNER_PROF_END(scanner_profile::Stage::AttackPanelP1Damage, t_p1_damage);
+            roi_cache_value_[0] = ok ? v : -1;
+            roi_cache_valid_[0] = true;
+            if (ok)
+                out.p1_damage = v;
+        }
+        else
+        {
+            out.p1_damage = roi_cache_value_[0];
+        }
+        if (recompute[1])
+        {
+            SCANNER_PROF_BEGIN(t_p2_damage);
+            // 右列は左詰めで、6桁でも x=478..550 程度に収まる（%表記は不要）。
+            const bool ok = read_number(gray, 478, 560, 0, 24, v);
+            SCANNER_PROF_END(scanner_profile::Stage::AttackPanelP2Damage, t_p2_damage);
+            roi_cache_value_[1] = ok ? v : -1;
+            roi_cache_valid_[1] = true;
+            if (ok)
+                out.p2_damage = v;
+        }
+        else
+        {
+            out.p2_damage = roi_cache_value_[1];
+        }
+        if (recompute[2])
+        {
+            SCANNER_PROF_BEGIN(t_p1_combo);
+            const bool ok = read_number(gray, 0, 70, 30, 54, v);
+            SCANNER_PROF_END(scanner_profile::Stage::AttackPanelP1Combo, t_p1_combo);
+            roi_cache_value_[2] = ok ? v : -1;
+            roi_cache_valid_[2] = true;
+            if (ok)
+                out.p1_combo = v;
+        }
+        else
+        {
+            out.p1_combo = roi_cache_value_[2];
+        }
+        if (recompute[3])
+        {
+            SCANNER_PROF_BEGIN(t_p2_combo);
+            const bool ok = read_number(gray, 478, 560, 30, 54, v);
+            SCANNER_PROF_END(scanner_profile::Stage::AttackPanelP2Combo, t_p2_combo);
+            roi_cache_value_[3] = ok ? v : -1;
+            roi_cache_valid_[3] = true;
+            if (ok)
+                out.p2_combo = v;
+        }
+        else
+        {
+            out.p2_combo = roi_cache_value_[3];
+        }
+        for (int r = 0; r < 4; ++r)
+        {
+            if (recompute[r])
             {
-                cache_mask_ = cur_mask_;
-                out = cache_panel_;
-                return out.available;
+                memcpy(cache_mask_.data() + kRoiMaskOffset[r],
+                       cur_mask_.data() + kRoiMaskOffset[r],
+                       kRoiMaskOffset[r + 1] - kRoiMaskOffset[r]);
             }
         }
 
-        int v = -1;
-        SCANNER_PROF_BEGIN(t_p1_damage);
-        const bool p1_damage_ok = read_number(gray, 0, 70, 0, 24, v);
-        SCANNER_PROF_END(scanner_profile::Stage::AttackPanelP1Damage, t_p1_damage);
-        if (p1_damage_ok)
-            out.p1_damage = v;
-        SCANNER_PROF_BEGIN(t_p2_damage);
-        // 右列は左詰めで、6桁でも x=478..550 程度に収まる（%表記は不要）。
-        const bool p2_damage_ok = read_number(gray, 478, 560, 0, 24, v);
-        SCANNER_PROF_END(scanner_profile::Stage::AttackPanelP2Damage, t_p2_damage);
-        if (p2_damage_ok)
-            out.p2_damage = v;
-        SCANNER_PROF_BEGIN(t_p1_combo);
-        const bool p1_combo_ok = read_number(gray, 0, 70, 30, 54, v);
-        SCANNER_PROF_END(scanner_profile::Stage::AttackPanelP1Combo, t_p1_combo);
-        if (p1_combo_ok)
-            out.p1_combo = v;
-        SCANNER_PROF_BEGIN(t_p2_combo);
-        const bool p2_combo_ok = read_number(gray, 478, 560, 30, 54, v);
-        SCANNER_PROF_END(scanner_profile::Stage::AttackPanelP2Combo, t_p2_combo);
-        if (p2_combo_ok)
-            out.p2_combo = v;
-
         out.available = out.p1_damage >= 0 || out.p2_damage >= 0 || out.p1_combo >= 0 || out.p2_combo >= 0;
-        cache_mask_ = cur_mask_;
-        cache_panel_ = out;
-        cache_valid_ = true;
         return out.available;
     }
 

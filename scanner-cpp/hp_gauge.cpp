@@ -6,6 +6,9 @@
 #include <cmath>
 #include <iostream>
 #include <vector>
+#if defined(_M_X64) || defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 using namespace cv;
 using namespace std;
@@ -381,10 +384,50 @@ namespace st6
         // ラウンド切り替わり等でHPが全回復した際に増加抑制フィルタでブロックされないようにする
         p1_prev_value_ = -1.0;
         p2_prev_value_ = -1.0;
+        roi_cache_valid_ = false;
+    }
+
+    namespace
+    {
+        // 2枚のグレースケールROIの平均絶対差をSSE2のSADで計算する。
+        double gray_mean_abs_diff(const cv::Mat &a, const cv::Mat &b)
+        {
+            if (a.empty() || b.empty() || a.size() != b.size() ||
+                a.type() != CV_8UC1 || b.type() != CV_8UC1)
+                return 1e9;
+            const int rows = a.rows;
+            const int cols = a.cols;
+            uint64_t total = 0;
+            for (int y = 0; y < rows; ++y)
+            {
+                const uchar *pa = a.ptr<uchar>(y);
+                const uchar *pb = b.ptr<uchar>(y);
+                int x = 0;
+#if defined(_M_X64) || defined(__SSE2__)
+                __m128i acc = _mm_setzero_si128();
+                for (; x + 15 < cols; x += 16)
+                {
+                    const __m128i va = _mm_loadu_si128(reinterpret_cast<const __m128i *>(pa + x));
+                    const __m128i vb = _mm_loadu_si128(reinterpret_cast<const __m128i *>(pb + x));
+                    acc = _mm_add_epi64(acc, _mm_sad_epu8(va, vb));
+                }
+                alignas(16) uint64_t lanes[2];
+                _mm_store_si128(reinterpret_cast<__m128i *>(lanes), acc);
+                total += lanes[0] + lanes[1];
+#endif
+                for (; x < cols; ++x)
+                {
+                    const int d = static_cast<int>(pa[x]) - static_cast<int>(pb[x]);
+                    total += static_cast<uint64_t>(d < 0 ? -d : d);
+                }
+            }
+            return static_cast<double>(total) / static_cast<double>(rows * cols);
+        }
     }
 
     bool HpGaugeDetector::initialize(const std::string &template_pack_path)
     {
+        roi_cache_valid_ = false;
         // P1 マスター画像読み込み（サイズ取得用）
         std::string p1_path = template_pack_path + "/anchor/upper_p1_full_hp.png";
         cv::Mat p1_master = cv::imread(p1_path, cv::IMREAD_COLOR);
@@ -461,12 +504,28 @@ namespace st6
         cv::Mat p1_roi = p1_full_roi.rowRange(border_pad_y, border_pad_y + p1_inner_h);
         cv::Mat p2_roi = p2_full_roi.rowRange(border_pad_y, border_pad_y + p2_inner_h);
 
-        // Verify that the HP gauge frame itself is actually displayed. During KO
-        // cinematics the HP bars fade out while the rest of the HUD remains, and
-        // the background/effects can otherwise be misread as gauge values.
         cv::Mat p1_full_gray, p2_full_gray;
         cv::cvtColor(p1_full_roi, p1_full_gray, cv::COLOR_BGR2GRAY);
         cv::cvtColor(p2_full_roi, p2_full_gray, cv::COLOR_BGR2GRAY);
+
+        if (roi_cache_valid_ && cached_top_y_ == top_y &&
+            p1_prev_gray_.size() == p1_full_gray.size() &&
+            p2_prev_gray_.size() == p2_full_gray.size())
+        {
+            constexpr double kMaxMeanAbsDiff = 1.5;
+            const double d1 = gray_mean_abs_diff(p1_full_gray, p1_prev_gray_);
+            const double d2 = gray_mean_abs_diff(p2_full_gray, p2_prev_gray_);
+            if (d1 <= kMaxMeanAbsDiff && d2 <= kMaxMeanAbsDiff)
+            {
+                out_p1 = p1_cached_;
+                out_p2 = p2_cached_;
+                return;
+            }
+        }
+
+        // Verify that the HP gauge frame itself is actually displayed. During KO
+        // cinematics the HP bars fade out while the rest of the HUD remains, and
+        // the background/effects can otherwise be misread as gauge values.
         const int p1_border_run = gauge_frame_border_run(p1_full_gray, scratch_);
         const int p2_border_run = gauge_frame_border_run(p2_full_gray, scratch_);
         // Border-run is still used for gauge_present (KO winner hint), but HP
@@ -819,6 +878,13 @@ namespace st6
         // 個別のゲージ表示状態（KO時に残っている側を勝者判定へ渡すため）
         out_p1.gauge_present = p1_present;
         out_p2.gauge_present = p2_present;
+
+        p1_prev_gray_ = p1_full_gray.clone();
+        p2_prev_gray_ = p2_full_gray.clone();
+        p1_cached_ = out_p1;
+        p2_cached_ = out_p2;
+        cached_top_y_ = top_y;
+        roi_cache_valid_ = true;
     }
 
 } // namespace st6

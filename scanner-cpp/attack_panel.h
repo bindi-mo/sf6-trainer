@@ -47,12 +47,12 @@ namespace st6
         std::array<DigitTemplate, 10> digit_templates_;
         bool templates_loaded_ = false;
 
-        // Previous-frame cache for skipping OCR when the bright digit mask is
+        // Per-ROI cache for skipping OCR when the bright digit mask is
         // unchanged (background behind the translucent panel changes every frame).
-        mutable bool cache_valid_ = false;
+        mutable std::array<bool, 4> roi_cache_valid_ = {false, false, false, false};
+        mutable std::array<int, 4> roi_cache_value_ = {-1, -1, -1, -1};
         mutable std::vector<unsigned char> cache_mask_;
         mutable std::vector<unsigned char> cur_mask_;
-        mutable PanelData cache_panel_;
 
         bool read_number(const cv::Mat &gray, int x0, int x1, int y0, int y1, int &value) const;
     };

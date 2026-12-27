@@ -2,6 +2,7 @@
 #include <opencv2/imgproc.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -44,6 +45,40 @@ namespace st6
             return dr * dr + dg * dg + db * db;
         }
 
+        constexpr uint8_t kLutWhite = 12;
+        constexpr uint8_t kLutIgnore = 13;
+        constexpr uint8_t kLutUnset = 255;
+
+        uint8_t classify_rgb_palette(int r, int g, int b)
+        {
+            const int mx = std::max(r, std::max(g, b));
+            const int mn = std::min(r, std::min(g, b));
+            if (mx > 150 && mn > 140)
+                return kLutWhite;
+            if (mx < 45)
+                return kLutIgnore;
+            int bestIdx = -1;
+            int bestD = 6000;
+            const int n = static_cast<int>(sizeof(kPalette) / sizeof(kPalette[0]));
+            for (int i = 0; i < n; ++i)
+            {
+                const PaletteEntry &p = kPalette[i];
+                const int d = color_dist2(r, g, b, p.r, p.g, p.b);
+                if (d < bestD)
+                {
+                    bestD = d;
+                    bestIdx = i;
+                }
+            }
+            return bestIdx >= 0 ? static_cast<uint8_t>(bestIdx) : kLutIgnore;
+        }
+
+        std::vector<uint8_t> &palette_lut()
+        {
+            static std::vector<uint8_t> lut(1u << 24, kLutUnset);
+            return lut;
+        }
+
         struct CellVote
         {
             int votes = 0;
@@ -59,6 +94,7 @@ namespace st6
             // outline) do not match any palette entry and are ignored.
             int counts[32] = {0};
             CellVote best;
+            std::vector<uint8_t> &lut = palette_lut();
 
             for (int y = y0; y < y0 + FM_BAR_H; ++y)
             {
@@ -66,32 +102,22 @@ namespace st6
                 for (int x = x0; x < x0 + FM_CELL_W; ++x)
                 {
                     const int b = row[x][0], g = row[x][1], r = row[x][2];
-                    const int mx = std::max(r, std::max(g, b));
-                    const int mn = std::min(r, std::min(g, b));
-                    if (mx > 150 && mn > 140)
+                    const uint32_t key = (static_cast<uint32_t>(r) << 16) |
+                                         (static_cast<uint32_t>(g) << 8) |
+                                         static_cast<uint32_t>(b);
+                    uint8_t code = lut[key];
+                    if (code == kLutUnset)
+                    {
+                        code = classify_rgb_palette(r, g, b);
+                        lut[key] = code;
+                    }
+                    if (code == kLutWhite)
                     {
                         best.white++;
-                        continue; // white digit glyph
                     }
-                    if (mx < 45)
-                        continue; // dark border / empty background
-
-                    int bestIdx = -1;
-                    int bestD = 6000; // squared distance threshold
-                    const int n = static_cast<int>(sizeof(kPalette) / sizeof(kPalette[0]));
-                    for (int i = 0; i < n; ++i)
+                    else if (code < kLutWhite)
                     {
-                        const PaletteEntry &p = kPalette[i];
-                        const int d = color_dist2(r, g, b, p.r, p.g, p.b);
-                        if (d < bestD)
-                        {
-                            bestD = d;
-                            bestIdx = i;
-                        }
-                    }
-                    if (bestIdx >= 0)
-                    {
-                        counts[bestIdx]++;
+                        counts[code]++;
                         best.colored++;
                     }
                 }

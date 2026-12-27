@@ -80,6 +80,14 @@ namespace st6
         double p1_prev_value_ = -1.0;
         double p2_prev_value_ = -1.0;
 
+        // ROI差分キャッシュ: 前フレームとほぼ同一のROIなら検出結果を再利用する
+        bool roi_cache_valid_ = false;
+        int cached_top_y_ = 0;
+        cv::Mat p1_prev_gray_;
+        cv::Mat p2_prev_gray_;
+        HpGaugeReading p1_cached_;
+        HpGaugeReading p2_cached_;
+
         HpGaugeConfig config_;
         HpGaugeScratch scratch_;
     };

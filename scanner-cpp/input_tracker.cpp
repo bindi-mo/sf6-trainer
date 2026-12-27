@@ -495,12 +495,12 @@ namespace st6
         int slot_step = 0;
         if (player == "P1" && roi.cols == 113 && roi.rows == 34)
         {
-            slot0_center = 16;
+            slot0_center = 18;
             slot_step = 30;
         }
         else if (player == "P2" && roi.cols == 110 && roi.rows == 34)
         {
-            slot0_center = 92;
+            slot0_center = 90;
             slot_step = -30;
         }
         else
@@ -510,7 +510,6 @@ namespace st6
         if (roi.type() != CV_8UC3)
             return match_templates(roi, color_dir, threshold);
         constexpr int kMaxSlot = 2;
-        constexpr int kXSlack = 2;
         constexpr int kYMax = 2;
 
         const int roi_w = roi.cols;
@@ -563,9 +562,9 @@ namespace st6
             for (int slot = 0; slot <= kMaxSlot; ++slot)
             {
                 const int target_x = slot0_center + slot * slot_step - tw / 2;
-                const int x_min = std::max(0, target_x - kXSlack);
-                const int x_max = std::min(roi_w - tw, target_x + kXSlack);
-                if (x_min > x_max || y_max < 0)
+                const int x_min = target_x;
+                const int x_max = target_x;
+                if (x_min < 0 || x_max > roi_w - tw || y_max < 0)
                     continue;
 
                 for (int y = 0; y <= y_max; ++y)

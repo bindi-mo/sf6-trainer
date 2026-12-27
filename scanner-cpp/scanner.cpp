@@ -1286,7 +1286,7 @@ struct ScannerImpl
     }
 
     // Fast fight-logo check for round transitions (half-resolution ROI).
-    bool detect_fight_logo_fast(const Mat &frame) const
+    bool detect_fight_logo_fast(const Mat &frame, double threshold = 0.60) const
     {
         int w = 0, h = 0;
         if (!get_template_size(RoundLogo::Fight, w, h) || w <= 0 || h <= 0)
@@ -1322,7 +1322,7 @@ struct ScannerImpl
         double min_val, max_val;
         Point min_loc, max_loc;
         minMaxLoc(logo_fight_fast_result_, &min_val, &max_val, &min_loc, &max_loc);
-        return max_val > 0.60;
+        return max_val > threshold;
     }
 
     // ラウンド開始ロゴ（round.png / final_round.png）を検出
@@ -1625,26 +1625,43 @@ extern "C"
 
         for (int i = 0; i < max_attempts; i++)
         {
+            // While looking for the round logo, frames that are not sampled
+            // only need to advance the stream (no pixel retrieval/conversion).
+            if (!round_logo_seen && (i & 3) != 0)
+            {
+                if (!impl->cap.skip(frame))
+                    break;
+                continue;
+            }
             if (!impl->cap.read(frame) || frame.empty())
             {
                 break;
             }
 
             // Match start order: round / final_round logo first, then FIGHT.
+            // The round logo stays on screen for many frames, so checking
+            // every 4th frame is sufficient and avoids 3/4 of the DFT work.
             if (!round_logo_seen)
             {
-                RoundLogo logo = impl->detect_round_start_logo(frame);
-                if (logo != RoundLogo::Count)
+                if ((i & 3) == 0)
                 {
-                    round_logo_seen = true;
-                    round_logo = logo;
-                    round_logo_frame = i;
-                    cout << "[Scanner] Round start logo detected at frame " << i
-                         << " (logo=" << kRoundLogoNames[round_logo_index(logo)] << ")" << endl;
+                    RoundLogo logo = impl->detect_round_start_logo(frame);
+                    if (logo != RoundLogo::Count)
+                    {
+                        round_logo_seen = true;
+                        round_logo = logo;
+                        round_logo_frame = i;
+                        cout << "[Scanner] Round start logo detected at frame " << i
+                             << " (logo=" << kRoundLogoNames[round_logo_index(logo)] << ")" << endl;
+                    }
                 }
                 continue;
             }
 
+            // Cheap half-resolution prefilter; only candidate frames run the
+            // full-resolution FIGHT template match.
+            if (!impl->detect_fight_logo_fast(frame, 0.50))
+                continue;
             double conf = impl->detect_fight_logo(frame);
             if (conf > best_conf)
             {
