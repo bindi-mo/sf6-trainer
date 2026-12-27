@@ -300,9 +300,16 @@ namespace st6
 
     FrameMeterReading FrameMeterDetector::detect(const Mat &frame, int /*frame_index*/)
     {
-        FrameMeterReading r;
         FrameMeterBars bars;
         if (!read_bars(frame, bars))
+            return FrameMeterReading{};
+        return detect(bars);
+    }
+
+    FrameMeterReading FrameMeterDetector::detect(const FrameMeterBars &bars) const
+    {
+        FrameMeterReading r;
+        if (!bars.visible)
             return r;
 
         const auto runs = fm_extract_runs(bars.p1, true);

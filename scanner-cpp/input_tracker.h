@@ -7,6 +7,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <cstdint>
 #include <memory>
 
 namespace st6
@@ -113,6 +114,54 @@ namespace st6
         std::map<std::string, TemplateEntry> template_cache_;
         bool templates_initialized_;
 
+        // 方向照合のキャッシュ（プレイヤーごと、二値化画像が同一なら再利用）
+        struct DirectionCacheEntry
+        {
+            cv::Mat bin;
+            double threshold = 0.0;
+            std::vector<GlyphMatch> result;
+            bool valid = false;
+        };
+        std::map<std::string, DirectionCacheEntry> direction_cache_;
+
+        // ボタン用の前処理済みテンプレート（色テンプレートのサブディレクトリごと）
+        struct ButtonTemplateEntry
+        {
+            std::string name;
+            int w = 0;
+            int h = 0;
+            std::vector<float> tprime; // 平均除去済みテンプレート (w*h*3)
+            double norm = 0.0;
+        };
+        struct ButtonTemplateSet
+        {
+            bool fallback = false;
+            std::vector<ButtonTemplateEntry> templates;
+        };
+        std::map<std::string, ButtonTemplateSet> button_templates_;
+
+        // 方向テンプレートの前処理済みデータ（初回のみ構築）
+        struct DirectionTemplateEntry
+        {
+            std::string name;
+            int w = 0;
+            int h = 0;
+            int tsum = 0;
+            std::vector<uint64_t> row_masks; // 図形画素の行ビットマスク
+        };
+        std::vector<DirectionTemplateEntry> direction_templates_;
+        bool direction_templates_loaded_ = false;
+
+        // カウンター用の正規化済み数字テンプレート（初回のみ構築）
+        struct CounterDigitTemplate
+        {
+            std::string name;
+            std::vector<float> tprime; // 平均除去済みテンプレート (16x24)
+            double norm = 0.0;
+        };
+        std::vector<CounterDigitTemplate> counter_digits_;
+        bool counter_digits_loaded_ = false;
+
         // 操作系（プレイヤーごと）
         std::string control_type_p1_;
         std::string control_type_p2_;
@@ -140,11 +189,13 @@ namespace st6
                                                 double threshold);
 
         // 方向キーテンプレートをマッチング
-        std::vector<GlyphMatch> match_directions(const cv::Mat &roi, double threshold);
+        std::vector<GlyphMatch> match_directions(const cv::Mat &roi, double threshold,
+                                                 const std::string &cache_key);
 
         // ボタンテンプレートをマッチング（操作系に応じて classic/modern を選択）
         std::vector<GlyphMatch> match_buttons(const cv::Mat &roi, double threshold,
-                                              const std::string &control_type);
+                                              const std::string &control_type,
+                                              const std::string &player);
 
         // カウンター値を読み取り（数字テンプレート使用）
         int read_counter(const cv::Mat &roi);

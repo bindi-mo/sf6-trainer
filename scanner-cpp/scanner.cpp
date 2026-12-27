@@ -48,157 +48,7 @@ using namespace cv;
 using namespace std;
 using namespace st6;
 
-// Stage-level profiling, enabled only when the build defines SCANNER_PROFILE
-// (e.g. -DSCANNER_PROFILE). Without it, the instrumentation macros below
-// expand to no-ops and scanner behavior is unchanged.
-#ifdef SCANNER_PROFILE
-namespace scanner_profile
-{
-enum Stage : size_t
-{
-    Total = 0,
-    OpenFindFight,
-    ScanRead,
-    ScanSeek,
-    ScanDiscard,
-    ScanSkipBlack,
-    ScanAnalyzeFrame,
-    AnalyzeNormalize,
-    AnalyzeHpDetect,
-    AnalyzeDriveDetect,
-    AnalyzeSaDetect,
-    ScanOnFrameCallback,
-    ScanRoundFlowUpdate,
-    ScanDetectRoundEndLogo,
-    ScanDetectFightLogoFast,
-    ScanDetectMatchEndLogo,
-    ScanDetectRoundStartLogo,
-    StageCount
-};
-
-struct StageStats
-{
-    long long ns = 0;
-    long long calls = 0;
-};
-
-class Profiler
-{
-public:
-    static Profiler &instance()
-    {
-        static Profiler p;
-        return p;
-    }
-
-    void reset()
-    {
-        for (size_t i = 0; i < StageCount; ++i)
-            stages_[i] = StageStats{};
-    }
-
-    void add(Stage stage, long long elapsed_ns)
-    {
-        stages_[stage].ns += elapsed_ns;
-        stages_[stage].calls += 1;
-    }
-
-    void record(Stage stage, std::chrono::steady_clock::time_point start)
-    {
-        const auto now = std::chrono::steady_clock::now();
-        add(stage, std::chrono::duration_cast<std::chrono::nanoseconds>(now - start).count());
-    }
-
-    void print() const
-    {
-        static const char *const kNames[StageCount] = {
-            "total (scanner_scan)",
-            "open.find_fight_frame",
-            "scan.cap.read",
-            "scan.cap.set (seek)",
-            "scan.discard (skip)",
-            "scan.skip_black_frame",
-            "scan.analyze_battle_frame (incl. below)",
-            "  analyze.normalize",
-            "  analyze.hp_detect",
-            "  analyze.drive_detect",
-            "  analyze.sa_detect",
-            "scan.on_frame_callback",
-            "scan.round_flow.update",
-            "scan.detect_round_end_logo",
-            "scan.detect_fight_logo_fast",
-            "scan.detect_match_end_logo",
-            "scan.detect_round_start_logo",
-        };
-
-        const double total_ms = static_cast<double>(stages_[Total].ns) / 1e6;
-        cout << "[Profile] Stage timing summary (SCANNER_PROFILE build)" << endl;
-        cout << "[Profile] " << left << setw(40) << "stage" << right
-             << setw(14) << "total ms" << setw(10) << "calls"
-             << setw(14) << "avg us/call" << setw(10) << "of total" << endl;
-        for (size_t i = 0; i < StageCount; ++i)
-        {
-            const StageStats &s = stages_[i];
-            const double ms = static_cast<double>(s.ns) / 1e6;
-            const double avg_us = s.calls > 0 ? (static_cast<double>(s.ns) / 1000.0 / static_cast<double>(s.calls)) : 0.0;
-            const double pct = total_ms > 0.0 ? (ms / total_ms * 100.0) : 0.0;
-            cout << "[Profile] " << left << setw(40) << kNames[i] << right << fixed << setprecision(2)
-                 << setw(14) << ms << setw(10) << s.calls << setw(14) << avg_us
-                 << setw(9) << pct << "%" << endl;
-        }
-        cout << defaultfloat << setprecision(6);
-        cout << "[Profile] Note: analyze.* stages are nested inside analyze_battle_frame; other stages are disjoint." << endl;
-    }
-
-private:
-    Profiler() { reset(); }
-    StageStats stages_[StageCount];
-};
-
-struct ScopeTimer
-{
-    Stage stage;
-    std::chrono::steady_clock::time_point start;
-
-    explicit ScopeTimer(Stage st)
-        : stage(st), start(std::chrono::steady_clock::now()) {}
-
-    ~ScopeTimer()
-    {
-        Profiler::instance().record(stage, start);
-    }
-};
-
-// Records the total duration of scanner_scan and prints the summary on every
-// exit path (normal return or thrown exceptions).
-struct SummaryGuard
-{
-    std::chrono::steady_clock::time_point start;
-
-    SummaryGuard() : start(std::chrono::steady_clock::now()) {}
-
-    ~SummaryGuard()
-    {
-        Profiler::instance().record(Total, start);
-        Profiler::instance().print();
-    }
-};
-} // namespace scanner_profile
-
-#define SCANNER_PROF_CONCAT_(a, b) a##b
-#define SCANNER_PROF_CONCAT(a, b) SCANNER_PROF_CONCAT_(a, b)
-#define SCANNER_PROF_RESET() scanner_profile::Profiler::instance().reset()
-#define SCANNER_PROF_BEGIN(var) const auto var = std::chrono::steady_clock::now()
-#define SCANNER_PROF_END(stage, var) scanner_profile::Profiler::instance().record((stage), (var))
-#define SCANNER_PROF_SCOPE(stage) scanner_profile::ScopeTimer SCANNER_PROF_CONCAT(_scanner_profile_scope_, __LINE__)((stage))
-#define SCANNER_PROF_GUARD() scanner_profile::SummaryGuard _scanner_profile_summary
-#else
-#define SCANNER_PROF_RESET() ((void)0)
-#define SCANNER_PROF_BEGIN(var) ((void)0)
-#define SCANNER_PROF_END(stage, var) ((void)0)
-#define SCANNER_PROF_SCOPE(stage) ((void)0)
-#define SCANNER_PROF_GUARD() ((void)0)
-#endif
+#include "scanner_profile.h"
 
 // Fixed round-logo template identifiers (array index order matches the
 // template files loaded from templates/round_logos/). "win.png" matches both
@@ -981,6 +831,8 @@ struct ScannerImpl
 
     // Center-upper attack panel OCR
     unique_ptr<AttackPanelReader> attack_panel_reader;
+    bool attack_panel_checked;
+    bool attack_panel_present;
 
     // Frame buffer for calibration
     Mat first_frame;
@@ -1068,6 +920,8 @@ struct ScannerImpl
                     input_tracker_initialized(false), input_frame_counter(0),
                     gauge_detectors_initialized(false),
                     frame_meter_detector_initialized(false),
+                    attack_panel_checked(false),
+                    attack_panel_present(false),
                     round_logos_loaded(false),
                     char_names(make_unique<CharNames>()),
                     round_flow(nullptr),
@@ -2512,7 +2366,9 @@ extern "C"
         if (impl->input_tracker_initialized && impl->input_tracker)
         {
             std::vector<InputEventRecord> completed;
+            SCANNER_PROF_BEGIN(t_input_tracker);
             impl->input_tracker->update_input_events(norm_result.normalized_frame, impl->current_frame, completed);
+            SCANNER_PROF_END(scanner_profile::Stage::AnalyzeInputTracker, t_input_tracker);
 
             fill_input_event(impl->input_tracker->current_event("P1"), &inp->p1, 1,
                              impl->pending_control_type_p1);
@@ -2525,7 +2381,10 @@ extern "C"
         if (impl->frame_meter_detector_initialized && impl->frame_meter_detector)
         {
             FrameMeterBars bars;
-            if (impl->frame_meter_detector->read_bars(norm_result.normalized_frame, bars))
+            SCANNER_PROF_BEGIN(t_fm_bars);
+            const bool bars_ok = impl->frame_meter_detector->read_bars(norm_result.normalized_frame, bars);
+            SCANNER_PROF_END(scanner_profile::Stage::AnalyzeFrameMeterBars, t_fm_bars);
+            if (bars_ok)
             {
                 for (int k = 0; k < FM_CELL_COUNT; ++k)
                 {
@@ -2536,7 +2395,9 @@ extern "C"
             }
 
             // Legacy MoveEventNew fill (kept for existing consumers).
-            FrameMeterReading fm = impl->frame_meter_detector->detect(norm_result.normalized_frame, impl->current_frame);
+            SCANNER_PROF_BEGIN(t_fm_legacy);
+            FrameMeterReading fm = impl->frame_meter_detector->detect(bars);
+            SCANNER_PROF_END(scanner_profile::Stage::AnalyzeFrameMeterLegacyDetect, t_fm_legacy);
             if (fm.detected)
             {
                 mov->startup_frames = fm.startup_frames;
@@ -2550,15 +2411,31 @@ extern "C"
         }
 
         // Read the center-upper Damage / Combo Damage panel from this frame.
+        // Panel visibility is fixed by the recording/display setting, so it is
+        // determined once on the first analyzed frame and then latched. Once
+        // present, subsequent frames only read the numbers; when absent, OCR
+        // is skipped for the rest of the video.
         if (impl->attack_panel_reader)
         {
-            PanelData panel;
-            if (impl->attack_panel_reader->read(norm_result.normalized_frame, panel))
+            if (!impl->attack_panel_checked || impl->attack_panel_present)
             {
-                tel->p1_damage = panel.p1_damage;
-                tel->p2_damage = panel.p2_damage;
-                tel->p1_combo = panel.p1_combo;
-                tel->p2_combo = panel.p2_combo;
+                PanelData panel;
+                SCANNER_PROF_BEGIN(t_attack_panel);
+                const bool panel_ok = impl->attack_panel_reader->read(norm_result.normalized_frame, panel);
+                SCANNER_PROF_END(scanner_profile::Stage::AnalyzeAttackPanel, t_attack_panel);
+                if (!impl->attack_panel_checked)
+                {
+                    impl->attack_panel_checked = true;
+                    impl->attack_panel_present = panel_ok;
+                }
+                if (impl->attack_panel_present)
+                {
+                    tel->attack_panel_detected = 1;
+                    tel->p1_damage = panel.p1_damage;
+                    tel->p2_damage = panel.p2_damage;
+                    tel->p1_combo = panel.p1_combo;
+                    tel->p2_combo = panel.p2_combo;
+                }
             }
         }
 

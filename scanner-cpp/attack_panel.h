@@ -4,6 +4,7 @@
 #include <opencv2/core.hpp>
 #include <array>
 #include <string>
+#include <vector>
 
 namespace st6
 {
@@ -33,9 +34,25 @@ namespace st6
         bool read(const cv::Mat &normalized_frame, PanelData &out) const;
 
     private:
+        struct DigitTemplate
+        {
+            int w = 0;
+            int h = 0;
+            std::vector<float> tprime; // 平均除去済みテンプレート (h*w)
+            double norm = 0.0;
+            double norm_sq = 0.0;
+        };
+
         std::string template_pack_path_;
-        std::array<cv::Mat, 10> digit_templates_;
+        std::array<DigitTemplate, 10> digit_templates_;
         bool templates_loaded_ = false;
+
+        // Previous-frame cache for skipping OCR when the bright digit mask is
+        // unchanged (background behind the translucent panel changes every frame).
+        mutable bool cache_valid_ = false;
+        mutable std::vector<unsigned char> cache_mask_;
+        mutable std::vector<unsigned char> cur_mask_;
+        mutable PanelData cache_panel_;
 
         bool read_number(const cv::Mat &gray, int x0, int x1, int y0, int y1, int &value) const;
     };

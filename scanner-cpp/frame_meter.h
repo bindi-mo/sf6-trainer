@@ -108,6 +108,8 @@ namespace st6
         // Compatibility wrapper: returns a reading derived from the rightmost
         // bright block of P1's bar (no latch / no digit OCR).
         FrameMeterReading detect(const cv::Mat &frame, int frame_index);
+        // Derive the legacy reading from bars already produced by read_bars().
+        FrameMeterReading detect(const FrameMeterBars &bars) const;
 
     private:
         FrameMeterConfig config_;
