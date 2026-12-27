@@ -92,6 +92,13 @@ extern "C"
         // bit 4 = bright (current timeline).
         unsigned char fm_p1[80];
         unsigned char fm_p2[80];
+
+        // Center-upper attack panel OCR. Values are -1 when unreadable;
+        // availability is 1 when at least one of the four values was read.
+        int p1_damage;
+        int p2_damage;
+        int p1_combo;
+        int p2_combo;
     } FrameTelemetryNew;
 
     // Input event for one player (every frame, battle only)

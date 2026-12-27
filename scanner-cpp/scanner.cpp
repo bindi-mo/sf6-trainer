@@ -9,6 +9,7 @@
 #include "input_tracker.h"
 #include "gauge.h"
 #include "frame_meter.h"
+#include "attack_panel.h"
 #include "hud_offset.h"
 #include <opencv2/core.hpp>
 #include <opencv2/videoio.hpp>
@@ -977,6 +978,9 @@ struct ScannerImpl
     // Frame meter detector (Phase 4)
     unique_ptr<FrameMeterDetector> frame_meter_detector;
     bool frame_meter_detector_initialized;
+
+    // Center-upper attack panel OCR
+    unique_ptr<AttackPanelReader> attack_panel_reader;
 
     // Frame buffer for calibration
     Mat first_frame;
@@ -2262,6 +2266,14 @@ extern "C"
             impl->frame_meter_detector_initialized = true;
         }
 
+        // Initialize the center attack-panel OCR once per scanner instance.
+        if (!impl->attack_panel_reader)
+        {
+            impl->attack_panel_reader = make_unique<AttackPanelReader>();
+            impl->attack_panel_reader->set_template_pack_path(impl->template_pack_path);
+            impl->attack_panel_reader->init_templates();
+        }
+
         return true;
     }
 
@@ -2402,6 +2414,10 @@ extern "C"
 #endif
         // Fill telemetry
         memset(tel, 0, sizeof(FrameTelemetryNew));
+        tel->p1_damage = -1;
+        tel->p2_damage = -1;
+        tel->p1_combo = -1;
+        tel->p2_combo = -1;
         tel->frame_number = impl->current_frame;
         tel->round_index = impl->round_index;
         if (impl->round_index != impl->last_telemetry_round)
@@ -2532,6 +2548,20 @@ extern "C"
                 mov->confidence = static_cast<float>(fm.confidence);
             }
         }
+
+        // Read the center-upper Damage / Combo Damage panel from this frame.
+        if (impl->attack_panel_reader)
+        {
+            PanelData panel;
+            if (impl->attack_panel_reader->read(norm_result.normalized_frame, panel))
+            {
+                tel->p1_damage = panel.p1_damage;
+                tel->p2_damage = panel.p2_damage;
+                tel->p1_combo = panel.p1_combo;
+                tel->p2_combo = panel.p2_combo;
+            }
+        }
+
         return true;
     }
 

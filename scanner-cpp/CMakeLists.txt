@@ -36,7 +36,6 @@ add_library(st6_scanner SHARED
     hp_gauge.cpp
     drive_gauge.cpp
     frame_meter.cpp
-    frame_meter_tracker.cpp
     attack_panel.cpp
 )
 

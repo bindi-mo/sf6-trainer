@@ -175,7 +175,9 @@ namespace st6
         out = PanelData{};
         if (normalized_frame.empty() || normalized_frame.type() != CV_8UC3)
             return false;
-        if (normalized_frame.cols < 1300 || normalized_frame.rows < 240)
+        // The ROI coordinates below are measured on the canonical 1920x1080
+        // raster produced by RasterNormalizer.
+        if (normalized_frame.cols != 1920 || normalized_frame.rows != 1080)
             return false;
 
         Mat gray;
