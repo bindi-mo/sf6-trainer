@@ -94,7 +94,7 @@ extern "C"
         unsigned char fm_p2[80];
     } FrameTelemetryNew;
 
-    // Input event (every frame, battle only)
+    // Input event for one player (every frame, battle only)
     typedef struct
     {
         int frame_number;
@@ -117,6 +117,13 @@ extern "C"
         // Classic/Modern detection
         int is_modern;           // 1=Modern, 0=Classic
     } InputEventNew;
+
+    // Per-frame input for both players
+    typedef struct
+    {
+        InputEventNew p1;        // player=1
+        InputEventNew p2;        // player=2
+    } InputFrameNew;
 
     // Move/frame data (when detected, battle only)
     typedef struct
@@ -175,7 +182,7 @@ extern "C"
     } CalibrationResult;
 
     // Callback type definitions
-    typedef void (*ScannerOnFrame)(const FrameTelemetryNew* tel, const InputEventNew* inp, const MoveEventNew* mov, void* ctx);
+    typedef void (*ScannerOnFrame)(const FrameTelemetryNew* tel, const InputFrameNew* inp, const MoveEventNew* mov, void* ctx);
     // calib is ALWAYS non-null. On round 1 it contains the calibration result
     // (character names, control types, etc.). On round 2+ the character/control
     // fields are carried over from round 1 and round_start_frame is updated for

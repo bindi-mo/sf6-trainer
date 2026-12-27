@@ -112,9 +112,8 @@ Make the input-history feature in `scanner-cpp/` work, and get the verification 
 - **Target Files:** `scanner-cpp/scanner.cpp`
 - **Details:**
   - Remove the `#if 0` block in `analyze_battle_frame` (formerly lines 2461–2542).
-  - Fill `InputEventNew` from the new tracking API.
-    - The current API passes only one `InputEventNew` per frame, so for now set the newest-row
-      state for P1 (player=1). Handling P2 and extending the API is a follow-up.
+  - Fill `InputFrameNew` (p1 / p2) from the new tracking API. Each `InputEventNew` carries
+    the newest-row state for its player (player=1 / player=2).
   - Also enable the frame-meter part (`MoveEventNew`) (keep the existing code).
   - Remove comments that reference the old specification (§).
 - **Verification:** Debug build succeeds.
@@ -157,7 +156,8 @@ Make the input-history feature in `scanner-cpp/` work, and get the verification 
     fit up to 3 simultaneous buttons on both classic and modern;
     counter reading (binarize at brightness 225 → connected components → 16x24 normalize → normalized correlation),
     independent P1/P2 event tracking (new event on newest-row change or counter reset to 1).
-  - `scanner.cpp`: removed `#if 0` and set `InputEventNew` (P1) from the newest row. Frame meter enabled too.
+  - `scanner.cpp`: removed `#if 0` and fills `InputFrameNew` (both P1 and P2) from the newest row.
+    Frame meter enabled too. `ScannerOnFrame` now receives `const InputFrameNew*`.
   - `test_input_tracker.cpp` + CMake target added (shared OpenCV library list).
   - Color templates: `src-tauri/templates/btn_classic_color/` (LP,MP,HP,LK,MK,HK) and
     `btn_modern_color/` (L,M,H,SP,DP,DI,AUTO,THROW). THROW is cut from actual display in screenshot 0035;
@@ -189,4 +189,4 @@ Make the input-history feature in `scanner-cpp/` work, and get the verification 
 
 - Color button templates were added under `src-tauri/templates/` (based on the game screen and the
   control guide mapping). Is this template pack layout acceptable?
-- How to output P2 in `InputEventNew` (only one struct per frame). For now the probe verifies P1/P2 separately.
+- Open Questions: none.

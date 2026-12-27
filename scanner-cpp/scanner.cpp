@@ -1692,7 +1692,7 @@ extern "C"
 
     SCANNER_API ScannerVersion scanner_api_version()
     {
-        return {0, 5, 0}; // Phase 5
+        return {0, 6, 0}; // Phase 6
     }
 
     SCANNER_API const char *scanner_get_last_error()
@@ -2293,8 +2293,45 @@ extern "C"
         return cfg;
     }
 
+    static void fill_input_event(const InputEventRecord *cur, InputEventNew *out,
+                                 int player, const std::string &control_type)
+    {
+        if (!cur)
+            return;
+
+        static const std::map<std::string, int> kDirectionToIndex = {
+            {"5", 0}, {"8", 1}, {"9", 2}, {"6", 3}, {"3", 4}, {"2", 5}, {"1", 6}, {"4", 7}, {"7", 8}};
+        static const std::map<std::string, int> kButtonToBit = {
+            {"LP", 0}, {"MP", 1}, {"HP", 2}, {"LK", 3}, {"MK", 4}, {"HK", 5},
+            {"L", 0}, {"M", 1}, {"H", 2}, {"SP", 6}, {"DI", 6}, {"DP", 7}};
+
+        out->frame_number = cur->frame_start;
+        out->player = player;
+        for (const auto &d : cur->directions)
+        {
+            auto it = kDirectionToIndex.find(d);
+            if (it != kDirectionToIndex.end())
+            {
+                out->direction = it->second;
+                break;
+            }
+        }
+        out->direction_held_frames = cur->hold_frames;
+        for (const auto &b : cur->buttons)
+        {
+            auto it = kButtonToBit.find(b);
+            if (it != kButtonToBit.end())
+            {
+                out->buttons_pressed |= (1 << it->second);
+                out->buttons_held_frames[it->second] = cur->hold_frames;
+            }
+        }
+        out->input_quality = 1.0f;
+        out->is_modern = (control_type == "modern") ? 1 : 0;
+    }
+
     // Helper: Full analysis for battle frames
-    static bool analyze_battle_frame(ScannerImpl *impl, const Mat &frame, FrameTelemetryNew *tel, InputEventNew *inp, MoveEventNew *mov,
+    static bool analyze_battle_frame(ScannerImpl *impl, const Mat &frame, FrameTelemetryNew *tel, InputFrameNew *inp, MoveEventNew *mov,
                                      bool *hp_gauge_p1_visible = nullptr, bool *hp_gauge_p2_visible = nullptr)
     {
         // Normalize (the scan loop already verified !black via skip_black_frame)
@@ -2311,9 +2348,11 @@ extern "C"
             return false;
         }
 
-        memset(inp, 0, sizeof(InputEventNew));
-        inp->frame_number = impl->current_frame;
-        inp->player = 1;
+        memset(inp, 0, sizeof(InputFrameNew));
+        inp->p1.frame_number = impl->current_frame;
+        inp->p1.player = 1;
+        inp->p2.frame_number = impl->current_frame;
+        inp->p2.player = 2;
         memset(mov, 0, sizeof(MoveEventNew));
         mov->frame_number = impl->current_frame;
         mov->player = 1;
@@ -2461,39 +2500,10 @@ extern "C"
             std::vector<InputEventRecord> completed;
             impl->input_tracker->update_input_events(norm_result.normalized_frame, impl->current_frame, completed);
 
-            const InputEventRecord *cur = impl->input_tracker->current_event("P1");
-            if (cur)
-            {
-                static const std::map<std::string, int> kDirectionToIndex = {
-                    {"5", 0}, {"8", 1}, {"9", 2}, {"6", 3}, {"3", 4}, {"2", 5}, {"1", 6}, {"4", 7}, {"7", 8}};
-                static const std::map<std::string, int> kButtonToBit = {
-                    {"LP", 0}, {"MP", 1}, {"HP", 2}, {"LK", 3}, {"MK", 4}, {"HK", 5},
-                    {"L", 0}, {"M", 1}, {"H", 2}, {"SP", 6}, {"DI", 6}, {"DP", 7}};
-
-                inp->frame_number = cur->frame_start;
-                inp->player = 1;
-                for (const auto &d : cur->directions)
-                {
-                    auto it = kDirectionToIndex.find(d);
-                    if (it != kDirectionToIndex.end())
-                    {
-                        inp->direction = it->second;
-                        break;
-                    }
-                }
-                inp->direction_held_frames = cur->hold_frames;
-                for (const auto &b : cur->buttons)
-                {
-                    auto it = kButtonToBit.find(b);
-                    if (it != kButtonToBit.end())
-                    {
-                        inp->buttons_pressed |= (1 << it->second);
-                        inp->buttons_held_frames[it->second] = cur->hold_frames;
-                    }
-                }
-                inp->input_quality = 1.0f;
-                inp->is_modern = (impl->pending_control_type_p1 == "modern") ? 1 : 0;
-            }
+            fill_input_event(impl->input_tracker->current_event("P1"), &inp->p1, 1,
+                             impl->pending_control_type_p1);
+            fill_input_event(impl->input_tracker->current_event("P2"), &inp->p2, 2,
+                             impl->pending_control_type_p2);
         }
 
         // Frame meter detection: emit raw bar cells as facts.
@@ -2712,7 +2722,7 @@ extern "C"
             int start_frame = impl->current_frame + 1;
             Mat frame;
             FrameTelemetryNew tel;
-            InputEventNew inp;
+            InputFrameNew inp;
             MoveEventNew mov;
 
             // Per-round diagnostics (logged once) and last detected round-end logo frame.

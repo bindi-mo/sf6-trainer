@@ -33,7 +33,7 @@ static void gauge_output(const FrameTelemetryNew *tel, double block_elapsed_sec)
                 block_elapsed_sec);
 }
 
-static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, const MoveEventNew *mov, void *ctx)
+static void on_frame_cb(const FrameTelemetryNew *tel, const InputFrameNew *inp, const MoveEventNew *mov, void *ctx)
 {
     g_frame_count++;
     g_total_frame_count++;

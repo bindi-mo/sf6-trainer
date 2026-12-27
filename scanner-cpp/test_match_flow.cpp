@@ -26,7 +26,7 @@ static int g_match_result_mismatch = 0;
 static MatchResult g_match_result = {};
 static RoundResult g_rounds[5] = {};
 
-static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, const MoveEventNew *mov, void *ctx) {}
+static void on_frame_cb(const FrameTelemetryNew *tel, const InputFrameNew *inp, const MoveEventNew *mov, void *ctx) {}
 
 static void on_round_start_cb(int round_index, const CalibrationResult *calib, void *ctx)
 {

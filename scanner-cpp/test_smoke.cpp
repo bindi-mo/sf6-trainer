@@ -14,11 +14,15 @@
  */
 // Global state for callbacks (avoid lambda capture issues with C function pointers)
 static int g_frame_count = 0;
+static int g_input_frames_p1 = 0;
+static int g_input_frames_p2 = 0;
 static int g_round1_start_frame = 0;
 static int g_round_start_frame = 0;
 
-static void on_frame_cb(const FrameTelemetryNew* tel, const InputEventNew* inp, const MoveEventNew* mov, void* ctx) {
+static void on_frame_cb(const FrameTelemetryNew* tel, const InputFrameNew* inp, const MoveEventNew* mov, void* ctx) {
     g_frame_count++;
+    if (inp && inp->p1.input_quality > 0.0f) g_input_frames_p1++;
+    if (inp && inp->p2.input_quality > 0.0f) g_input_frames_p2++;
     if (g_frame_count % 60 == 0) {
         int elapsed_frames = tel->frame_number - g_round_start_frame;
         int elapsed_seconds = elapsed_frames / 60;
@@ -117,7 +121,8 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    std::cout << "[Test Smoke] Scan completed. Frames processed: " << g_frame_count << std::endl;
+    std::cout << "[Test Smoke] Scan completed. Frames processed: " << g_frame_count
+              << " (input frames: P1=" << g_input_frames_p1 << ", P2=" << g_input_frames_p2 << ")" << std::endl;
 
     scanner_close(handle);
     std::cout << "[Test Smoke] Done - PASS" << std::endl;

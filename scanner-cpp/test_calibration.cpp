@@ -17,7 +17,7 @@ static int g_frame_count = 0;
 static bool g_calibration_seen = false;
 static bool g_round_start_seen = false;
 
-static void on_frame_cb(const FrameTelemetryNew *tel, const InputEventNew *inp, const MoveEventNew *mov, void *ctx)
+static void on_frame_cb(const FrameTelemetryNew *tel, const InputFrameNew *inp, const MoveEventNew *mov, void *ctx)
 {
     g_frame_count++;
 }
